@@ -1,6 +1,6 @@
 # Modular outdoor monitor
 
-A DIY outdoor air-quality monitor wired from off-the-shelf modules, instead of the AirGradient Open Air main PCB in [`../open-air/`](../README.md). Two variants, one per MCU board. Both put every sensor on one I2C bus.
+A DIY outdoor air-quality monitor wired from off-the-shelf modules, instead of the AirGradient Open Air main PCB in [`../open-air/`](../README.md). Two schematic sheets, three controller choices. Every sensor is on one I2C bus. The LOLIN S2 Mini uses the variant A circuit with its own GPIO map.
 
 This schematic is new work in this fork. It is not a redraw of an AirGradient board. The firmware it targets is the AirGradient One Open Air sketch, which remains under CC BY-SA 4.0. These hardware notes are under the same license.
 
@@ -10,6 +10,7 @@ Revision **D**, 2026-11-27. The dev board is powered from its USB connector, or 
 | --- | --- | --- |
 | A | [`variant-a-esp32-d1mini/modular-a.kicad_pro`](variant-a-esp32-d1mini/modular-a.kicad_pro) | WEMOS LOLIN32 V1.0.0 (micro-USB) or an ESP32 D1 mini. Same I2C and ADC1 pins. USB, or M8 5 V when USB is unplugged. Leave the LOLIN32 battery socket empty. |
 | B | [`variant-b-esp32s3-n16r8/modular-b.kicad_pro`](variant-b-esp32s3-n16r8/modular-b.kicad_pro) | ESP32-S3-WROOM-1 N16R8 on an AI-S3 / DevKitC-1 clone (16 MB quad flash, 8 MB octal PSRAM). USB, or M8 5 V when USB is unplugged. |
+| C | Variant A sheet. No third KiCad project. | WEMOS LOLIN S2 Mini, D1-mini outline 34.3 × 25.4 mm. Shop part ESP32-S2FN4R2 (4 MB flash, 2 MB PSRAM); official Wemos schematic V1.0.0 is the pin-compatible ESP32-S2FH4 (no PSRAM). Native USB-C. Add a Schottky on the board before M8 5 V, because the VBUS header is tied to the USB-C connector. |
 
 Printable schematic, both sheets, landscape A4: [`schematic-modular-A4.pdf`](schematic-modular-A4.pdf).
 
@@ -17,7 +18,7 @@ Symbols are embedded in each `.kicad_sch`. There is no PCB. `hardware/modular/to
 
 ## What the firmware in this change does
 
-`pio run -e modular-lolin32` (same flags as `modular-esp32-d1mini` and `modular-lolin32-lite`) and `pio run -e modular-esp32s3-n16r8` select the pins below. The existing `esp32-c3` environment is unchanged.
+`pio run -e modular-lolin32` (same flags as `modular-esp32-d1mini` and `modular-lolin32-lite`), `pio run -e modular-esp32s3-n16r8`, and `pio run -e modular-lolin-s2-mini` select the pins below. The existing `esp32-c3` environment is unchanged. The S2 Mini image does not link NimBLE: that chip has no Bluetooth controller.
 
 Selecting an environment does two things in `examples/OneOpenAir/OneOpenAir.ino`:
 
@@ -26,14 +27,15 @@ Selecting an environment does two things in `examples/OneOpenAir/OneOpenAir.ino`
 - `VBAT_ADC_PIN`, `VSOL_ADC_PIN` and `USB_PRESENT_ADC_PIN` read the M8 sense dividers. `printMeasurements` already runs every 6 s, and the new sample uses that same call. `analogReadMilliVolts` applies the `esp_adc_cal` curve at 11 dB, 12-bit, averaged over 16 samples after one discarded conversion. While the USB-present divider is at or above 1200 mV, both readings are forced to 0. Sensor intervals are otherwise unchanged: SCD30 at 2 s, SCD41 on the library's periodic measurement.
 - The local JSON endpoint and the MQTT payload (`measurements.toString` with the local-server flag) gain `vbat` and `vsol` in millivolts, plus `usb` as 0 or 1. The cloud post does not grow those keys. A build without the three pins omits them.
 
-On these environments the sketch probes I2C for a CO2 sensor and reads the SPS30 at 0x69. The ESP32-C3 build does not. Details are in the startup log: SCD30 at 0x61 (continuous, 2 s, ASC on), SCD41 at 0x62 (periodic, ASC on), or neither. If both answer, SCD41 is used and SCD30 is left idle. SHT stays the temperature source; CO2-sensor T/RH is used only when no SHT answers. The inherited UART probe still exists for the C3 board. On these MCUs that probe is `Serial2` and nothing on the harness should be wired to it.
+On these environments the sketch probes I2C for a CO2 sensor and reads the SPS30 at 0x69. The ESP32-C3 build does not. Details are in the startup log: SCD30 at 0x61 (continuous, 2 s, ASC on), SCD41 at 0x62 (periodic, ASC on), or neither. If both answer, SCD41 is used and SCD30 is left idle. SHT stays the temperature source; CO2-sensor T/RH is used only when no SHT answers. The inherited UART probe still exists for the C3 board. On the classic ESP32 and the ESP32-S3 that probe is `Serial2`. The ESP32-S2 has no `Serial2` (only UART0 and UART1), so the same probe is `Serial1`. Nothing on the harness should be wired to it. The modular SPS30 is on I2C, not on that UART.
 
-| Board | `Serial2` default pins (Arduino-ESP32 2.0.17) | Leave unconnected |
+| Board | Probe UART (Arduino-ESP32 2.0.17) | Leave unconnected |
 | --- | --- | --- |
-| Variant A, LOLIN32 V1.0.0 | RX GPIO16, TX GPIO17 | GPIO16, GPIO17 |
-| Variant B, ESP32-S3 | RX GPIO19, TX GPIO20 | GPIO19, GPIO20 (these are also the native USB pins) |
+| Variant A, LOLIN32 V1.0.0 | `Serial2` RX GPIO16, TX GPIO17 | GPIO16, GPIO17 |
+| Variant B, ESP32-S3 | `Serial2` RX GPIO19, TX GPIO20 | GPIO19, GPIO20 (these are also the native USB pins) |
+| Variant C, LOLIN S2 Mini | `Serial1` RX GPIO37, TX GPIO39. `Serial` is native USB CDC. UART0 is GPIO44/GPIO43 and is not on the header. | GPIO37, GPIO39 |
 
-The sketch still drives GPIO3, GPIO4 and GPIO5 while it looks for a cellular card. Do not wire those pins on either variant.
+The sketch still drives GPIO3, GPIO4 and GPIO5 while it looks for a cellular card. Do not wire those pins on any of these boards.
 
 ## Modules
 
@@ -46,6 +48,7 @@ Rev D does not fit a BQ25185 charger, a TPS63020 buck-boost, a 1S3P pack, or a b
 | WEMOS LOLIN32 V1.0.0 | Variant A controller. ESP32-WROOM-32. 58 × 25.4 mm (earlier photo print 57.9 × 25.6 mm). Powered from its micro-USB. | GPIO, I2C | — | USB in. Header **5V** is VBUS out. Header **3V3** is the ME6211 output. | Archived Wemos LOLIN32 page, [espboards.dev LOLIN32](https://www.espboards.dev/esp32/lolin32/), and `images/wemos-lolin32.png`. |
 | ESP32 D1 mini | Same firmware image as the LOLIN32 (`modular-esp32-d1mini`). GPIO21 SDA, GPIO22 SCL. | GPIO, I2C | — | USB in. Silkscreen **5V** (some boards print **5V0**) is VBUS. Silkscreen **3V3** (some print **3.3V**) is the regulator output. | [espboards.dev D1 mini ESP32](https://www.espboards.dev/esp32/d1-mini32/). |
 | ESP32-S3 N16R8 (AI-S3) | Variant B controller. 16 MB quad SPI flash, 8 MB octal PSRAM. Board 57.15 × 27.94 mm. Powered from its USB connector. | GPIO, I2C | — | USB in. Silkscreen **5V** is VBUS (about 4.6 V after the DevKitC-1 Schottky). Silkscreen **3V3** is the onboard LDO. | [YD-ESP32-S3 size](https://www.espboards.dev/esp32/yd-esp32-s3/), Espressif DevKitC-1 v1.1 schematic, and `images/esp32s3-n16r8.png`. |
+| WEMOS LOLIN S2 Mini | Variant C controller. D1-mini outline, 34.3 × 25.4 mm. Official schematic V1.0.0 is an ESP32-S2FH4 (4 MB flash, no PSRAM). The shop board checked here is an ESP32-S2FN4R2 (4 MB flash, 2 MB PSRAM, Wi-Fi only, single core). Native USB-C, no USB-UART chip. PCB antenna only. | GPIO, I2C | — | USB in. Silkscreen **VBUS** is the USB-C VBUS net, with no series diode. Silkscreen **3V3** is the ME6211C33 output. | [Wemos S2 Mini](https://www.wemos.cc/en/latest/s2/s2_mini.html), [schematic V1.0.0](https://www.wemos.cc/en/latest/_static/files/sch_s2_mini_v1.0.0.pdf), and the [FN4R2 shop listing](https://elektroweb.pl/pl/esp32/1031-esp32-s2-mini-s2fn4r2-wifi-wemos-micropython-4mb.html). |
 | SGP41 module | VOC / NOx. Header VIN, 3.3V, GND, SCL, SDA. Adafruit 6455 outline 25.4 × 17.78 mm. | I2C | 0x59 | 3.3 V into VIN (breakout accepts 3–5 V) | Photo `images/sgp41.png`, Sensirion SGP41 datasheet, and Adafruit 6455 Eagle. Listing [1005009523201465](https://pl.aliexpress.com/item/1005009523201465.html). |
 | SCD30 module | CO2, plus its own T/RH. Fit this **or** the SCD41. 35 × 23 × 7 mm. Header VDD, GND, TX/SCL, RX/SDA, RDY, PWM, SEL. | I2C. `SEL` open or to GND. | 0x61 | 3.3 V (datasheet range 3.3–5.5 V; do not use 5 V here) | Photo `images/scd30.png` and Sensirion SCD30 datasheet. Listing [1005012719322072](https://pl.aliexpress.com/item/1005012719322072.html). |
 | SCD41 module | CO2. Fit this **or** the SCD30. Header, label side, left to right: GND, VCC, SCL, SDA. Board 13.4 × 21.6 mm. | I2C | 0x62 | 3.3 V (sensor 2.4–5.5 V, peak about 205 mA at 3.3 V) | Photo `images/scd41.png` and Sensirion SCD4x datasheet. Listing [1005009897956849](https://pl.aliexpress.com/item/1005009897956849.html). |
@@ -177,6 +180,7 @@ SPS30 VDD goes to the dev board's 5 V header pin. Every 3.3 V module and R1/R2 g
 | WEMOS LOLIN32 V1.0.0 | Silkscreen **5V**. [espboards.dev](https://www.espboards.dev/esp32/lolin32/) calls this pin `5V` / `VUSB`: USB VBUS through the CJ2301 + BCM857 ideal-diode switch. External 5 V on this pin does not reach the USB jack. While USB is plugged in the pin is an output near 5 V, which is why D1 is still fitted. | Silkscreen **3V3** (the header repeats it). Output of the onboard ME6211. |
 | ESP32 D1 mini | Silkscreen **5V**, or **5V0**. Treat it as USB VBUS unless a meter says otherwise. See the D1 mini note under Power. | Silkscreen **3V3**, or **3.3V**. Output of the onboard regulator. |
 | ESP32-S3 N16R8 (DevKitC-1 / AI-S3) | Silkscreen **5V**. On the official DevKitC-1 v1.1 schematic this net is `VCC_5V` after a 1N5819 from each USB jack, about 4.6 V when USB powered. External 5 V on this pin does not reach either USB jack. D1 is still fitted so USB cannot exit the M8. | Silkscreen **3V3**. Output of the onboard LDO. |
+| WEMOS LOLIN S2 Mini | Silkscreen **VBUS**, not 5V. Schematic V1.0.0 ties USB-C VBUS, this header, and the ME6211 VIN together. There is no diode. External 5 V on this pin backfeeds the USB-C receptacle until the mod under Power is fitted. After that mod, D1's cathode lands on the header side. | Silkscreen **3V3**. Output of the onboard ME6211C33. |
 
 ### Variant A — `modular-lolin32` (also `modular-esp32-d1mini` and `modular-lolin32-lite`)
 
@@ -238,6 +242,54 @@ Flash and the serial log use the **COM** USB-C port (the UART bridge). The port 
 
 Build flags: `-D I2C_SDA_PIN=8 -D I2C_SCL_PIN=9 -D I2C_CLOCK_HZ=100000 -D WIRE_TIMEOUT_MS=200 -D SPS30_ALWAYS_ON=1 -D VBAT_ADC_PIN=6 -D VSOL_ADC_PIN=7 -D USB_PRESENT_ADC_PIN=10 -D VBAT_DIVIDER_NUM=2 -D VBAT_DIVIDER_DEN=1 -D VSOL_DIVIDER_NUM=10 -D VSOL_DIVIDER_DEN=1 -D USB_PRESENT_THRESHOLD_MV=1200`.
 
+### Variant C — `modular-lolin-s2-mini`
+
+PlatformIO board `lolin_s2_mini`. The env passes `-D ARDUINO_USB_CDC_ON_BOOT=1 -D ARDUINO_USB_MODE=0 -D AG_BOARD_LOLIN_S2_MINI=1`. The board json already sets those two USB macros, plus `ARDUINO_LOLIN_S2_MINI` and `BOARD_HAS_PSRAM`. `ARDUINO_USB_MODE=0` is the USB-OTG CDC class. The S2 has no USB-Serial/JTAG block, so the C3 env's `ARDUINO_USB_MODE=1` does not apply here.
+
+The part this was checked against is the shop's **ESP32-S2FN4R2**: single-core Xtensa LX7 at 240 MHz, 4 MB flash, 2 MB PSRAM, Wi-Fi only, no Bluetooth, native USB-C, PCB antenna, ME6211 LDO, 34.3 × 25.4 mm. The official [Wemos S2 Mini](https://www.wemos.cc/en/latest/s2/s2_mini.html) page and [schematic V1.0.0](https://www.wemos.cc/en/latest/_static/files/sch_s2_mini_v1.0.0.pdf) show an **ESP32-S2FH4** (4 MB flash, no PSRAM) on that same outline. The header pins match. This image does not set `board_build.arduino.memory_type`, so the IDF PSRAM driver stays off: the FN4R2's 2 MB PSRAM is unused, and an FH4 still boots. `BOARD_HAS_PSRAM` from the board json only exposes the Arduino helpers. GPIO26 is the in-package PSRAM chip-select on the FN4R2 and is not broken out.
+
+There is no third KiCad sheet. Use the variant A circuit: one USB jack, R14 100 kΩ / R15 150 kΩ, the same VBAT and VSOL dividers, and D1 into the dev-board header. The GPIO numbers below replace the LOLIN32 numbers. The header that feeds the SPS30 is silkscreen **VBUS**, and it is a dead short to the USB-C connector until the diode under Power is fitted.
+
+Arduino-ESP32 2.0.17 [`variants/lolin_s2_mini/pins_arduino.h`](https://github.com/espressif/arduino-esp32/blob/2.0.17/variants/lolin_s2_mini/pins_arduino.h) sets `SDA = 33`, `SCL = 35`, `TX = 39`, `RX = 37`, `LED_BUILTIN = 15`, and `SCK/MISO/MOSI/SS = 7/9/11/12`.
+
+| Signal | GPIO | Silkscreen | Notes |
+| --- | --- | --- | --- |
+| I2C SDA | 33 | 33 | Arduino `SDA`. SHT45, SGP41, SCD30 or SCD41, and the SPS30. |
+| I2C SCL | 35 | 35 | Arduino `SCL`. Same bus. |
+| SPS30 SDA / SCL | 33 / 35 | 33 / 35 | I2C mode, SEL to GND before power-up. VDD from the VBUS header. |
+| VBAT ADC | 6 | 6 | ADC1_CH5. After R10/R11. |
+| VSOL ADC | 8 | 8 | ADC1_CH7. After R12/R13. GPIO7 is the silkscreen SPI SCK and is left free. |
+| USB present | 10 | 10 | ADC1_CH9. Divider from USB-C VBUS, on the connector side of the added diode. |
+| 5 V to SPS30 | — | VBUS | Header net. After the diode mod, harness D1's cathode lands here. |
+| 3.3 V to I2C modules | — | 3V3 | ME6211C33 output. Do not back-feed this pin. |
+| GND | — | GND | Common ground, including M8 pin 3. |
+
+ESP32-S2 ADC1 is GPIO1–GPIO10. ADC2 is GPIO11–GPIO20 and is not used, because Wi-Fi claims it. In ESP-IDF 4.4, which Arduino-ESP32 2.0.17 ships, 11 dB attenuation on the S2 is about **0–2.5 V**. On the ESP32 and the ESP32-S3 the same setting is about 0–3.1 V. `analogReadMilliVolts` still applies the `esp_adc_cal` curve; the S2 eFuse carries two-point calibration. The operating points sit inside the S2 window: VBAT 4.6 V → 2.30 V at the pin, VSOL 22 V → 2.20 V. Above about 2.5 V the conversion saturates, so the 3.1 V design-margin column reads as full scale (about 5.0 V of VBAT, about 25 V of VSOL) rather than the true voltage. The variant A USB divider at 5.0 V is 3.00 V and saturates too. The firmware only compares that pin with 1200 mV, and a saturated reading is still above the threshold, so USB present still forces `vbat` and `vsol` to 0.
+
+Leave open:
+
+- GPIO0 (button 0, strapping) and GPIO45 / GPIO46 (strapping; not on this header). GPIO45 must stay low at boot on a 3.3 V flash part.
+- GPIO3, GPIO4 and GPIO5. The cellular probe drives them.
+- GPIO7, GPIO9, GPIO11 and GPIO12. Silkscreen SPI (SCK, MISO, MOSI, SS). This firmware does not start SPI.
+- GPIO15. Onboard LED, active low, also `XTAL_32K_P`.
+- GPIO37 and GPIO39. `Serial1` RX and TX, the inherited UART probe. UART0 is GPIO44 RX / GPIO43 TX and is not on the header. With CDC on boot, `Serial` is the USB port.
+- GPIO19 and GPIO20, USB D− and D+. Not on the header.
+- The in-package flash pins (GPIO27–GPIO32) and, on the FN4R2, GPIO26 for the PSRAM chip-select.
+
+#### Flashing
+
+There is no USB-UART chip. The first program needs ROM download mode: hold button 0 (GPIO0), tap RST, release RST, then release button 0. The chip enumerates on the USB-C port and `pio run -e modular-lolin-s2-mini -t upload` talks to it with esptool. That is the Espressif USB download path (the ROM USB device). It is not a separate `dfu-util` step.
+
+The `lolin_s2_mini` board json sets `use_1200bps_touch` and `wait_for_upload_port`. After this sketch is running, a later upload drops the CDC port to 1200 baud. `USBCDC` has reboot enabled by default and calls `usb_persist_restart(RESTART_BOOTLOADER)`. If no port appears, use button 0 and RST again.
+
+`USBCDC::write` returns immediately when `tud_cdc_n_connected` is false, so an M8-powered monitor does not block in `Serial.print`. Log bytes are dropped until a host opens the port.
+
+#### What this chip does not do
+
+No BLE. NimBLE-Arduino does not build for the S2 (`esp_bt.h` is not in that SDK), and this env does not depend on it. Wi-Fi provisioning is the captive portal (`airgradient-<serial>`, password `cleanair`). Satellite scanning is compiled as a no-op, so a saved satellite list does not fill the payload. The core is single. Nothing in this tree calls `xTaskCreatePinnedToCore`; `xTaskCreate` runs on the one core. The antenna is the onboard PCB trace. There is no u.FL connector, so a metal enclosure can detune the radio.
+
+Build flags: `-D ARDUINO_USB_CDC_ON_BOOT=1 -D ARDUINO_USB_MODE=0 -D AG_BOARD_LOLIN_S2_MINI=1 -D I2C_SDA_PIN=33 -D I2C_SCL_PIN=35 -D I2C_CLOCK_HZ=100000 -D WIRE_TIMEOUT_MS=200 -D SPS30_ALWAYS_ON=1 -D VBAT_ADC_PIN=6 -D VSOL_ADC_PIN=8 -D USB_PRESENT_ADC_PIN=10 -D VBAT_DIVIDER_NUM=2 -D VBAT_DIVIDER_DEN=1 -D VSOL_DIVIDER_NUM=10 -D VSOL_DIVIDER_DEN=1 -D USB_PRESENT_THRESHOLD_MV=1200`.
+
 ## M8 pinout
 
 J1 is an M8 A-coded 4-pin panel connector (IEC 61076-2-101). Colours are the IEC 60947-5-2 assignment. Pins 1 and 3 are the power pair. Pins 2 and 4 are sense only.
@@ -251,12 +303,12 @@ J1 is an M8 A-coded 4-pin panel connector (IEC 61076-2-101). Colours are the IEC
 
 ## Dividers
 
-Both dividers use 11 dB attenuation. The usable window is about 0–3.1 V on the ESP32 and on the ESP32-S3 in Arduino-ESP32 2.0.17. The top resistor is the series protection resistor. A 100 nF capacitor sits on the ADC pin. Divider current is a few microamps.
+Both dividers use 11 dB attenuation. The usable window is about 0–3.1 V on the ESP32 and on the ESP32-S3 in Arduino-ESP32 2.0.17. On the ESP32-S2, ESP-IDF 4.4 (the IDF inside that same core) lists 11 dB as about 0–2.5 V. The top of the specified range still fits: 2.30 V and 2.20 V are under 2.5 V. The design-margin column (3.10 V) does not, and the S2 reading saturates there. The top resistor is the series protection resistor. A 100 nF capacitor sits on the ADC pin. Divider current is a few microamps.
 
 | Input | Parts | Ratio | At the top of the range | At the design margin | ADC pin |
 | --- | --- | --- | --- | --- | --- |
-| VBAT | R10 1.00 MΩ, R11 1.00 MΩ, C10 100 nF, D3 P6KE6.8A | 2.00 | 4.6 V → 2.30 V | 6.2 V → 3.10 V | Variant A GPIO34, variant B GPIO6 |
-| VSOL | R12 1.80 MΩ, R13 200 kΩ, C11 100 nF, D4 P6KE30A | 10.00 | 22 V → 2.20 V | 25 V → 2.50 V, 31 V → 3.10 V | Variant A GPIO35, variant B GPIO7 |
+| VBAT | R10 1.00 MΩ, R11 1.00 MΩ, C10 100 nF, D3 P6KE6.8A | 2.00 | 4.6 V → 2.30 V | 6.2 V → 3.10 V | Variant A GPIO34, variant B GPIO6, variant C GPIO6 |
+| VSOL | R12 1.80 MΩ, R13 200 kΩ, C11 100 nF, D4 P6KE30A | 10.00 | 22 V → 2.20 V | 25 V → 2.50 V, 31 V → 3.10 V | Variant A GPIO35, variant B GPIO7, variant C GPIO8 |
 
 P6KE6.8A stands off 5.8 V, so it does not conduct at 4.6 V or at a 5.25 V supply. P6KE30A stands off 25.6 V, so a 25 V solar reading is not clamped. If the TVS does clamp, the megaohm series resistor holds the current into the ESP32 pin's clamp to about 20 µA.
 
@@ -272,18 +324,20 @@ The firmware reports 0 mV for VBAT and 0 mV for VSOL while USB is connected, eve
 | --- | --- | --- | --- | --- |
 | Variant A, one USB jack | J2, soldered to the jack VBUS pad | R14 100 kΩ, R15 150 kΩ, C12 100 nF | 5.0 V → 3.00 V. 5.5 V → 3.30 V. | 1200 mV on GPIO32 |
 | Variant B, COM and native USB | J2 on the COM jack, J3 on the native USB jack, each before that jack's Schottky | R14 200 kΩ, R16 200 kΩ, R15 100 kΩ, C12 100 nF | One port at 4.75 V → 1.58 V. Both ports at 5.25 V → 2.63 V. Both at 5.5 V → 2.75 V. | 1200 mV on GPIO10 |
+| Variant C, LOLIN S2 Mini | USB-C VBUS pad, on the connector side of the diode that has to be added | Same as variant A: R14 100 kΩ, R15 150 kΩ, C12 100 nF | 5.0 V → 3.00 V, which is above the S2 11 dB full scale (~2.5 V), so the ADC saturates. Still above 1200 mV. | 1200 mV on GPIO10 |
 
 ### Where VBUS actually is
 
 - **LOLIN32.** The silkscreen 5V pin is after Q1 (CJ2301), which the BCM857 steers as an ideal diode. Solder J2 to micro-USB pin 1 (VBUS), or to the USB-side pin of that MOSFET. Do not solder it to the 5V header.
 - **ESP32-S3 DevKitC-1 v1.1.** Each USB jack has its own 1N5819 (D1 from the UART jack, D7 from the native USB jack) into `VCC_5V`, which is the 5V header. There is no header pin for raw VBUS. Solder J2 and J3 to the two jack VBUS pads, on the jack side of those Schottkys. The AI-S3 photo board has the same two sockets (COM and USB). Confirm with a meter that the 5V pin is not a dead short to either jack; if it is, use the D1 mini mod below on each shorted jack before trusting J2/J3.
 - **ESP32 D1 mini.** There is no single schematic. Many clones copy the ESP8266 D1 mini and put a Schottky between the USB jack and the 5V pin (cathode at the pin). Others tie the 5V pin straight to USB VBUS. With USB unplugged, a diode test from the 5V pin back to the jack VBUS pad should conduct in only one direction. If it reads about 0 Ω both ways, the pin **is** VBUS: M8 power injected there appears on the USB receptacle, and a VBUS tap on that same node reads high whenever M8 is powering the board, so the firmware would report VBAT and VSOL as 0 all the time. Fit a 1N5819 or 1N5822 on the board, anode toward the USB jack and cathode toward the 5V header (lift the short first), then tap J2 on the jack side of that diode. D1 on the harness does not replace this mod, because it is on the other side of the short.
+- **LOLIN S2 Mini.** Schematic V1.0.0 always has this short. USB-C VBUS, the header labeled **VBUS**, and ME6211 VIN are one net. There is no series diode (Wemos documents the same gap). Do not feed M8 5 V into that header until a Schottky is fitted: cut the trace between the USB-C connector and the header, then fit a 1N5819 or 1N5822 with the anode at the USB-C VBUS pad and the cathode at the header (the side that still feeds the ME6211). Harness D1 then ORs M8 onto the header and cannot reach the receptacle. Solder the USB-present divider to the connector side of that new diode, not to the header. With USB unplugged, a diode test from the header back to the USB-C VBUS pad should conduct in only one direction. Before the cut it reads about 0 Ω both ways, and a VBUS tap on that node would stay high whenever M8 powers the board, so `vbat` and `vsol` would stay 0. A 5.0 V USB source through the new Schottky lands near 4.7 V on the header, the same SPS30 margin as the DevKitC-1. The ME6211 dropout is a few hundred millivolts, so 4.7 V in still regulates 3.3 V.
 
 ## Power
 
 Two supplies can run the monitor. USB is the one that makes the firmware report zeros for the sense pins. M8 pins 1 and 3 run it the rest of the time. A linear regulator on the dev board makes 3.3 V from the 5 V pin.
 
-- **5 V pin.** USB VBUS after the board's diode, or M8 5 V after D1. This pin powers the SPS30. It also feeds the onboard 3.3 V regulator.
+- **5 V pin.** USB VBUS after the board's diode, or M8 5 V after D1. This pin powers the SPS30. It also feeds the onboard 3.3 V regulator. The LOLIN S2 Mini has no diode until the one under "Where VBUS actually is" is fitted. Do not connect M8 5 V before that.
 - **3.3 V pin.** The regulator output. It already feeds the ESP32 module. The I2C sensors and the pull-ups share whatever current is left.
 
 D1 is a 1N5822. At a few hundred milliamps its forward drop is about 0.3 V, so a 5.0 V M8 source lands near 4.7 V on the 5 V pin, inside the SPS30's 4.5–5.5 V window if the lead is short. Feed M8 pin 1 from 5.0–5.5 V. If the 5 V pin measures under 4.6 V while the SPS30 fan is running, replace D1 with a P-channel ideal diode of the same kind as the LOLIN32 switch (CJ2301 drain at M8_5V, source at the 5 V pin, BCM857BS gate comparator). A Schottky is the fitted part because it does not briefly short the two sources while a MOSFET gate is still charging. F1 (hold 1.1 A) and D2 sit on M8_5V so a miswire toward the solar lead trips the PTC instead of holding the TVS in breakdown.
@@ -304,18 +358,20 @@ ESP32 Wi-Fi is the large term, and it is on the same regulator as the sensors:
 
 - ESP32-WROOM-32 (LOLIN32 and the D1 mini): Wi-Fi transmit is about **240 mA** typical at 19.5 dBm, 802.11b, 1 Mbps (Espressif ESP32 datasheet). Espressif's hardware design guidelines ask the 3.3 V supply to be able to deliver **500 mA**, because peaks during transmit and RF calibration are higher than that typical.
 - ESP32-S3 (variant B): Wi-Fi transmit is about **340 mA** typical.
+- ESP32-S2 (LOLIN S2 Mini): Wi-Fi transmit is about **310 mA** typical at 19.5 dBm, 802.11b, 1 Mbps (Espressif ESP32-S2 datasheet). Receive is much lower, on the order of 70 mA.
 
 Regulator ratings are for the whole rail, including the module:
 
 - **LOLIN32.** The 3V3 pin is the ME6211 output. That regulator's maximum output current is **500 mA**. A Wi-Fi typical of 240 mA plus an SCD30 peak of 75 mA plus the SGP41 (under 5 mA) is about 320 mA if those peaks overlap, inside 500 mA, with little spare if the chip's own spike reaches the 500 mA guideline at the same moment. An SCD41 peak of 205 mA plus a 240 mA transmit is about 445 mA before that extra spike, so an SCD41 on this board sits on the regulator's limit. Average current is comfortable: receive is well below the transmit figure, and the SCD30 average is about 19 mA.
 - **ESP32 D1 mini.** Wemos-style boards use the same ME6211 class (500 mA datasheet, less in practice on a small board with little copper). Many clones fit an AMS1117-3.3, rated about 1 A, with about 1.1 V of dropout, so a diode-dropped USB rail near 4.6 V leaves the regulator little headroom and it runs hot. Treat 500 mA as the budget unless you have identified the fitted part.
 - **ESP32-S3-DevKitC-1 v1.1.** The schematic fits an SGM2212-3.3, **800 mA**. 340 mA of transmit plus a 75 mA SCD30 peak fits. 340 mA plus a 205 mA SCD41 peak is about 545 mA, still inside 800 mA. The AI-S3 clone may use a different regulator; read the package marking if the 3V3 rail sags.
+- **LOLIN S2 Mini.** The 3V3 pin is the ME6211C33, **500 mA**, the same class as the LOLIN32. A 310 mA transmit plus an SCD30 peak of 75 mA plus the SGP41 (under 5 mA) is about 390 mA if those peaks overlap, inside 500 mA. An SCD41 peak of 205 mA plus 310 mA is about 515 mA, on the wrong side of that limit, so an SCD41 on this board can brown out during a transmit. Average current is comfortable.
 
 ### 5 V pin, SPS30 only
 
 The SPS30 datasheet (v2.0) allows VDD of 4.5–5.5 V. Supply current is 45–65 mA while measuring, and at most **80 mA** for about the first 200 ms while the fan starts. That current comes from the 5 V pin, not from the 3.3 V regulator.
 
-USB current is approximately the 3.3 V rail current (a linear regulator passes the load current through) plus the SPS30. An SCD30 build at the overlap above is about 320 mA on 3.3 V plus 80 mA, about 400 mA from USB, inside a 500 mA port. An SCD41 peak plus Wi-Fi transmit plus the fan start can pass 500 mA (about 445 mA on a LOLIN32's 3.3 V rail, plus 80 mA). Use a port that can supply that, or expect a brown-out. The LOLIN32's 5V pin stays near 5 V (ideal-diode switch). The official DevKitC-1 5V pin is about 4.6 V after its Schottky, which is inside the SPS30's 4.5 V minimum only if the cable drop is small.
+USB current is approximately the 3.3 V rail current (a linear regulator passes the load current through) plus the SPS30. An SCD30 build at the overlap above is about 320 mA on 3.3 V plus 80 mA, about 400 mA from USB, inside a 500 mA port. An SCD41 peak plus Wi-Fi transmit plus the fan start can pass 500 mA (about 445 mA on a LOLIN32's 3.3 V rail, plus 80 mA). On the S2 Mini the same overlap is about 390 mA plus 80 mA with an SCD30, and about 515 mA plus 80 mA with an SCD41. Use a port that can supply that, or expect a brown-out. The LOLIN32's 5V pin stays near 5 V (ideal-diode switch). The official DevKitC-1 5V pin is about 4.6 V after its Schottky, which is inside the SPS30's 4.5 V minimum only if the cable drop is small. The S2 Mini header sits near 4.7 V once its required Schottky is fitted, and near 4.7 V from a 5.0 V M8 source through D1.
 
 ## Connectors
 
@@ -343,17 +399,19 @@ pio run -e modular-lolin32
 pio run -e modular-esp32-d1mini
 pio run -e modular-lolin32-lite
 pio run -e modular-esp32s3-n16r8
+pio run -e modular-lolin-s2-mini
 pio run -e esp32-c3
 ```
 
-A build on 2026-11-27, rev D. Variant A is the LOLIN32 image (`lolin32`). `modular-esp32-d1mini` uses the same flags, including the ADC pins. `modular-lolin32-lite` extends that env and was not rebuilt separately.
+A build on 2026-11-29, after the LOLIN S2 Mini env. Variant A is the LOLIN32 image (`lolin32`). `modular-esp32-d1mini` uses the same flags, including the ADC pins. `modular-lolin32-lite` extends that env and was not rebuilt separately. The S2 image is smaller because NimBLE is not linked.
 
 | Environment | Result | RAM | Flash |
 | --- | --- | --- | --- |
-| `modular-lolin32` | success | 78548 / 327680 bytes (24.0%) | 1793869 / 1966080 bytes (91.2%) |
-| `modular-esp32-d1mini` | success | 78548 / 327680 bytes (24.0%) | 1793933 / 1966080 bytes (91.2%) |
-| `modular-esp32s3-n16r8` | success | 73976 / 327680 bytes (22.6% of internal SRAM; the 8 MB PSRAM is not in this number) | 1684509 / 1966080 bytes (85.7%) |
+| `modular-lolin32` | success | 78548 / 327680 bytes (24.0%) | 1793941 / 1966080 bytes (91.2%) |
+| `modular-esp32-d1mini` | success | 78548 / 327680 bytes (24.0%) | 1794005 / 1966080 bytes (91.2%) |
+| `modular-esp32s3-n16r8` | success | 73976 / 327680 bytes (22.6% of internal SRAM; the 8 MB PSRAM is not in this number) | 1684577 / 1966080 bytes (85.7%) |
+| `modular-lolin-s2-mini` | success | 74244 / 327680 bytes (22.7% of internal SRAM; the FN4R2's 2 MB PSRAM is not in this number) | 1504994 / 1966080 bytes (76.5%) |
 
-Those numbers are with `AG_MODULAR_I2C` (SCD30/SCD41 auto-detect and SPS30 over I2C), `VBAT_ADC_PIN`, `VSOL_ADC_PIN` and `USB_PRESENT_ADC_PIN`. The two variant A rows use the same flags on board `lolin32`. Their flash totals differ because the environment name is compiled into file paths. The `esp32-c3` environment was not changed and was not rebuilt.
+Those numbers are with `AG_MODULAR_I2C` (SCD30/SCD41 auto-detect and SPS30 over I2C), `VBAT_ADC_PIN`, `VSOL_ADC_PIN` and `USB_PRESENT_ADC_PIN`. The two variant A rows use the same flags on board `lolin32`. Their flash totals differ because the environment name is compiled into file paths. The `esp32-c3` environment was not changed and was not rebuilt. The S2 Mini flash is 4 MB, and `partitions.csv` already ends at `0x400000`, so the app slot is the same 1.9 MB Open Air OTA slot as variant A.
 
-The S3 image was linked against the `qio_opi` SDK libraries and `esptool` was invoked with `--flash_size 16MB`. The app partition is still the 4 MB Open Air slot (`0x1E0000` bytes), which is why the flash percentage is against 1.9 MB rather than 16 MB.
+The S3 image was linked against the `qio_opi` SDK libraries and `esptool` was invoked with `--flash_size 16MB`. The app partition is still the 4 MB Open Air slot (`0x1E0000` bytes), which is why the flash percentage is against 1.9 MB rather than 16 MB. The S2 image uses the board's default DIO flash mode and `--flash_size 4MB`. NimBLE is not linked.

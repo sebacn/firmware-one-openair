@@ -127,8 +127,13 @@ bool WifiConnector::connect(String modelName) {
   setupProvisionByPortal(&disableCloud, &disableCloudInfo);
 
 #ifdef ESP32
-  // Provision by BLE only for ESP32
+#ifdef AG_HAS_BLE
+  // Provision by BLE only for chips that have a controller.
   setupProvisionByBLE(modelName.c_str());
+#else
+  (void)modelName;
+  logInfo("No BLE on this chip; provision with the Wi-Fi portal");
+#endif
 
   // Task handling WiFi portal
   xTaskCreate(
@@ -208,6 +213,7 @@ bool WifiConnector::connect(String modelName) {
     delay(1); // avoid watchdog timer reset.
   }
 
+#ifdef AG_HAS_BLE
   if (provisionMethod == ProvisionMethod::BLE) {
     disp.setText("Provision by", "BLE", "");
     sm.ledAnimationInit();
@@ -276,6 +282,7 @@ bool WifiConnector::connect(String modelName) {
 
     Serial.println("Exit provision by BLE");
   }
+#endif // AG_HAS_BLE
 #else
   _wifiProcess();
 #endif
@@ -570,7 +577,7 @@ void WifiConnector::setupProvisionByPortal(WiFiManagerParameter *disableCloudPar
 }
 
 void WifiConnector::bleNotifyStatus(int status) {
-#ifdef ESP32
+#ifdef AG_HAS_BLE
   if (!bleServerRunning) {
     return;
   }
@@ -589,10 +596,19 @@ void WifiConnector::bleNotifyStatus(int status) {
       }
     }
   }
-#endif // ESP32
+#else
+  (void)status;
+#endif // AG_HAS_BLE
 }
 
+#ifndef AG_HAS_BLE
 #ifdef ESP32
+void WifiConnector::setupProvisionByBLE(const char *) {}
+void WifiConnector::stopBLE() {}
+#endif
+#endif
+
+#ifdef AG_HAS_BLE
 
 int WifiConnector::scanAndFilterWiFi(WiFiNetwork networks[], int maxResults) {
   Serial.println("Scanning for Wi-Fi networks...");
@@ -868,4 +884,4 @@ void WifiConnector::CharacteristicCallbacks::onWrite(NimBLECharacteristic *pChar
 
 }
 
-#endif // ESP32
+#endif // AG_HAS_BLE

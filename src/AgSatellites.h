@@ -4,9 +4,15 @@
 #ifdef ESP32
 
 #include <Arduino.h>
-#include <NimBLEDevice.h>
 #include "AgConfigure.h"
 #include "AgValue.h"
+
+// ESP32-S2 has no Bluetooth controller, and NimBLE-Arduino does not build for it.
+// Wi-Fi provisioning stays on the captive portal. Satellite scanning is a no-op.
+#if !defined(CONFIG_IDF_TARGET_ESP32S2)
+#define AG_HAS_BLE 1
+#include <NimBLEDevice.h>
+#endif
 
 class AgSatellites {
 public:
@@ -26,6 +32,7 @@ private:
   Satellite _satellites[MAX_SATELLITES];
   Measurements &_measurements;
   Configuration &_config;
+#ifdef AG_HAS_BLE
   NimBLEScan *_pScan;
   bool _initialized;
 
@@ -50,6 +57,7 @@ private:
   bool isSatelliteInList(String macAddress);
   void processAdvertisedDevice(const NimBLEAdvertisedDevice *device);
   bool decodeBTHome(const uint8_t *payload, size_t size, SatelliteData &data);
+#endif
 
 public:
   AgSatellites(Measurements &measurement, Configuration &config);

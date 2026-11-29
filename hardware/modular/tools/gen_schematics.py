@@ -4,6 +4,12 @@
 One sheet per variant, A4 landscape (297 x 210 mm). Symbols are embedded, so
 the projects open without the KiCad system libraries. Run from anywhere:
 
+The LOLIN S2 Mini is not a third sheet. It uses variant A's circuit (one USB
+jack, the same dividers, the same D1) with a different GPIO map and a Schottky
+that has to be added on the S2 Mini, because its VBUS header is tied straight
+to the USB-C connector. The pin table and that diode are in
+hardware/modular/README.md (variant C, env modular-lolin-s2-mini).
+
     python3 hardware/modular/tools/gen_schematics.py
 """
 

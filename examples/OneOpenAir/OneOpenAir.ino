@@ -151,10 +151,15 @@ CC BY-SA 4.0 Attribution-ShareAlike 4.0 International License
  * Open Air ESP32-C3 uses USB CDC as Serial and the sensor UART as Serial0.
  * Classic ESP32 and ESP32-S3 builds have no Serial0 object. Point the same
  * probe at Serial2 (ESP32 RX/TX GPIO16/17, ESP32-S3 RX/TX GPIO19/20) so the
- * console UART is left alone. Nothing on the modular harness is wired there.
+ * console UART is left alone. ESP32-S2 has UART0 and UART1 only (no Serial2);
+ * Serial is the native USB CDC port, and the unused probe is Serial1
+ * (RX GPIO37, TX GPIO39 on the LOLIN S2 Mini). Nothing on the modular
+ * harness is wired to that probe.
  */
 #if defined(CONFIG_IDF_TARGET_ESP32C3)
 #define AG_UART0 Serial0
+#elif defined(CONFIG_IDF_TARGET_ESP32S2)
+#define AG_UART0 Serial1
 #else
 #define AG_UART0 Serial2
 #endif
@@ -583,7 +588,9 @@ void setup() {
   digitalWrite(SPS30_5V_EN_PIN, HIGH);
 #endif
 #if defined(USB_PRESENT_ADC_PIN) || defined(VBAT_ADC_PIN) || defined(VSOL_ADC_PIN)
-  // 11 dB is the ~0-3.1 V range. ADC1 only: ADC2 drops out while Wi-Fi is on.
+  // 11 dB is about 0-3.1 V on ESP32 and ESP32-S3, and about 0-2.5 V on
+  // ESP32-S2 (ESP-IDF 4.4 / Arduino-ESP32 2.0.17). ADC1 only: ADC2 drops
+  // out while Wi-Fi is on.
   analogReadResolution(12);
 #endif
 #ifdef USB_PRESENT_ADC_PIN
@@ -712,8 +719,16 @@ void setup() {
     BaseType_t xReturned =
         xTaskCreate(serialCommandTask, "SerialCommandTask", 8192, nullptr, 5, &handleSerialTask);
     if (xReturned == pdPASS) {
-#if defined(ARDUINO_USB_CDC_ON_BOOT) && ARDUINO_USB_CDC_ON_BOOT
+#if defined(ARDUINO_USB_CDC_ON_BOOT) && ARDUINO_USB_CDC_ON_BOOT && defined(ARDUINO_USB_MODE) &&    \
+    ARDUINO_USB_MODE
+      // USB-Serial/JTAG (ESP32-C3, and ESP32-S3 with ARDUINO_USB_MODE=1).
       Serial.onEvent(ARDUINO_HW_CDC_RX_EVENT,
+                     [](void *arg, esp_event_base_t eventBase, int32_t eventId, void *eventData) {
+                       xTaskNotifyGive(handleSerialTask);
+                     });
+#elif defined(ARDUINO_USB_CDC_ON_BOOT) && ARDUINO_USB_CDC_ON_BOOT
+      // Native USB-OTG CDC (ESP32-S2, and ESP32-S3 with ARDUINO_USB_MODE=0).
+      Serial.onEvent(ARDUINO_USB_CDC_RX_EVENT,
                      [](void *arg, esp_event_base_t eventBase, int32_t eventId, void *eventData) {
                        xTaskNotifyGive(handleSerialTask);
                      });
