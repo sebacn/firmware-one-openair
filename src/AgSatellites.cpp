@@ -3,8 +3,12 @@
 #include "AgSatellites.h"
 
 AgSatellites::AgSatellites(Measurements &measurement, Configuration &config)
-    : _measurements(measurement), _config(config), _pScan(nullptr), _initialized(false),
-      _scanCallbacks(nullptr) {
+    : _measurements(measurement), _config(config)
+#ifdef AG_HAS_BLE
+      ,
+      _pScan(nullptr), _initialized(false), _scanCallbacks(nullptr)
+#endif
+{
   // Initialize satellite array
   for (int i = 0; i < MAX_SATELLITES; i++) {
     _satellites[i].id = "";
@@ -15,6 +19,7 @@ AgSatellites::AgSatellites(Measurements &measurement, Configuration &config)
   }
 }
 
+#ifdef AG_HAS_BLE
 AgSatellites::~AgSatellites() {
   // Stop scan if running
   if (_pScan && _initialized) {
@@ -259,6 +264,11 @@ bool AgSatellites::decodeBTHome(const uint8_t *payload, size_t size, SatelliteDa
 
   return false; // No BTHome data found
 }
+#else
+AgSatellites::~AgSatellites() {}
+
+bool AgSatellites::run() { return false; }
+#endif // AG_HAS_BLE
 
 AgSatellites::Satellite *AgSatellites::getSatellites() { return _satellites; }
 

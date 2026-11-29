@@ -11,10 +11,14 @@
 
 #ifdef ESP32
 #include "esp32-hal.h"
+// ESP32-S2 has no Bluetooth. NimBLE-Arduino includes esp_bt.h, which that
+// target does not ship. The captive portal still provisions Wi-Fi.
+#if !defined(CONFIG_IDF_TARGET_ESP32S2)
+#define AG_HAS_BLE 1
 #include <NimBLEDevice.h>
 #include "NimBLECharacteristic.h"
 #include "NimBLEService.h"
-
+#endif
 #endif
 
 // Provisioning Status Codes
@@ -48,10 +52,10 @@ private:
   OledDisplay &disp;
   StateMachine &sm;
   Configuration &config;
-  #ifdef ESP32
+#ifdef AG_HAS_BLE
   NimBLEServer *pServer;
   EventGroupHandle_t bleEventGroup;
-  #endif // ESP32
+#endif
 
   String ssid;
   void *wifi = NULL;
@@ -66,7 +70,7 @@ private:
 
   bool wifiClientConnected(void);
   bool isBleClientConnected();
-#ifdef ESP32
+#ifdef AG_HAS_BLE
   int scanAndFilterWiFi(WiFiNetwork networks[], int maxResults);
   String buildPaginatedWiFiJSON(WiFiNetwork networks[], int totalCount,
                                  int page, int batchSize, int totalPages);
@@ -94,7 +98,7 @@ private:
     WifiConnector *parent;
   };
 
-#endif // ESP32
+#endif // AG_HAS_BLE
 
 public:
   void setAirGradient(AirGradient *ag);
