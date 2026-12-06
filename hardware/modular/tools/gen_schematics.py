@@ -21,8 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PRO_TEMPLATE = ROOT / "hardware/open-air/main-board/ag_outdoor.kicad_pro"
-OUT_A = ROOT / "hardware/modular/variant-a-esp32-d1mini"
-OUT_B = ROOT / "hardware/modular/variant-b-esp32s3-n16r8"
+OUT_A = ROOT / "hardware/modular/harness/variant-a-lolin32"
+OUT_B = ROOT / "hardware/modular/harness/variant-b-esp32s3-n16r8"
 
 # 1.27 mm schematic grid.
 G = 1.27
