@@ -23,8 +23,9 @@ Printable schematic, both sheets, landscape A4: [`docs/schematic-modular-A4.pdf`
 | `docs/` | Printable A4 schematic PDF |
 | `docs/images/` | Photos of the modules and boards in hand |
 | `tools/` | `gen_schematics.py`, which regenerates both KiCad sheets |
+| `enclosure/` | Enclosure work. `enclosure/base/` is the unmodified AirGradient Outdoor DIY STL set it starts from. See [`enclosure/README.md`](enclosure/README.md). |
 
-New work goes next to these: a carrier PCB as its own KiCad project under `pcb/<name>/`, an enclosure under `enclosure/`. Keep each KiCad project in one folder with its own libraries, as in [`../README.md`](../README.md#layout). The PlatformIO env names (`modular-lolin32`, `modular-esp32s3-n16r8`, `modular-lolin-s2-mini`) are defined in `/platformio.ini` under `[modular_base]`.
+New work goes next to these: a carrier PCB as its own KiCad project under `pcb/<name>/`, enclosure changes under `enclosure/`. Keep each KiCad project in one folder with its own libraries, as in [`../README.md`](../README.md#layout). The PlatformIO env names (`modular-lolin32`, `modular-esp32s3-n16r8`, `modular-lolin-s2-mini`) are defined in `/platformio.ini` under `[modular_base]`.
 
 Symbols are embedded in each `.kicad_sch`. There is no PCB. `hardware/modular/tools/gen_schematics.py` regenerates the sheets; the checked-in schematics are what KiCad ERC was run on.
 
