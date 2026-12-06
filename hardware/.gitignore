@@ -6,3 +6,6 @@ _autosave*
 *.kicad_pcb-bak
 *.kicad_sch-bak
 *.kicad_pro-bak
+
+# Python bytecode from the enclosure tools.
+__pycache__/
