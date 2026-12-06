@@ -1,5 +1,7 @@
 # Modular enclosure
 
+**[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure/viewer/)**
+
 The modular monitor reuses AirGradient's 3D-printable Outdoor DIY enclosure. Parts B and C are used unchanged. Part A, the vented bottom plate, is redrawn to hold the modular sensors, the controller board and an M8 power connector.
 
 | Folder | Contents |
@@ -7,6 +9,7 @@ The modular monitor reuses AirGradient's 3D-printable Outdoor DIY enclosure. Par
 | [`base/`](base/) | AirGradient's three STLs, unmodified |
 | [`modular/`](modular/) | Modified Part A, one STL per controller board, ready to print |
 | [`assembly/`](assembly/) | Assemblies with module outlines, to view in GitHub's 3D viewer |
+| [`viewer/`](viewer/) | Interactive 3D view (three.js page and its `assembly.json`) |
 | [`docs/`](docs/) | PNG views |
 | [`tools/`](tools/) | Scripts that generate `modular/`, `assembly/` and `docs/` from `base/` |
 
@@ -66,7 +69,16 @@ The rim, the screw posts and everything outside the rebuilt area are AirGradient
 
 ## Assembly views
 
-GitHub shows STL files in a 3D viewer: open a file below and drag to rotate.
+[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure/viewer/) is an interactive 3D view of the whole assembly. You can:
+
+- rotate, zoom and pan, and tap a part to name it
+- switch between the LOLIN32 / ESP32-S3 and LOLIN S2 Mini versions of Part A
+- make Parts B and C see-through, cut a section from the left, or explode the parts
+- hide any part, and jump to front, side, top or bottom (vents) views
+
+The link works once GitHub Pages serves this repository (see below). To open it locally, serve the folder with `python3 -m http.server -d hardware/modular/enclosure/viewer` and open http://localhost:8000. It loads three.js from a CDN.
+
+GitHub also shows STL files in its own 3D viewer: open a file below and drag to rotate.
 
 | File | Contents |
 | --- | --- |
@@ -85,7 +97,14 @@ From the repository root, with Python 3, numpy, scipy and matplotlib:
 ```
 python3 hardware/modular/enclosure/tools/build_part_a.py
 python3 hardware/modular/enclosure/tools/render_views.py
+python3 hardware/modular/enclosure/tools/export_viewer.py
 ```
+
+`export_viewer.py` writes `viewer/assembly.json`.
+
+### GitHub Pages
+
+The interactive view is served by GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, branch `dev` (or whichever branch holds this folder), folder `/ (root)`. The `.nojekyll` file at the repository root makes Pages serve the files as they are, without a Jekyll build.
 
 Layout values (positions, slot widths, guide height, vent sizes) are named constants at the top of `build_part_a.py`.
 
