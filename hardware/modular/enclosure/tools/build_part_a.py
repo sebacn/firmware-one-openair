@@ -123,6 +123,9 @@ def holders(mcu):
     return out
 
 
+_holders_v1 = holders
+
+
 def rect_poly(x0, x1, y0, y1):
     return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
 
@@ -150,6 +153,9 @@ def new_holes():
             holes.append(rect_poly(v["x"] - v["vent"], v["x"] + v["vent"], yc - 0.7, yc + 0.7))
     holes.append(circle_poly(M8["x"], M8["y"], M8["r"]))
     return holes
+
+
+_new_holes_v1 = new_holes
 
 
 # ---------------------------------------------------------------- mesh io
