@@ -10,8 +10,9 @@ jobs:
         run: |
           set -u
 
-          # Don't enforce checks on vendored libraries.
-          readonly EXCLUDED_DIR='src/Libraries'
+          # Don't enforce checks on vendored libraries or on AirGradient's
+          # vendored hardware files (KiCad and Gerber, CRLF line endings).
+          readonly EXCLUDED_DIRS='^(src/Libraries|hardware/open-air)/'
 
           has_trailing_whitespace=false
 
@@ -24,7 +25,7 @@ jobs:
               "${line}"; then
               has_trailing_whitespace=true
             fi
-          done < <(git ls-files | grep --invert-match "^${EXCLUDED_DIR}/")
+          done < <(git ls-files | grep --extended-regexp --invert-match "${EXCLUDED_DIRS}")
 
           if [ "$has_trailing_whitespace" = true ]; then
             echo "ERROR: Found trailing whitespace"
