@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""A4 PDF, 1:1 top view of the v2 Part A (print orientation: outer face on the bed).
+"""A4 PDF, 1:1 top view of Part A (print orientation: outer face on the bed).
 
-Run from the repository root after build_v2.py:
+Run from the repository root after build_enclosure.py:
 
-    python3 hardware/modular/enclosure/tools/top_view_pdf_v2.py
+    python3 hardware/modular/enclosure/tools/top_view_pdf.py
 
-Writes hardware/modular/enclosure/docs/part-a-v2-top-1to1-A4.pdf. Print it at
+Writes hardware/modular/enclosure/docs/part-a-top-1to1-A4.pdf. Print it at
 100 % (actual size) and check the 100 mm ruler.
 """
 from pathlib import Path
@@ -15,11 +15,11 @@ import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection, LineCollection
 from matplotlib.patches import Circle
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_part_a as b  # noqa: E402
-import build_v2 as v  # noqa: E402
+import build_enclosure as v  # noqa: E402
+import meshlib as b  # noqa: E402
 
-STL = b.ENC / "v2" / "part-a-v2-lolin32.stl"
-OUT = b.ENC / "docs" / "part-a-v2-top-1to1-A4.pdf"
+STL = b.STL / "part-a-lolin32.stl"
+OUT = b.DOCS / "part-a-top-1to1-A4.pdf"
 t = b.load_stl(STL)
 V, F = b.weld(t, dec=4)
 T = V[F]
@@ -104,8 +104,8 @@ ax.text(-28.077 - 11.6, 12, f"{2 * 27.722:.1f} mm c/c", rotation=90, ha="right",
 
 # page text, in page mm
 pg = fig.add_axes([0, 0, 1, 1]); pg.set_xlim(0, 210); pg.set_ylim(0, 297); pg.axis("off")
-pg.text(15, 282, "Modular Part A v2 — LOLIN32 standing — top view, scale 1:1", fontsize=12, weight="bold")
-pg.text(15, 275.5, "hardware/modular/enclosure/v2/part-a-v2-lolin32.stl  ·  print orientation: outer face on the bed, holders up",
+pg.text(15, 282, "Modular Part A — LOLIN32 standing — top view, scale 1:1", fontsize=12, weight="bold")
+pg.text(15, 275.5, "hardware/modular/enclosure/stl/part-a-lolin32.stl  ·  print orientation: outer face on the bed, holders up",
         fontsize=7.5, color="#444")
 pg.text(15, 271, f"Part {hi[0]-lo[0]:.1f} × {hi[1]-lo[1]:.1f} mm, {hi[2]-lo[2]:.1f} mm tall. Grey = plate, blue = holders (darker = taller). "
         "Coordinates in mm from the plate centre, as in the layout drawing.", fontsize=7.5, color="#444")

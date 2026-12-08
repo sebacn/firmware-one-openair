@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Build the v2 modular enclosure: Part A for the standing-LOLIN32 layout and
-an egg-topped Part C.
+"""Build the modular enclosure: Part A for the standing-LOLIN32 layout and an
+egg-topped Part C. Part B is AirGradient's (build_holder.py adds the holder holes).
 
 Run from the repository root:
 
-    python3 hardware/modular/enclosure/tools/build_v2.py
+    python3 hardware/modular/enclosure/tools/build_enclosure.py
 
 Needs numpy, scipy and matplotlib. Writes, under hardware/modular/enclosure/:
 
-    v2/part-a-v2-lolin32.stl      Part A, print with the outer face on the bed
-    v2/part-c-v2-egg.stl          Part C, print with the opening on the bed
-    v2/assembly-v2.stl            Part A + Part B + module outlines
-    v2/assembly-v2-closed.stl     the same with Part C
+    stl/part-a-lolin32.stl        Part A, print with the outer face on the bed
+    stl/part-c-egg.stl            Part C, print with the opening on the bed
+    stl/assembly.stl              Part A + Part B + module outlines
+    stl/assembly-closed.stl       the same with Part C
 
 Layout (mm, x/y as on the 1:1 drawing: looking down on the plate from inside,
 origin at the plate centre):
@@ -38,9 +38,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_part_a as b  # noqa: E402
+import meshlib as b  # noqa: E402
 
-OUT = b.ENC / "v2"
+OUT = b.STL
 
 # ---------------------------------------------------------------- layout (plan coordinates)
 SPS = dict(x0=-9.2, x1=32.2, y0=-4.7, y1=7.9)      # SPS30 opening (41.0 x 12.2 + 0.2 clearance)
@@ -81,7 +81,7 @@ def rect_hole(x0, x1, y0, y1):
 
 
 # ---------------------------------------------------------------- Part A
-def holders_v2(_mcu=None):
+def holders():
     out = []
     s = SPS
     # collar: the SPS30 inlet/outlet face rests on it
@@ -131,7 +131,7 @@ def holders_v2(_mcu=None):
     return out
 
 
-def holes_v2():
+def holes():
     holes = []
     s = SPS
     xa, xb = s["x0"] + COLLAR_W + 0.8, s["x1"] - COLLAR_W - 0.8
@@ -151,11 +151,9 @@ def holes_v2():
     return [h if b.signed_area(h) > 0 else h[::-1] for h in holes]
 
 
-def build_part_a_v2():
-    b.holders = holders_v2
-    b.new_holes = holes_v2
-    plate, feats = b.build_part_a("lolin32-s3")
-    return plate, feats
+def build_part_a():
+    """Part A: (plate, holder boxes). The boxes overlap the plate by 0.4 mm."""
+    return b.rebuild_plate(holes()), holders()
 
 
 # ---------------------------------------------------------------- Part C
@@ -172,7 +170,7 @@ def dome_ring(P, u):
     return s * ((1 - m) * P + m * P / r * R)
 
 
-def build_part_c_v2():
+def build_part_c():
     tris = b.load_stl(b.BASE / "AirGradient Outdoor DIY Top Part C.stl")
     zc = z_of(H_CUT)
     tris = b.split_by_line(tris, 2, zc)
@@ -303,15 +301,15 @@ def fix_winding(t):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    plate, feats = build_part_a_v2()
+    plate, feats = build_part_a()
     V, F = b.weld(plate)
     print("Part A plate: %d triangles, open %d, non-manifold %d; %d holder boxes" % (len(plate), *b.edge_stats(F), len(feats)))
     part_a = np.vstack([plate] + feats)
     lift = -b.rot_x180(part_a)[..., 2].min()
-    b.save_stl(OUT / "part-a-v2-lolin32.stl", oriented(part_a, lift),
-               "Modular Part A v2 (LOLIN32 standing), from AirGradient Outdoor DIY Part A, CC BY-SA 4.0")
+    b.save_stl(OUT / "part-a-lolin32.stl", oriented(part_a, lift),
+               "Modular Part A (LOLIN32 standing), from AirGradient Outdoor DIY Part A, CC BY-SA 4.0")
 
-    shell, bosses = build_part_c_v2()
+    shell, bosses = build_part_c()
     shell = fix_winding(shell)
     V, F = b.weld(shell)
     print("Part C shell: %d triangles, open %d, non-manifold %d; %d boss pieces" % (len(shell), *b.edge_stats(F), len(bosses)))
@@ -319,14 +317,14 @@ def main():
     part_c = np.vstack([shell] + bosses)
     # print Part C with its opening on the bed: z flipped back to the file frame, mouth down
     pc = part_c.copy(); pc[..., 2] = pc[..., 2].max() - pc[..., 2]; pc[..., 1] *= -1  # rotate 180 deg about x
-    b.save_stl(OUT / "part-c-v2-egg.stl", pc, "Modular Part C v2 (egg top), from AirGradient Outdoor DIY Part C, CC BY-SA 4.0")
+    b.save_stl(OUT / "part-c-egg.stl", pc, "Modular Part C (egg top), from AirGradient Outdoor DIY Part C, CC BY-SA 4.0")
 
     Bt = b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl")
     mods = module_outlines()
-    b.save_stl(OUT / "assembly-v2.stl", oriented(np.vstack([part_a, Bt] + [t for _, t in mods]), lift),
-               "Modular v2 assembly: Part A, Part B, module outlines")
-    b.save_stl(OUT / "assembly-v2-closed.stl", oriented(np.vstack([part_a, Bt, part_c] + [t for _, t in mods]), lift),
-               "Modular v2 assembly with Part C")
+    b.save_stl(OUT / "assembly.stl", oriented(np.vstack([part_a, Bt] + [t for _, t in mods]), lift),
+               "Modular assembly: Part A, Part B, module outlines")
+    b.save_stl(OUT / "assembly-closed.stl", oriented(np.vstack([part_a, Bt, part_c] + [t for _, t in mods]), lift),
+               "Modular assembly with Part C")
     return part_a, part_c, lift, mods
 
 

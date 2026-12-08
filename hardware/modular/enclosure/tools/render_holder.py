@@ -5,7 +5,7 @@ Run from the repository root after build_holder.py:
 
     python3 hardware/modular/enclosure/tools/render_holder.py
 
-Writes hardware/modular/enclosure/docs/v2-holder.png.
+Writes hardware/modular/enclosure/docs/holder.png.
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ from matplotlib.patches import Circle, Polygon, Rectangle
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_holder as H  # noqa: E402
-import build_part_a as b  # noqa: E402
-import build_v2 as v  # noqa: E402
+import build_enclosure as v  # noqa: E402
+import meshlib as b  # noqa: E402
 from render_views import COL, draw  # noqa: E402
 
 COL.update({"Part C": (0.80, 0.72, 0.55), "Holder": (0.90, 0.55, 0.15), "Wall": (0.75, 0.75, 0.70)})
@@ -41,10 +41,10 @@ def main():
     parts, info = H.build_holder(Bt)
     holder = np.vstack(parts)
     inner, outer = H.wall_surfaces(Bt)
-    pa, feats = v.build_part_a_v2()
+    pa, feats = v.build_part_a()
     part_a = np.vstack([pa] + feats)
     lift = -b.rot_x180(part_a)[..., 2].min()
-    shell, bosses = v.build_part_c_v2()
+    shell, bosses = v.build_part_c()
     part_c = np.vstack([v.fix_winding(shell)] + [v.fix_winding(x) for x in bosses])
     xw, zb = info["x_wall"], info["zb"]
     wall = H.cube(xw, xw + 3, -70, 70, -110, 80)
@@ -145,10 +145,10 @@ def main():
     ax.text(0, h(zb + H.BASE_T) + 1.5, "U channel and arm (behind)", fontsize=8, ha="center")
     ax.set_xlim(-34, 34); ax.set_ylim(h(zb + H.FLANGE_H) - 12, h(H.OUTER_TOP) + 12)
 
-    fig.suptitle("v2 wall holder: Part B gets 2× M4 holes, new holder with U channel, 100 mm arm, wall flange with 2× M5",
+    fig.suptitle("Wall holder: Part B gets 2× M4 holes, new holder with U channel, 100 mm arm, wall flange with 2× M5",
                  fontsize=14)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
-    out = b.ENC / "docs" / "v2-holder.png"
+    out = b.DOCS / "holder.png"
     fig.savefig(out, facecolor="white")
     print("wrote", out)
 
