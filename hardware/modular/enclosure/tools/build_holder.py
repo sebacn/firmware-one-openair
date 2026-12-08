@@ -18,7 +18,9 @@ The holder is one piece:
 - a horizontal arm, 100 mm from Part B's outer face to the wall;
 - a wall flange going down from the arm, with two M5 holes, and a gusset;
 - a stiffening rib under the arm along its whole length, with a V cross
-  section (45 degree flanks), so the part still prints on its side.
+  section (45 degree flanks) and a rounded bottom edge, so the part still
+  prints on its side; its end at the U channel curves up into the arm.
+The wall flange has rounded bottom corners.
 """
 from __future__ import annotations
 
@@ -57,8 +59,11 @@ M5_Y = 14.0            # two M5 holes 28 mm apart
 M5_DOWN = 27.0         # hole centres 27 mm below the top of the arm
 GUSSET = 12.0          # full-width gusset under the arm, clear of the M5 screw heads
 GUSSET_HALF_T = HALF_W  # full width, so it prints on its side without support
-RIB_D = 8.0            # keel under the arm, along its length: depth below the arm
-RIB_HALF_W = 8.0       # half width at the arm; 45 deg flanks print on the side without support
+RIB_D = 9.25           # sharp-V depth; with the R3 tip the rib is 8 mm deep below the arm
+RIB_HALF_W = 9.25       # half width at the arm; 45 deg flanks print on the side without support
+RIB_TIP_R = 3.0        # rounded bottom edge of the rib
+RIB_END_R = 15.0       # the rib's end at the U channel curves up into the arm
+FLANGE_R = 6.0         # rounded bottom corners of the wall flange
 
 
 def load_b():
@@ -180,14 +185,17 @@ def drill_b(Bt, centres, r=M4_R, half=3.4):
 
 # ------------------------------------------------------------------ holder
 
-def plate(xa, xb, y0, y1, z0, z1, holes=(), maxlen=1.0):
+def plate(xa, xb, y0, y1, z0, z1, holes=(), maxlen=1.0, outline=None):
     """Closed plate over the (y, z) rectangle with round holes along x.
 
     xa, xb: functions (y, z) -> x of its two faces, xa < xb everywhere.
+    outline: optional counter-clockwise (y, z) polygon instead of the rectangle.
     """
-    rect = np.array([[y0, z0], [y1, z0], [y1, z1], [y0, z1]], float)
+    rect = np.array([[y0, z0], [y1, z0], [y1, z1], [y0, z1]], float) if outline is None else np.asarray(outline, float)
     hl = [circle(yc, zc, r)[::-1] for yc, zc, r in holes]
     P, T, split, nb = b.triangulate_region(rect, hl, maxlen=maxlen, grid=maxlen)
+    e1, e2 = P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]
+    T = T[np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) > 1e-9]   # drop flat slivers on the boundary
     lo, hi = xa(P), xb(P)
     A = np.c_[lo, P]
     B_ = np.c_[hi, P]
@@ -246,6 +254,52 @@ def prism_x(poly, x0, x1):
     return v.fix_winding(np.array(t))
 
 
+def flange_outline(n=10):
+    """Wall flange in (y, z), counter-clockwise, bottom corners rounded."""
+    y0, y1 = -FLANGE_HALF_W, FLANGE_HALF_W
+    z0 = B_BOTTOM + CLR
+    z1 = z0 + FLANGE_H
+    r = FLANGE_R
+    a = np.linspace(0, np.pi / 2, n)
+    c1 = np.c_[y1 - r + r * np.cos(a), z1 - r + r * np.sin(a)]
+    c2 = np.c_[y0 + r + r * np.cos(a + np.pi / 2), z1 - r + r * np.sin(a + np.pi / 2)]
+    return np.vstack([[[y0, z0], [y1, z0]], c1, c2])
+
+
+def rib_section(zr, ov, n=12):
+    """V section with a rounded tip, (y, z) with z measured down from the arm (zr)."""
+    w, d, r = RIB_HALF_W, RIB_D, RIB_TIP_R
+    cz = d - r * np.sqrt(2)
+    t = np.linspace(np.pi / 4, 3 * np.pi / 4, n)
+    arc = np.c_[r * np.cos(t), cz + r * np.sin(t)]
+    pts = np.vstack([[[-(w + ov), -ov], [w + ov, -ov]], arc])
+    return pts[:, 0], zr + pts[:, 1], zr - ov
+
+
+def rib_solid(x0, x1, zr, ov, n_end=12):
+    """Rib along x; its depth eases from zero at x0 to full over RIB_END_R."""
+    y, z, ztop = rib_section(zr, ov)
+    xs = np.r_[x0 + RIB_END_R * (1 - np.cos(np.linspace(0, np.pi / 2, n_end))), x1]
+    secs = []
+    for x in xs:
+        u = min((x - x0) / RIB_END_R, 1.0)
+        sc = max(np.sqrt(max(1 - (1 - u) ** 2, 0.0)), 0.04)
+        secs.append(np.c_[np.full(len(y), x), y, ztop + (z - ztop) * sc])
+    m = len(y)
+    t = []
+    for A, B_ in zip(secs, secs[1:]):
+        for i in range(m):
+            j = (i + 1) % m
+            t += [[A[i], B_[i], B_[j]], [A[i], B_[j], A[j]]]
+    for S, flip in ((secs[0], False), (secs[-1], True)):
+        for i in range(1, m - 1):
+            f = [S[0], S[i], S[i + 1]]
+            t.append(f[::-1] if flip else f)
+    t = np.array(t)
+    # make every face point outward: test against the solid's centre line
+    return v.fix_winding(t)
+
+
 def build_holder(Bt):
     inner, outer = wall_surfaces(Bt)
 
@@ -264,13 +318,12 @@ def build_holder(Bt):
     base_arm = cube(x_in, x_wall, -HALF_W, HALF_W, zb, zb + BASE_T)
     flange_holes = [(s * M5_Y, zb + M5_DOWN, M5_R) for s in (-1, 1)]
     flange = plate(lambda P: np.full(len(P), x_wall - FLANGE_T), lambda P: np.full(len(P), x_wall),
-                   -FLANGE_HALF_W, FLANGE_HALF_W, zb, zb + FLANGE_H, flange_holes)
+                   -FLANGE_HALF_W, FLANGE_HALF_W, zb, zb + FLANGE_H, flange_holes, outline=flange_outline())
     g = np.array([[x_wall - FLANGE_T + ov, zb + BASE_T - ov], [x_wall - FLANGE_T - GUSSET, zb + BASE_T - ov],
                   [x_wall - FLANGE_T + ov, zb + BASE_T + GUSSET]])
     gusset = prism_xz(g, -GUSSET_HALF_T, GUSSET_HALF_T)
     zr = zb + BASE_T
-    rib = prism_x(np.array([[-RIB_HALF_W, zr - ov], [RIB_HALF_W, zr - ov], [0.0, zr + RIB_D]]),
-                  x_in, x_wall - FLANGE_T + ov)
+    rib = rib_solid(x_in, x_wall - FLANGE_T + ov, zr, ov)
     parts = [v.fix_winding(leg_out), v.fix_winding(leg_in), base_arm, v.fix_winding(flange), gusset, rib]
     info = dict(x_wall=x_wall, face=face, x_in=x_in, zb=zb)
     return parts, info
