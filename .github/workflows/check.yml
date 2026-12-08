@@ -1,4 +1,9 @@
-on: [push, pull_request]
+name: Checks
+
+# Runs once per pull request (not again for the push), and by hand.
+on:
+  pull_request:
+  workflow_dispatch:
 jobs:
   trailing-whitespace:
     runs-on: ubuntu-24.04

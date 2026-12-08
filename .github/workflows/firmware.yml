@@ -1,0 +1,257 @@
+name: Firmware
+
+# Firmware builds for pull requests: PlatformIO (C3 and modular envs) and the
+# arduino-cli compile of the examples. They run only when the pull request
+# changes firmware files (see FIRMWARE below); otherwise the build jobs are
+# skipped. The "firmware-ok" job always runs and fails if any build failed,
+# so it can be the one required status check for merging into dev.
+# Run by hand from the Actions tab with workflow_dispatch (always builds).
+# Each PlatformIO env's firmware.bin and build log are kept for 14 days, and
+# one pull request comment lists each env's result and flash/RAM use.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: firmware-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      firmware: ${{ steps.diff.outputs.firmware }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Did firmware files change?
+        id: diff
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Paths that affect a firmware build.
+          FIRMWARE='^(src/|examples/|platformio\.ini$|partitions\.csv$|library\.properties$|\.gitmodules$|\.github/workflows/firmware\.yml$|\.github/gcc-problem-matcher\.json$)'
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            echo "firmware=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          echo "$changed"
+          if echo "$changed" | grep -qE "$FIRMWARE"; then
+            echo "firmware=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "firmware=false" >> "$GITHUB_OUTPUT"
+            echo "No firmware files changed: builds skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build:
+    name: pio (${{ matrix.env }})
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        env:
+          - esp32-c3
+          # modular-esp32-d1mini and modular-lolin32-lite build the same image.
+          - modular-lolin32
+          - modular-esp32s3-n16r8
+          - modular-lolin-s2-mini
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0          # git describe sets GIT_VERSION
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ matrix.env }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ matrix.env }}-
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+      - name: Build ${{ matrix.env }}
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          echo "::add-matcher::.github/gcc-problem-matcher.json"
+          pio run -e "${{ matrix.env }}" 2>&1 | tee build.log
+      - name: Summarize
+        if: always()
+        shell: bash
+        run: |
+          result="${{ steps.build.outcome }}"
+          ram=$(grep -m1 '^RAM:' build.log | sed -E 's/.*\] +//' || true)
+          flash=$(grep -m1 '^Flash:' build.log | sed -E 's/.*\] +//' || true)
+          warn=$(grep -c ': warning:' build.log || true)
+          err=$(grep -c ': error:' build.log || true)
+          printf '%s|%s|%s|%s|%s|%s\n' "${{ matrix.env }}" "$result" "${flash:-}" "${ram:-}" "$warn" "$err" > result.txt
+          {
+            echo "### ${{ matrix.env }}: $result"
+            echo ""
+            echo "- Flash: ${flash:-n/a}"
+            echo "- RAM: ${ram:-n/a}"
+            echo "- Warnings: $warn, errors: $err"
+            if [ "$result" != "success" ]; then
+              echo ""
+              echo '<details><summary>Last 60 lines of the build log</summary>'
+              echo ""
+              echo '```'
+              tail -n 60 build.log
+              echo '```'
+              echo '</details>'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p out
+          cp build.log result.txt out/
+          cp ".pio/build/${{ matrix.env }}/firmware.bin" out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.env }}
+          path: out/
+          retention-days: 14
+
+  compile:
+    name: arduino (${{ matrix.example }}, ${{ matrix.fqbn }})
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        example:
+          - "BASIC"
+          - "DiyProIndoorV4_2"
+          - "DiyProIndoorV3_3"
+          - "TestCO2"
+          - "TestPM"
+          - "TestSht"
+          - "OneOpenAir"
+        fqbn:
+          - "esp8266:esp8266:d1_mini"
+          - "esp32:esp32:esp32c3"
+        include:
+          - fqbn: "esp8266:esp8266:d1_mini"
+            core: "esp8266:esp8266"
+            core_version: "3.1.2"
+            core_url: "https://arduino.esp8266.com/stable/package_esp8266com_index.json"
+          - fqbn: "esp32:esp32:esp32c3"
+            core: "esp32:esp32"
+            core_version: "2.0.17"
+            core_url: "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+            board_options: "JTAGAdapter=default,CDCOnBoot=cdc,PartitionScheme=min_spiffs,CPUFreq=160,FlashMode=qio,FlashFreq=80,FlashSize=4M,UploadSpeed=921600,DebugLevel=verbose,EraseFlash=none"
+        exclude:
+          - example: "BASIC"
+            fqbn: "esp32:esp32:esp32c3"
+          - example: "DiyProIndoorV4_2"
+            fqbn: "esp32:esp32:esp32c3"
+          - example: "DiyProIndoorV3_3"
+            fqbn: "esp32:esp32:esp32c3"
+          - example: "OneOpenAir"
+            fqbn: "esp8266:esp8266:d1_mini"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+          submodules: 'true'
+      - uses: arduino/compile-sketches@v1.1.2
+        with:
+          fqbn: ${{ matrix.fqbn }}
+          sketch-paths: |
+            examples/${{ matrix.example }}
+          libraries: |
+            - source-path: ./
+            - name: NimBLE-Arduino
+              version: 2.3.7
+            - name: Sensirion Core
+              version: 0.7.3
+            - name: Sensirion UART SPS30
+              version: 1.0.0
+            - name: ArduinoJson
+              version: 7.4.3
+          cli-compile-flags: |
+            - --warnings
+            - none
+            - --build-property
+            - compiler.cpp.extra_flags=-DARDUINOJSON_ENABLE_PROGMEM=0
+            - --board-options
+            - "${{ matrix.board_options }}"
+          platforms: |
+            - name: ${{ matrix.core }}
+              version: ${{ matrix.core_version}}
+              source-url: ${{ matrix.core_url }}
+          enable-deltas-report: true
+
+      # TODO: at this point it would be a good idea to run some smoke tests on
+      # the resulting image (e.g. that it boots successfully and sends metrics)
+      # but that would either require a high fidelity device emulator, or a
+      # "hardware lab" runner that is directly connected to a relevant device.
+
+  report:
+    if: always() && github.event_name == 'pull_request' && needs.changes.outputs.firmware == 'true'
+    needs: [changes, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - name: Comment build results on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          marker='<!-- pio-build-results -->'
+          {
+            echo "$marker"
+            echo "**PlatformIO build** for ${SHA:0:7} ([run]($RUN_URL))"
+            echo ""
+            echo "| Env | Result | Flash | RAM | Warnings | Errors |"
+            echo "| --- | --- | --- | --- | ---: | ---: |"
+            for f in results/*/result.txt; do
+              IFS='|' read -r env res flash ram warn err < "$f"
+              icon=$([ "$res" = success ] && echo "✅" || echo "❌")
+              echo "| \`$env\` | $icon $res | ${flash:-n/a} | ${ram:-n/a} | $warn | $err |"
+            done
+            echo ""
+            echo "Firmware and build logs are attached to the run as artifacts (14 days)."
+          } > body.md
+          repo="${{ github.repository }}"; pr="${{ github.event.pull_request.number }}"
+          id=$(gh api "repos/$repo/issues/$pr/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$repo/issues/comments/$id" -F body=@body.md > /dev/null
+          else
+            gh api "repos/$repo/issues/$pr/comments" -F body=@body.md > /dev/null
+          fi
+
+  firmware-ok:
+    name: firmware-ok
+    if: always()
+    needs: [changes, build, compile]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: All firmware builds passed or were not needed
+        shell: bash
+        run: |
+          echo "changes: ${{ needs.changes.result }} (firmware=${{ needs.changes.outputs.firmware }})"
+          echo "pio: ${{ needs.build.result }}, arduino: ${{ needs.compile.result }}"
+          [ "${{ needs.changes.result }}" = success ] || exit 1
+          for r in "${{ needs.build.result }}" "${{ needs.compile.result }}"; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done
