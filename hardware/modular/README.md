@@ -23,7 +23,7 @@ Printable schematic, both sheets, landscape A4: [`docs/schematic-modular-A4.pdf`
 | `docs/` | Printable A4 schematic PDF |
 | `docs/images/` | Photos of the modules and boards in hand |
 | `tools/` | `gen_schematics.py`, which regenerates both KiCad sheets |
-| `enclosure/` | Enclosure. `base/` is AirGradient's Outdoor DIY STL set; `v2/` is the current design (redrawn Part A, egg-topped Part C, Part B with two M4 holes and a wall holder); `modular/` and `assembly/` are v1. See [`enclosure/README.md`](enclosure/README.md). |
+| `enclosure/` | Enclosure. `base/` is AirGradient's Outdoor DIY STL set; `stl/` holds the printable parts (redrawn Part A for the LOLIN32, egg-topped Part C, Part B with two M4 holes, and a wall holder). See [`enclosure/README.md`](enclosure/README.md). |
 
 New work goes next to these: a carrier PCB as its own KiCad project under `pcb/<name>/`, enclosure changes under `enclosure/`. Keep each KiCad project in one folder with its own libraries, as in [`../README.md`](../README.md#layout). The PlatformIO env names (`modular-lolin32`, `modular-esp32s3-n16r8`, `modular-lolin-s2-mini`) are defined in `/platformio.ini` under `[modular_base]`.
 

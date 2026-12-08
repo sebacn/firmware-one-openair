@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wall holder for the v2 enclosure, and Part B with two M4 holes for it.
+"""Wall holder for the enclosure, and Part B with two M4 holes for it.
 
 Run from the repository root:
 
@@ -32,10 +32,10 @@ from scipy.interpolate import RegularGridInterpolator
 from scipy.spatial import Delaunay
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_part_a as b  # noqa: E402
-import build_v2 as v  # noqa: E402
+import build_enclosure as v  # noqa: E402
+import meshlib as b  # noqa: E402
 
-OUT = b.ENC / "v2"
+OUT = b.STL
 
 # Part B holes (+x side)
 HOLE_Y = 12.0          # two holes at y = +-12 (24 mm apart)
@@ -347,10 +347,10 @@ def main():
     print("wall at x = %.2f (Part B face %.2f), inner leg from x = %.2f" % (info["x_wall"], info["face"], info["x_in"]))
     holder = np.vstack(parts)
 
-    plate_a, feats = v.build_part_a_v2()
+    plate_a, feats = v.build_part_a()
     part_a = np.vstack([plate_a] + feats)
     lift = -b.rot_x180(part_a)[..., 2].min()
-    b.save_stl(OUT / "part-b-v2-holder-holes.stl", v.oriented(Bh, lift),
+    b.save_stl(OUT / "part-b-holder-holes.stl", v.oriented(Bh, lift),
                "Part B with 2x M4 holes for the wall holder, from AirGradient Outdoor DIY Part B, CC BY-SA 4.0")
     # print on its side: the y = -22 face on the bed
     hp = holder.copy()
@@ -359,11 +359,11 @@ def main():
     hp[..., 2] -= hp[..., 2].min()
     hp[..., 0] -= hp[..., 0].min()
     hp[..., 1] -= hp[..., 1].min()
-    b.save_stl(OUT / "holder-wall-v2.stl", hp, "Wall holder for the modular v2 enclosure, print on its side")
-    shell, bosses = v.build_part_c_v2()
+    b.save_stl(OUT / "holder-wall.stl", hp, "Wall holder for the modular enclosure, print on its side")
+    shell, bosses = v.build_part_c()
     part_c = np.vstack([v.fix_winding(shell)] + [v.fix_winding(x) for x in bosses])
-    b.save_stl(OUT / "assembly-v2-wall.stl", v.oriented(np.vstack([part_a, Bh, part_c, holder]), lift),
-               "Modular v2 enclosure on its wall holder")
+    b.save_stl(OUT / "assembly-wall.stl", v.oriented(np.vstack([part_a, Bh, part_c, holder]), lift),
+               "Modular enclosure on its wall holder")
     if not ok:
         raise SystemExit("mesh check failed")
     return Bh, holder, info, lift

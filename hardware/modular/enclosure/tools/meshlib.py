@@ -1,33 +1,15 @@
 #!/usr/bin/env python3
-"""Build the modular Part A from AirGradient's Outdoor DIY Bottom Part A.
+"""Mesh helpers for the modular enclosure scripts.
 
-Run from the repository root:
+STL reading and writing, welding and edge checks, 2D triangulation with holes,
+plane splits, and rebuild_plate(), which rebuilds the middle of AirGradient's
+Part A as a flat plate with new holes.
 
-    python3 hardware/modular/enclosure/tools/build_part_a.py
-
-Needs numpy, scipy and matplotlib. Writes, under hardware/modular/enclosure/:
-
-    modular/part-a-modular-lolin32-s3.stl   Part A for the LOLIN32 / ESP32-S3 boards
-    modular/part-a-modular-s2-mini.stl      Part A for the LOLIN S2 Mini
-    assembly/assembly-lolin32-s3.stl        Part A + Part B + module outlines
-    assembly/assembly-s2-mini.stl           same, S2 Mini
-    assembly/assembly-closed-lolin32-s3.stl adds Part C, for a fit check
-
-How Part A is changed:
-
-* Every original triangle outside |x|, |y| <= 32.8 mm (the rim that sits on
-  Part B) and around the four screw posts is kept as it is.
-* Inside that square the plate is re-triangulated as a flat 2.5 mm plate. The
-  old grille, slot and holes are closed, and the new vents and the M8 hole are
-  cut. The PMS5003 cradle and the other old ribs under the plate are removed.
-* The module holders are separate closed boxes that overlap the plate by
-  0.4 mm. Slicers merge overlapping shells of one object.
-
-Coordinates below are the base STL's own axes (the assembly frame of the three
-parts). The plate's outer face is z = +0.5 and its inner face is z = -2.0.
-"depth" is distance below the inner face, into the enclosure. Output STLs are
-turned 180 degrees about X so the plate is at the bottom, as the monitor
-hangs; that also puts the outer face on the print bed.
+Coordinates are the base STLs' own axes (the assembly frame of the three
+parts). Part A's plate has its outer face at z = +0.5 and its inner face at
+z = -2.0. "depth" or "d" is distance above the inner face, into the
+enclosure. Output STLs are turned 180 degrees about X (rot_x180) so the plate
+is at the bottom, as the monitor hangs.
 """
 from __future__ import annotations
 
@@ -40,31 +22,16 @@ from scipy.spatial import Delaunay
 HERE = Path(__file__).resolve().parent
 ENC = HERE.parent
 BASE = ENC / "base"
+STL = ENC / "stl"
+DOCS = ENC / "docs"
 
 Z_TOP, Z_BOT = 0.5, -2.0          # plate faces
 R_HALF = 32.8                     # rebuilt square, half size
 OVERLAP = 0.4                     # holder boxes reach this far into the plate
 POSTS = [(-28.077, -27.722), (-28.077, 27.722), (28.242, -27.722), (28.242, 27.722)]
 
-# ---------------------------------------------------------------- layout
-# Board planes are vertical (boards stand on an edge). Values in mm.
-SPS30 = dict(x0=-13.45, x1=27.95, y0=-0.4, y1=12.2)   # 41.0 x 12.2 body + 0.2 clearance
-M8 = dict(x=-25.5, y=6.0, r=4.1)                       # 8.2 mm hole, M8x0.5 thread
-VERT = {
-    # name: board length incl. clearance, board-plane centre y, x centre, vent half-length
-    "SHT45": dict(L=25.8, y=29.0, x=0.0, vent=10.0),
-    "SGP41": dict(L=25.9, y=19.5, x=0.0, vent=10.0),
-    "SCD41": dict(L=13.9, y=-28.0, x=0.0, vent=5.0),
-}
-MCU = {"lolin32-s3": dict(L=58.5, y=-13.2), "s2-mini": dict(L=34.8, y=-13.2)}
-SLOT = 1.8        # PCB slot width (1.6 mm boards)
-JAW = 1.5         # jaw thickness either side of the slot
-SEAT = 2.5        # board edge sits this far below the plate
-GUIDE_TOP = 7.0   # guides stop here, below USB and JST connectors
-GRIP = 2.0        # board end inside the guide
-END = 1.5         # end wall behind the board end
 
-
+# ---------------------------------------------------------------- simple solids and outlines
 def box(x0, x1, y0, y1, d0, d1):
     """Closed box, outward normals. d is depth below the inner face."""
     z1 = Z_BOT + (OVERLAP if d0 <= 0 else -d0)
@@ -76,56 +43,6 @@ def box(x0, x1, y0, y1, d0, d1):
     return v[np.array(f)]
 
 
-def guide_pair(xc, L, yc):
-    """Card guides holding both ends of a vertical board."""
-    out = []
-    for s in (-1, 1):
-        e = xc + s * L / 2                      # board end
-        a, b = sorted((e - s * GRIP, e))        # slot part
-        c, dd = sorted((e, e + s * END))        # end wall
-        ylo, yhi = yc - SLOT / 2 - JAW, yc + SLOT / 2 + JAW
-        x0, x1 = min(a, c), max(b, dd)
-        out.append(box(x0, x1, ylo, yhi, 0, SEAT))                         # seat
-        out.append(box(a, b, ylo, yc - SLOT / 2, SEAT, GUIDE_TOP))         # jaw
-        out.append(box(a, b, yc + SLOT / 2, yhi, SEAT, GUIDE_TOP))         # jaw
-        out.append(box(c, dd, ylo, yhi, SEAT, GUIDE_TOP))                  # end wall
-    return out
-
-
-def sps30_holder():
-    s = SPS30
-    out = []
-    w = 1.2   # collar width
-    # collar: the SPS30 inlet/outlet face rests on it, 3 mm above the plate
-    out += [box(s["x0"], s["x1"], s["y0"], s["y0"] + w, 0, 3),
-            box(s["x0"], s["x1"], s["y1"] - w, s["y1"], 0, 3),
-            box(s["x0"], s["x0"] + w, s["y0"] + w, s["y1"] - w, 0, 3),
-            box(s["x1"] - w, s["x1"], s["y0"] + w, s["y1"] - w, 0, 3)]
-    t = 1.8   # wall thickness
-    windows = [(-1.0, 3.0), (15.0, 19.0)]       # zip-tie windows, depth 11-15
-    for ya, yb in ((s["y0"] - t, s["y0"]), (s["y1"], s["y1"] + t)):
-        out.append(box(s["x0"], s["x1"], ya, yb, 0, 11))
-        xs = [s["x0"]] + [v for wdw in windows for v in wdw] + [s["x1"]]
-        for i in range(0, len(xs), 2):
-            out.append(box(xs[i], xs[i + 1], ya, yb, 11, 15))
-        out.append(box(s["x0"], s["x1"], ya, yb, 15, 18))
-    for xa, xb in ((s["x0"] - t, s["x0"]), (s["x1"], s["x1"] + t)):
-        out.append(box(xa, xb, s["y0"] - t, s["y1"] + t, 0, 10))
-    return out
-
-
-def holders(mcu):
-    out = sps30_holder()
-    for v in VERT.values():
-        out += guide_pair(v["x"], v["L"], v["y"])
-    m = MCU[mcu]
-    out += guide_pair(0.0, m["L"], m["y"])
-    return out
-
-
-_holders_v1 = holders
-
-
 def rect_poly(x0, x1, y0, y1):
     return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
 
@@ -134,28 +51,6 @@ def circle_poly(cx, cy, r, n=48):
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
     return np.c_[cx + r * np.cos(a), cy + r * np.sin(a)]
 
-
-def new_holes():
-    """Vents and the M8 hole, as counter-clockwise polygons."""
-    holes = []
-    s = SPS30
-    # SPS30 vents inside the collar: 11 slots, 2.0 x 9.0 mm, about 198 mm2.
-    # Sensirion asks for more than ~45 mm2 per inlet and outlet.
-    xa, xb = s["x0"] + 1.2 + 0.8, s["x1"] - 1.2 - 0.8
-    n = 11
-    for i in range(n):
-        xc = xa + 1.0 + i * (xb - xa - 2.0) / (n - 1)
-        holes.append(rect_poly(xc - 1.0, xc + 1.0, s["y0"] + 1.8, s["y1"] - 1.8))
-    # Sensor vents: one slot on each side of each board plane
-    for v in VERT.values():
-        for dy in (-1, 1):
-            yc = v["y"] + dy * 2.6
-            holes.append(rect_poly(v["x"] - v["vent"], v["x"] + v["vent"], yc - 0.7, yc + 0.7))
-    holes.append(circle_poly(M8["x"], M8["y"], M8["r"]))
-    return holes
-
-
-_new_holes_v1 = new_holes
 
 
 # ---------------------------------------------------------------- mesh io
@@ -292,7 +187,7 @@ def signed_area(L):
     return 0.5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
 
 
-# ---------------------------------------------------------------- part A
+# ---------------------------------------------------------------- plane splits and Part A
 def split_by_line(tris, axis, c):
     """Split triangles crossing the plane coord[axis] == c. Surface unchanged."""
     s = tris[:, :, axis] - c
@@ -365,7 +260,12 @@ def components(F):
     return np.array([find(i) for i in range(len(F))])
 
 
-def build_part_a(mcu):
+def rebuild_plate(holes2d):
+    """Part A's plate with the middle rebuilt flat and the holes `holes2d` cut.
+
+    The rim and the four screw posts stay as AirGradient drew them. The old
+    grille, slot, holes and the ribs under the plate are removed.
+    """
     tris = load_stl(BASE / "AirGradient Outdoor DIY Bottom Part A.stl")
     for axis, c in ((0, CX), (0, -CX), (0, R_HALF), (0, -R_HALF),
                     (1, CY), (1, -CY), (1, R_HALF), (1, -R_HALF), (2, Z_BOT)):
@@ -401,7 +301,6 @@ def build_part_a(mcu):
 
     new_tris = [V[keep]]
     split_faces = {}  # face index in keep -> list of (edge (u,v), inserted 3D points)
-    holes2d = new_holes()
     def is_post_loop(L):
         return False   # posts sit in the kept corner squares; no loops around them
 
@@ -483,9 +382,7 @@ def build_part_a(mcu):
         ring = np.array(ring)
         c = tri.mean(0)
         out.append(np.stack([np.broadcast_to(c, ring.shape), ring, np.roll(ring, -1, 0)], 1))
-    plate = np.vstack(out + new_tris[1:])
-    feats = holders(mcu)
-    return plate, feats
+    return np.vstack(out + new_tris[1:])
 
 
 def rot_x180(t):
@@ -493,64 +390,3 @@ def rot_x180(t):
     t[..., 1] *= -1
     t[..., 2] *= -1
     return t
-
-
-# ---------------------------------------------------------------- module outlines
-def module_outlines(mcu):
-    """Simple solids standing in for the modules, for the assembly view."""
-    m = []
-    s = SPS30
-    m.append(("SPS30", box(s["x0"] + 0.2, s["x1"] - 0.2, s["y0"] + 0.2, s["y1"] - 0.2, 3.0, 44.0)))
-    def board(name, xc, L, yc, H, comp=None):
-        parts = [box(xc - L / 2, xc + L / 2, yc - 0.8, yc + 0.8, SEAT, SEAT + H)]
-        if comp:
-            w, t, h, dz = comp
-            parts.append(box(xc - w / 2, xc + w / 2, yc + 0.8, yc + 0.8 + t, SEAT + dz, SEAT + dz + h))
-        m.append((name, np.vstack(parts)))
-    board("SHT45", VERT["SHT45"]["x"], 25.3, VERT["SHT45"]["y"], 17.8, (8, 1.0, 6, 6))
-    board("SGP41", VERT["SGP41"]["x"], 25.4, VERT["SGP41"]["y"], 17.8, (8, 1.0, 6, 6))
-    board("SCD41", VERT["SCD41"]["x"], 13.4, VERT["SCD41"]["y"], 21.6, (10.1, 6.5, 10.1, 6))
-    if mcu == "lolin32-s3":
-        board("MCU", 0.0, 58.0, MCU[mcu]["y"], 25.4, (18.0, 3.2, 25.5, 0))
-    else:
-        board("MCU", 0.0, 34.3, MCU[mcu]["y"], 25.4, (15.4, 3.2, 20.5, 2))
-    # M8 panel connector: thread through the plate, nut inside, body outside
-    cyl = []
-    for (r, za, zb) in ((M8["r"] - 0.1, Z_TOP + 12.0, Z_BOT - 18.0), (6.0, Z_BOT, Z_BOT - 2.5)):
-        a = np.linspace(0, 2 * np.pi, 33)
-        ring = np.c_[M8["x"] + r * np.cos(a), M8["y"] + r * np.sin(a)]
-        for i in range(32):
-            p, q = ring[i], ring[i + 1]
-            cyl += [[[*p, za], [*q, zb], [*q, za]], [[*p, za], [*p, zb], [*q, zb]],
-                    [[M8["x"], M8["y"], za], [*q, za], [*p, za]], [[M8["x"], M8["y"], zb], [*p, zb], [*q, zb]]]
-    m.append(("M8", np.array(cyl)))
-    return m
-
-
-def main():
-    out = ENC
-    for mcu in MCU:
-        plate, feats = build_part_a(mcu)
-        V, F = weld(plate)
-        b, nm = edge_stats(F)
-        print(f"{mcu}: plate {len(plate)} triangles, open edges {b}, non-manifold {nm}; holders {len(feats)} boxes")
-        part = np.vstack([plate] + feats)
-        lift = -rot_x180(part)[..., 2].min()
-        pa = rot_x180(part); pa[..., 2] += lift
-        save_stl(out / "modular" / f"part-a-modular-{mcu}.stl", pa,
-                 f"Modular Part A ({mcu}), from AirGradient Outdoor DIY Part A, CC BY-SA 4.0")
-        Bt = load_stl(BASE / "AirGradient Outdoor DIY Bottom Part B.stl")
-        mods = module_outlines(mcu)
-        asm = np.vstack([part, Bt] + [t for _, t in mods])
-        asm = rot_x180(asm); asm[..., 2] += lift
-        save_stl(out / "assembly" / f"assembly-{mcu}.stl", asm,
-                 f"Modular assembly ({mcu}): Part A, Part B, module outlines")
-        if mcu == "lolin32-s3":
-            Ct = load_stl(BASE / "AirGradient Outdoor DIY Top Part C.stl")
-            full = rot_x180(np.vstack([part, Bt, Ct] + [t for _, t in mods])); full[..., 2] += lift
-            save_stl(out / "assembly" / f"assembly-closed-{mcu}.stl", full,
-                     f"Modular assembly ({mcu}) with Part C")
-
-
-if __name__ == "__main__":
-    main()
