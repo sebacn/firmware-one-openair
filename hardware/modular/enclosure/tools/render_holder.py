@@ -94,7 +94,10 @@ def main():
     ax.add_patch(Rectangle((xw - H.FLANGE_T, h(zb + H.FLANGE_H)), H.FLANGE_T, H.FLANGE_H, fc=HC, ec="k", lw=0.8))
     g = np.array([[xw - H.FLANGE_T, zb + H.BASE_T], [xw - H.FLANGE_T - H.GUSSET, zb + H.BASE_T],
                   [xw - H.FLANGE_T, zb + H.BASE_T + H.GUSSET]])
+    ax.add_patch(Rectangle((x0, h(zb + H.BASE_T + H.RIB_D)), xw - H.FLANGE_T - x0, H.RIB_D, fc="#f3c48c", ec="k", lw=0.8))
     ax.add_patch(Polygon(np.c_[g[:, 0], h(g[:, 1])], fc="#f3c48c", ec="k", lw=0.8))
+    ax.text((x0 + xw) / 2 - 20, h(zb + H.BASE_T + H.RIB_D / 2), "rib under the arm, V section 16 wide × 8 deep",
+            fontsize=8, ha="center", va="center")
     # screw axes
     ax.plot([x0 - 3, xo.max() + H.CLR + H.LEG_T + 6], [h(H.HOLE_Z)] * 2, "r--", lw=0.9)
     ax.text(xo.max() + 9, h(H.HOLE_Z), "M4 × 16-20 + nut inside", color="red", fontsize=9, va="center")
@@ -105,13 +108,14 @@ def main():
     # dimensions
     dim(ax, (info["face"], h(H.OUTER_TOP) + 5), (xw, h(H.OUTER_TOP) + 5), "100", (0, 1.6))
     dim(ax, (x0 - 4, h(zb)), (x0 - 4, h(zb + H.BASE_T)), "5", (-2.2, 0))
+    dim(ax, (x0 - 4, h(zb + H.BASE_T)), (x0 - 4, h(zb + H.BASE_T + H.RIB_D)), "8", (-2.2, 0))
     dim(ax, (x0 - 9, 0), (x0 - 9, h(H.OUTER_TOP)), "9", (-2.2, 0))
     dim(ax, (x0 - 4, 0), (x0 - 4, h(H.HOLE_Z)), "4.5", (-2.8, 0), "red")
     dim(ax, (xw + 14, h(zb)), (xw + 14, h(zb + H.FLANGE_H)), "40", (3, 0))
     dim(ax, (xw - H.FLANGE_T - 2, h(zb)), (xw - H.FLANGE_T - 2, h(zb + H.M5_DOWN)), "27", (-3, 0), "blue")
     dim(ax, (xw - H.FLANGE_T - H.GUSSET, h(zb + H.BASE_T) - 2.5), (xw - H.FLANGE_T, h(zb + H.BASE_T) - 2.5),
         "12", (0, -1.8))
-    ax.text(x0 + 2, h(zb + H.BASE_T) - 2.5, "U: legs 4, gap 0.3 each side,\nfollows Part B's wall", fontsize=8, va="top")
+    ax.text(x0 + 2, h(zb + H.BASE_T + H.RIB_D) - 2.5, "U: legs 4, gap 0.3 each side,\nfollows Part B's wall", fontsize=8, va="top")
     ax.set_xlim(x0 - 16, xw + 34); ax.set_ylim(h(zb + H.FLANGE_H) - 10, h(H.OUTER_TOP) + 16)
 
     # Seen from the wall: flange and U legs
@@ -120,6 +124,9 @@ def main():
     W = H.HALF_W
     ax.add_patch(Rectangle((-H.FLANGE_HALF_W, h(zb + H.FLANGE_H)), 2 * H.FLANGE_HALF_W, H.FLANGE_H, fc=HC, ec="k"))
     ax.add_patch(Rectangle((-W, h(zb + H.BASE_T)), 2 * W, zb + H.BASE_T - H.OUTER_TOP, fc="#f3c48c", ec="k", ls="--"))
+    ax.add_patch(Polygon([[-H.RIB_HALF_W, h(zb + H.BASE_T)], [H.RIB_HALF_W, h(zb + H.BASE_T)],
+                          [0, h(zb + H.BASE_T + H.RIB_D)]], fc="none", ec="k", ls=":"))
+    ax.text(0, h(zb + H.BASE_T + H.RIB_D) - 1.5, "rib (behind)", fontsize=8, ha="center", va="top")
     for s in (-1, 1):
         ax.add_patch(Circle((s * H.M5_Y, h(zb + H.M5_DOWN)), H.M5_R, fc="white", ec="b"))
         ax.add_patch(Circle((s * H.HOLE_Y, h(H.HOLE_Z)), H.M4_R, fc="none", ec="r", ls="--"))

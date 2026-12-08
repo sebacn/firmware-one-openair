@@ -71,6 +71,7 @@ The enclosure stands upright, dome up, 100 mm out from a wall.
 - **Screws to Part B:** 2 × M4, 16 to 20 mm long, through the outer leg, Part B and the inner leg, with washers and nuts inside the skirt. Reach the nuts from below, through Part B's open bottom.
 - **Arm:** 5 mm thick, from the U channel to the wall flange. Part B's outer face is 100 mm from the wall.
 - **Wall flange:** 40 mm tall, going down from the arm, 5 mm thick, with two Ø5.5 holes for M5 screws, 28 mm apart and 27 mm below the top of the arm. A full-width 12 mm gusset joins it to the arm and stays clear of the screw heads.
+- **Stiffening rib:** a keel under the arm along its whole length, from the U channel to the wall flange, with a V section 16 mm wide and 8 mm deep. Its 45° sides let the part still print on its side without supports, and it stays clear of the M5 screw heads.
 - **Printing:** print the holder on its side as exported. One whole side then lies flat on the bed, so it needs no supports. The screw holes then print horizontally; drill them out to size if they sag. PETG or ASA hold up better outdoors than PLA.
 - **Generator:** [`tools/build_holder.py`](tools/build_holder.py) builds Part B's holes, the holder and `assembly-v2-wall.stl`. Its constants set the hole positions, the arm length and the flange. [`tools/render_holder.py`](tools/render_holder.py) draws the sheet above.
 
@@ -78,7 +79,7 @@ The enclosure stands upright, dome up, 100 mm out from a wall.
 
 - **Fit:** the modules, Part A, Part B and Part C were voxelized at 0.2 mm in their assembled positions. Nothing overlaps. Every module stays more than 1 mm from Part C's inside wall. The only contacts are the boards resting on their own shelves.
 - **Wall holder:** the holder, Part A, Part B and Part C were voxelized at 0.2 mm; nothing overlaps, and the screw axes are clear through Part B and both legs.
-- **Mesh:** Part A's plate, Part B with its new holes and Part C's shell are closed, manifold meshes with consistent faces. The holder is five closed pieces that overlap, for the slicer to merge. Holders and bosses are separate closed boxes and tubes that overlap the main mesh, for the slicer to merge.
+- **Mesh:** Part A's plate, Part B with its new holes and Part C's shell are closed, manifold meshes with consistent faces. The holder is six closed pieces that overlap, for the slicer to merge. Holders and bosses are separate closed boxes and tubes that overlap the main mesh, for the slicer to merge.
 
 ### Before you print
 

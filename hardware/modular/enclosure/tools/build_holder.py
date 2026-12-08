@@ -16,7 +16,9 @@ The holder is one piece:
   wall. Two M4 screws go through the outer leg, Part B and the inner leg,
   with nuts on the inside;
 - a horizontal arm, 100 mm from Part B's outer face to the wall;
-- a wall flange going down from the arm, with two M5 holes, and a gusset.
+- a wall flange going down from the arm, with two M5 holes, and a gusset;
+- a stiffening rib under the arm along its whole length, with a V cross
+  section (45 degree flanks), so the part still prints on its side.
 """
 from __future__ import annotations
 
@@ -55,6 +57,8 @@ M5_Y = 14.0            # two M5 holes 28 mm apart
 M5_DOWN = 27.0         # hole centres 27 mm below the top of the arm
 GUSSET = 12.0          # full-width gusset under the arm, clear of the M5 screw heads
 GUSSET_HALF_T = HALF_W  # full width, so it prints on its side without support
+RIB_D = 8.0            # keel under the arm, along its length: depth below the arm
+RIB_HALF_W = 8.0       # half width at the arm; 45 deg flanks print on the side without support
 
 
 def load_b():
@@ -230,6 +234,18 @@ def prism_xz(poly, y0, y1):
     return v.fix_winding(t)
 
 
+def prism_x(poly, x0, x1):
+    """Prism of a convex (y, z) polygon between x0 and x1."""
+    n = len(poly)
+    a = np.c_[np.full(n, x0), poly]
+    c = np.c_[np.full(n, x1), poly]
+    t = [[a[0], a[i], a[i + 1]] for i in range(1, n - 1)] + [[c[0], c[i + 1], c[i]] for i in range(1, n - 1)]
+    for i in range(n):
+        j = (i + 1) % n
+        t += [[a[i], c[i], c[j]], [a[i], c[j], a[j]]]
+    return v.fix_winding(np.array(t))
+
+
 def build_holder(Bt):
     inner, outer = wall_surfaces(Bt)
 
@@ -252,7 +268,10 @@ def build_holder(Bt):
     g = np.array([[x_wall - FLANGE_T + ov, zb + BASE_T - ov], [x_wall - FLANGE_T - GUSSET, zb + BASE_T - ov],
                   [x_wall - FLANGE_T + ov, zb + BASE_T + GUSSET]])
     gusset = prism_xz(g, -GUSSET_HALF_T, GUSSET_HALF_T)
-    parts = [v.fix_winding(leg_out), v.fix_winding(leg_in), base_arm, v.fix_winding(flange), gusset]
+    zr = zb + BASE_T
+    rib = prism_x(np.array([[-RIB_HALF_W, zr - ov], [RIB_HALF_W, zr - ov], [0.0, zr + RIB_D]]),
+                  x_in, x_wall - FLANGE_T + ov)
+    parts = [v.fix_winding(leg_out), v.fix_winding(leg_in), base_arm, v.fix_winding(flange), gusset, rib]
     info = dict(x_wall=x_wall, face=face, x_in=x_in, zb=zb)
     return parts, info
 
@@ -270,7 +289,7 @@ def main():
     Bh = drill_b(Bt, [(-HOLE_Y, HOLE_Z), (HOLE_Y, HOLE_Z)])
     ok = check_closed("Part B with M4 holes", Bh)
     parts, info = build_holder(Bt)
-    for n, p in zip(["outer leg", "inner leg", "base and arm", "wall flange", "gusset"], parts):
+    for n, p in zip(["outer leg", "inner leg", "base and arm", "wall flange", "gusset", "rib"], parts):
         ok &= check_closed(n, p)
     print("wall at x = %.2f (Part B face %.2f), inner leg from x = %.2f" % (info["x_wall"], info["face"], info["x_in"]))
     holder = np.vstack(parts)
