@@ -1,13 +1,34 @@
 name: PlatformIO
 
-# Builds the C3 and modular PlatformIO envs on every push and pull request.
+# Builds the C3 and modular PlatformIO envs when firmware files change: the
+# library sources, the examples, platformio.ini, the partition table, the
+# submodules or this workflow. Pushes and pull requests that touch only other
+# files (hardware, docs) skip it; run it by hand with workflow_dispatch.
 # Each env's firmware.bin and build log are kept as an artifact for 14 days.
 # On a pull request, one comment lists each env's result and flash/RAM use.
 
 on:
   push:
     branches: [dev, master]
+    paths:
+      - "src/**"
+      - "examples/**"
+      - "platformio.ini"
+      - "partitions.csv"
+      - "library.properties"
+      - ".gitmodules"
+      - ".github/workflows/platformio.yml"
+      - ".github/gcc-problem-matcher.json"
   pull_request:
+    paths:
+      - "src/**"
+      - "examples/**"
+      - "platformio.ini"
+      - "partitions.csv"
+      - "library.properties"
+      - ".gitmodules"
+      - ".github/workflows/platformio.yml"
+      - ".github/gcc-problem-matcher.json"
   workflow_dispatch:
 
 concurrency:
