@@ -129,7 +129,7 @@ jobs:
     name: arduino (${{ matrix.example }}, ${{ matrix.fqbn }})
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
-    # Usually 2-3 minutes; some runs hang downloading cores or libraries.
+    # Usually 2-3 minutes.
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -196,7 +196,10 @@ jobs:
             - name: ${{ matrix.core }}
               version: ${{ matrix.core_version}}
               source-url: ${{ matrix.core_url }}
-          enable-deltas-report: true
+          # No deltas report: it compiles every sketch a second time at the base
+          # commit and calls the GitHub API, whose rate limit made jobs back
+          # off for 15 minutes or more. Nothing in this repository reads the report.
+          enable-deltas-report: false
 
       # TODO: at this point it would be a good idea to run some smoke tests on
       # the resulting image (e.g. that it boots successfully and sends metrics)
