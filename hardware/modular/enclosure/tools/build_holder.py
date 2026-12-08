@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Wall holder for the v2 enclosure, and Part B with two M4 holes for it.
+
+Run from the repository root:
+
+    python3 hardware/modular/enclosure/tools/build_holder.py
+
+Coordinates are the shared assembly frame of the base STLs: +z points down
+when the enclosure hangs (dome up), Part B's bottom edge is at z = 22, and
+the existing screw hole of Part B is on the -x side. The new holes and the
+holder are on the +x side.
+
+The holder is one piece:
+- a U channel that Part B's bottom rim drops into: an outer leg, an inner
+  leg inside the skirt, and a base under the rim. Both legs follow Part B's
+  wall. Two M4 screws go through the outer leg, Part B and the inner leg,
+  with nuts on the inside;
+- a horizontal arm, 100 mm from Part B's outer face to the wall;
+- a wall flange going down from the arm, with two M5 holes, and a gusset;
+- a stiffening rib under the arm along its whole length, with a V cross
+  section (45 degree flanks) and a rounded bottom edge, so the part still
+  prints on its side; its end at the U channel curves up into the arm.
+The wall flange has rounded bottom corners.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import RegularGridInterpolator
+from scipy.spatial import Delaunay
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_part_a as b  # noqa: E402
+import build_v2 as v  # noqa: E402
+
+OUT = b.ENC / "v2"
+
+# Part B holes (+x side)
+HOLE_Y = 12.0          # two holes at y = +-12 (24 mm apart)
+HOLE_Z = 17.5          # 4.5 mm above Part B's bottom edge (z = 22)
+M4_R = 2.15            # 4.3 mm clearance hole
+B_BOTTOM = 22.0
+
+# Holder
+CLR = 0.3              # gap between the U and Part B's wall, each side
+LEG_T = 4.0
+BASE_T = 5.0           # base of the U and the arm
+HALF_W = 22.0          # holder is 44 mm wide (y = +-22)
+OUTER_TOP = 13.0       # Part C's edge and Part B's outer step end above this
+INNER_TOP = 14.0       # Part B's inside lip ends at about z = 13.5
+ARM_L = 100.0          # Part B outer face to the wall
+FLANGE_T = 5.0
+FLANGE_H = 40.0        # wall flange, from the top of the arm down
+FLANGE_HALF_W = 22.0
+M5_R = 2.75            # 5.5 mm clearance hole
+M5_Y = 14.0            # two M5 holes 28 mm apart
+M5_DOWN = 27.0         # hole centres 27 mm below the top of the arm
+GUSSET = 12.0          # full-width gusset under the arm, clear of the M5 screw heads
+GUSSET_HALF_T = HALF_W  # full width, so it prints on its side without support
+RIB_D = 9.25           # sharp-V depth; with the R3 tip the rib is 8 mm deep below the arm
+RIB_HALF_W = 9.25       # half width at the arm; 45 deg flanks print on the side without support
+RIB_TIP_R = 3.0        # rounded bottom edge of the rib
+RIB_END_R = 15.0       # the rib's end at the U channel curves up into the arm
+FLANGE_R = 6.0         # rounded bottom corners of the wall flange
+
+
+def load_b():
+    return b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl")
+
+
+# ----------------------------------------------------------------- Part B wall
+
+def x_hits(T, y, z):
+    """x of every crossing of the line (y, z) along x with triangles T."""
+    a, bb, c = T[:, 0], T[:, 1], T[:, 2]
+
+    def cr(p, q, r):
+        return (q[..., 1] - p[..., 1]) * (r[..., 2] - p[..., 2]) - (q[..., 2] - p[..., 2]) * (r[..., 1] - p[..., 1])
+
+    P = np.array([0.0, y, z])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        d = cr(a, bb, c)
+        w0 = cr(P, bb, c) / d
+        w1 = cr(a, P, c) / d
+        w2 = 1 - w0 - w1
+    m = (w0 >= 0) & (w1 >= 0) & (w2 >= 0) & (np.abs(d) > 1e-12)
+    return np.sort(w0[m] * a[m, 0] + w1[m] * bb[m, 0] + w2[m] * c[m, 0])
+
+
+def wall_surfaces(Bt):
+    """Interpolators for Part B's +x wall: inner x(y, z) and outer x(y, z)."""
+    sel = Bt[Bt[..., 0].max(1) > 25]
+    ys = np.arange(-HALF_W - 1, HALF_W + 1.01, 0.5)
+    zs = np.arange(OUTER_TOP - 0.5, B_BOTTOM + 0.01, 0.25)
+    inner = np.zeros((len(ys), len(zs)))
+    outer = np.zeros_like(inner)
+    for i, y in enumerate(ys):
+        for j, z in enumerate(zs):
+            h = x_hits(sel, y, min(z, B_BOTTOM - 0.05))
+            h = h[h > 25]
+            inner[i, j], outer[i, j] = h.min(), h.max()
+    kw = dict(bounds_error=False, fill_value=None)
+    return (RegularGridInterpolator((ys, zs), inner, **kw),
+            RegularGridInterpolator((ys, zs), outer, **kw))
+
+
+# ------------------------------------------------------------- Part B holes
+
+def circle(yc, zc, r, n=36):
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    return np.c_[yc + r * np.cos(t), zc + r * np.sin(t)]
+
+
+def interp_x(tris, pts):
+    """x on the surface `tris` (projected on y, z) at 2D points `pts`."""
+    out = np.full(len(pts), np.nan)
+    A, B_, C = tris[:, 0, 1:], tris[:, 1, 1:], tris[:, 2, 1:]
+    for k, p in enumerate(pts):
+        v0, v1, v2 = B_ - A, C - A, p - A
+        den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den
+            t = (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
+        m = (s >= -1e-7) & (t >= -1e-7) & (s + t <= 1 + 1e-7) & (np.abs(den) > 1e-12)
+        i = np.flatnonzero(m)[0]
+        out[k] = tris[i, 0, 0] + s[i] * (tris[i, 1, 0] - tris[i, 0, 0]) + t[i] * (tris[i, 2, 0] - tris[i, 0, 0])
+    return out
+
+
+def drill_b(Bt, centres, r=M4_R, half=3.4):
+    """Drill holes along x through Part B's +x wall at (y, z) centres."""
+    for yc, zc in centres:
+        for axis, c in ((1, yc - half), (1, yc + half), (2, zc - half), (2, zc + half)):
+            Bt = b.split_by_line(Bt, axis, c)
+    V, F = b.weld(Bt, dec=6)
+    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    C = V[F].mean(1)
+    N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    drop = np.zeros(len(F), bool)
+    new = []
+    for yc, zc in centres:
+        sq = (np.abs(C[:, 1] - yc) < half) & (np.abs(C[:, 2] - zc) < half) & (C[:, 0] > 25)
+        faces = {"outer": sq & (N[:, 0] > 0.5), "inner": sq & (N[:, 0] < -0.5)}
+        if (faces["outer"] | faces["inner"]).sum() != sq.sum():
+            raise RuntimeError("unexpected faces inside the hole square")
+        circ = circle(yc, zc, r)
+        xs = {}
+        for side, m in faces.items():
+            sub = F[m]
+            loops = b.boundary_loops(sub)
+            if len(loops) != 1:
+                raise RuntimeError(f"{side} face: {len(loops)} boundary loops")
+            loop = loops[0]
+            L2 = V[loop][:, 1:]
+            if b.signed_area(L2) < 0:
+                loop, L2 = loop[::-1], L2[::-1]
+            P, T, split, nb = b.triangulate_region(L2, [circ[::-1]], maxlen=1e9, grid=100.0)
+            if any(split.values()):
+                raise RuntimeError("boundary edges were split")
+            x = np.empty(len(P))
+            x[:len(loop)] = V[loop, 0]
+            x[len(loop):] = interp_x(V[sub], P[len(loop):])
+            P3 = np.c_[x, P]
+            tri = P3[T]          # counter-clockwise in (y, z): normal +x
+            new.append(tri if side == "outer" else tri[:, [0, 2, 1]])
+            xs[side] = x[len(loop):len(loop) + len(circ)][::-1]  # circle in its original order
+            drop |= m
+        # hole wall: normals toward the hole axis
+        n = len(circ)
+        for k in range(n):
+            k1 = (k + 1) % n
+            po = [xs["outer"][k], *circ[k]], [xs["outer"][k1], *circ[k1]]
+            pi = [xs["inner"][k], *circ[k]], [xs["inner"][k1], *circ[k1]]
+            quad = np.array([[po[0], pi[0], pi[1]], [po[0], pi[1], po[1]]])
+            nn = np.cross(quad[0, 1] - quad[0, 0], quad[0, 2] - quad[0, 0])
+            mid = quad[0].mean(0)
+            if nn[1:] @ (np.array([yc, zc]) - mid[1:]) < 0:
+                quad = quad[:, [0, 2, 1]]
+            new.append(quad)
+    return np.vstack([V[F[~drop]]] + new)
+
+
+# ------------------------------------------------------------------ holder
+
+def plate(xa, xb, y0, y1, z0, z1, holes=(), maxlen=1.0, outline=None):
+    """Closed plate over the (y, z) rectangle with round holes along x.
+
+    xa, xb: functions (y, z) -> x of its two faces, xa < xb everywhere.
+    outline: optional counter-clockwise (y, z) polygon instead of the rectangle.
+    """
+    rect = np.array([[y0, z0], [y1, z0], [y1, z1], [y0, z1]], float) if outline is None else np.asarray(outline, float)
+    hl = [circle(yc, zc, r)[::-1] for yc, zc, r in holes]
+    P, T, split, nb = b.triangulate_region(rect, hl, maxlen=maxlen, grid=maxlen)
+    e1, e2 = P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]
+    T = T[np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) > 1e-9]   # drop flat slivers on the boundary
+    lo, hi = xa(P), xb(P)
+    A = np.c_[lo, P]
+    B_ = np.c_[hi, P]
+    tris = [B_[T], A[T][:, [0, 2, 1]]]
+    # side walls: boundary loops in order (outer counter-clockwise, holes clockwise)
+    start = 0
+    loops = []
+    for L in [rect] + hl:
+        cnt = len(L) + sum(len(split.get((len(loops), i), [])) for i in range(len(L)))
+        loops.append(list(range(start, start + cnt)))
+        start += cnt
+    for loop in loops:
+        for i in range(len(loop)):
+            p, q = loop[i], loop[(i + 1) % len(loop)]
+            # region on the left of p->q; wall faces to the right
+            quad = np.array([[A[p], A[q], B_[q]], [A[p], B_[q], B_[p]]])
+            d = P[q] - P[p]
+            right = np.array([d[1], -d[0]])
+            nn = np.cross(quad[0, 1] - quad[0, 0], quad[0, 2] - quad[0, 0])
+            if nn[1:] @ right < 0:
+                quad = quad[:, [0, 2, 1]]
+            tris.append(quad)
+    return np.vstack(tris)
+
+
+def cube(x0, x1, y0, y1, z0, z1):
+    V = np.array([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+                  [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]])
+    f = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+         (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    return v.fix_winding(V[np.array(f)])
+
+
+def prism_xz(poly, y0, y1):
+    """Prism of a convex (x, z) polygon between y0 and y1."""
+    n = len(poly)
+    a = np.c_[poly[:, 0], np.full(n, y0), poly[:, 1]]
+    c = np.c_[poly[:, 0], np.full(n, y1), poly[:, 1]]
+    t = [[a[0], a[i], a[i + 1]] for i in range(1, n - 1)] + [[c[0], c[i + 1], c[i]] for i in range(1, n - 1)]
+    for i in range(n):
+        j = (i + 1) % n
+        t += [[a[i], c[i], c[j]], [a[i], c[j], a[j]]]
+    t = np.array(t)
+    return v.fix_winding(t)
+
+
+def prism_x(poly, x0, x1):
+    """Prism of a convex (y, z) polygon between x0 and x1."""
+    n = len(poly)
+    a = np.c_[np.full(n, x0), poly]
+    c = np.c_[np.full(n, x1), poly]
+    t = [[a[0], a[i], a[i + 1]] for i in range(1, n - 1)] + [[c[0], c[i + 1], c[i]] for i in range(1, n - 1)]
+    for i in range(n):
+        j = (i + 1) % n
+        t += [[a[i], c[i], c[j]], [a[i], c[j], a[j]]]
+    return v.fix_winding(np.array(t))
+
+
+def flange_outline(n=10):
+    """Wall flange in (y, z), counter-clockwise, bottom corners rounded."""
+    y0, y1 = -FLANGE_HALF_W, FLANGE_HALF_W
+    z0 = B_BOTTOM + CLR
+    z1 = z0 + FLANGE_H
+    r = FLANGE_R
+    a = np.linspace(0, np.pi / 2, n)
+    c1 = np.c_[y1 - r + r * np.cos(a), z1 - r + r * np.sin(a)]
+    c2 = np.c_[y0 + r + r * np.cos(a + np.pi / 2), z1 - r + r * np.sin(a + np.pi / 2)]
+    return np.vstack([[[y0, z0], [y1, z0]], c1, c2])
+
+
+def rib_section(zr, ov, n=12):
+    """V section with a rounded tip, (y, z) with z measured down from the arm (zr)."""
+    w, d, r = RIB_HALF_W, RIB_D, RIB_TIP_R
+    cz = d - r * np.sqrt(2)
+    t = np.linspace(np.pi / 4, 3 * np.pi / 4, n)
+    arc = np.c_[r * np.cos(t), cz + r * np.sin(t)]
+    pts = np.vstack([[[-(w + ov), -ov], [w + ov, -ov]], arc])
+    return pts[:, 0], zr + pts[:, 1], zr - ov
+
+
+def rib_solid(x0, x1, zr, ov, n_end=12):
+    """Rib along x; its depth eases from zero at x0 to full over RIB_END_R."""
+    y, z, ztop = rib_section(zr, ov)
+    xs = np.r_[x0 + RIB_END_R * (1 - np.cos(np.linspace(0, np.pi / 2, n_end))), x1]
+    secs = []
+    for x in xs:
+        u = min((x - x0) / RIB_END_R, 1.0)
+        sc = max(np.sqrt(max(1 - (1 - u) ** 2, 0.0)), 0.04)
+        secs.append(np.c_[np.full(len(y), x), y, ztop + (z - ztop) * sc])
+    m = len(y)
+    t = []
+    for A, B_ in zip(secs, secs[1:]):
+        for i in range(m):
+            j = (i + 1) % m
+            t += [[A[i], B_[i], B_[j]], [A[i], B_[j], A[j]]]
+    for S, flip in ((secs[0], False), (secs[-1], True)):
+        for i in range(1, m - 1):
+            f = [S[0], S[i], S[i + 1]]
+            t.append(f[::-1] if flip else f)
+    t = np.array(t)
+    # make every face point outward: test against the solid's centre line
+    return v.fix_winding(t)
+
+
+def build_holder(Bt):
+    inner, outer = wall_surfaces(Bt)
+
+    def f(interp, off):
+        return lambda P: interp(np.asarray(P)) + off
+
+    zb = B_BOTTOM + CLR                     # top of the U base
+    holes = [(s * HOLE_Y, HOLE_Z, M4_R) for s in (-1, 1)]
+    ov = 0.4                                # legs run into the base, for the slicer to merge
+    leg_out = plate(f(outer, CLR), f(outer, CLR + LEG_T), -HALF_W, HALF_W, OUTER_TOP, zb + ov, holes)
+    leg_in = plate(f(inner, -CLR - LEG_T), f(inner, -CLR), -HALF_W, HALF_W, INNER_TOP, zb + ov, holes)
+    x_in = min(leg_in[..., 0].min(), 1e9)
+    zs = np.linspace(OUTER_TOP + 0.5, B_BOTTOM - 0.05, 40)
+    face = float(outer(np.c_[np.zeros_like(zs), zs]).max())   # Part B's outer face at y = 0, furthest out
+    x_wall = face + ARM_L
+    base_arm = cube(x_in, x_wall, -HALF_W, HALF_W, zb, zb + BASE_T)
+    flange_holes = [(s * M5_Y, zb + M5_DOWN, M5_R) for s in (-1, 1)]
+    flange = plate(lambda P: np.full(len(P), x_wall - FLANGE_T), lambda P: np.full(len(P), x_wall),
+                   -FLANGE_HALF_W, FLANGE_HALF_W, zb, zb + FLANGE_H, flange_holes, outline=flange_outline())
+    g = np.array([[x_wall - FLANGE_T + ov, zb + BASE_T - ov], [x_wall - FLANGE_T - GUSSET, zb + BASE_T - ov],
+                  [x_wall - FLANGE_T + ov, zb + BASE_T + GUSSET]])
+    gusset = prism_xz(g, -GUSSET_HALF_T, GUSSET_HALF_T)
+    zr = zb + BASE_T
+    rib = rib_solid(x_in, x_wall - FLANGE_T + ov, zr, ov)
+    parts = [v.fix_winding(leg_out), v.fix_winding(leg_in), base_arm, v.fix_winding(flange), gusset, rib]
+    info = dict(x_wall=x_wall, face=face, x_in=x_in, zb=zb)
+    return parts, info
+
+
+def check_closed(name, t):
+    V, F = b.weld(t, dec=5)
+    o, nm = b.edge_stats(F)
+    vol = np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6
+    print(f"{name}: {len(t)} triangles, open {o}, non-manifold {nm}, volume {vol / 1000:.2f} cm3")
+    return o == 0 and nm == 0 and vol > 0
+
+
+def main():
+    Bt = load_b()
+    Bh = drill_b(Bt, [(-HOLE_Y, HOLE_Z), (HOLE_Y, HOLE_Z)])
+    ok = check_closed("Part B with M4 holes", Bh)
+    parts, info = build_holder(Bt)
+    for n, p in zip(["outer leg", "inner leg", "base and arm", "wall flange", "gusset", "rib"], parts):
+        ok &= check_closed(n, p)
+    print("wall at x = %.2f (Part B face %.2f), inner leg from x = %.2f" % (info["x_wall"], info["face"], info["x_in"]))
+    holder = np.vstack(parts)
+
+    plate_a, feats = v.build_part_a_v2()
+    part_a = np.vstack([plate_a] + feats)
+    lift = -b.rot_x180(part_a)[..., 2].min()
+    b.save_stl(OUT / "part-b-v2-holder-holes.stl", v.oriented(Bh, lift),
+               "Part B with 2x M4 holes for the wall holder, from AirGradient Outdoor DIY Part B, CC BY-SA 4.0")
+    # print on its side: the y = -22 face on the bed
+    hp = holder.copy()
+    hp = np.stack([hp[..., 0], hp[..., 2], hp[..., 1]], -1)   # (x, y, z) -> (x, z, y): mirror, so flip faces
+    hp = hp[:, [0, 2, 1]]
+    hp[..., 2] -= hp[..., 2].min()
+    hp[..., 0] -= hp[..., 0].min()
+    hp[..., 1] -= hp[..., 1].min()
+    b.save_stl(OUT / "holder-wall-v2.stl", hp, "Wall holder for the modular v2 enclosure, print on its side")
+    shell, bosses = v.build_part_c_v2()
+    part_c = np.vstack([v.fix_winding(shell)] + [v.fix_winding(x) for x in bosses])
+    b.save_stl(OUT / "assembly-v2-wall.stl", v.oriented(np.vstack([part_a, Bh, part_c, holder]), lift),
+               "Modular v2 enclosure on its wall holder")
+    if not ok:
+        raise SystemExit("mesh check failed")
+    return Bh, holder, info, lift
+
+
+if __name__ == "__main__":
+    main()

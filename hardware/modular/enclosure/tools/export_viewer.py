@@ -23,11 +23,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_part_a as b  # noqa: E402
 import build_v2 as v2  # noqa: E402
+import build_holder as holder  # noqa: E402
 
 OUT = b.ENC / "viewer"
 
 COLORS = {"part_a": "#9aa3ad", "part_b": "#c9c6bd", "part_c": "#c9b48a", "sps30": "#2e9e99",
-          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "m8": "#3f4247"}
+          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "m8": "#3f4247",
+          "holder": "#e08a26"}
 
 
 def to_three(t, lift):
@@ -90,8 +92,13 @@ def main():
             add(f"{key}_v1", key, label, "mods", V1, t, lift, metal=0.4 if key == "m8" else 0.0)
     add("part_c_v1", "part_c", "Part C, housing (AirGradient)", "c", V1,
         b.load_stl(b.BASE / "AirGradient Outdoor DIY Top Part C.stl"), lift)
-    add("part_b", "part_b", "Part B, ring and rain skirt (AirGradient)", "b", ["v2"] + V1,
-        b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl"), lift)
+    Bt = b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl")
+    add("part_b", "part_b", "Part B, ring and rain skirt (AirGradient)", "b", V1, Bt, lift)
+    add("part_b_v2", "part_b", "Part B, AirGradient's with 2 M4 holes for the wall holder", "b", ["v2"],
+        holder.drill_b(Bt, [(-holder.HOLE_Y, holder.HOLE_Z), (holder.HOLE_Y, holder.HOLE_Z)]), lift)
+    hp, _ = holder.build_holder(Bt)
+    add("holder_v2", "holder", "Wall holder: U channel, 100 mm arm, wall flange with 2 M5", "b", ["v2"],
+        np.vstack(hp), lift)
 
     allv = np.concatenate([np.frombuffer(base64.b64decode(p["pos"]), np.int16).reshape(-1, 3) / 100 for p in parts])
     lo, hi = allv.min(0), allv.max(0)

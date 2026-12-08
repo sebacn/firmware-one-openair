@@ -4,17 +4,17 @@
 
 The modular monitor is built on AirGradient's 3D-printable Outdoor DIY enclosure. There are two designs:
 
-- **v2 (current):** the LOLIN32 and SPS30 stand in the middle, the SHT45, SGP41 and SCD41 lie flat with their sensors facing the vents, and Part C has an egg-shaped top. Parts A and C are redrawn; Part B is AirGradient's.
+- **v2 (current):** the LOLIN32 and SPS30 stand in the middle, the SHT45, SGP41 and SCD41 lie flat with their sensors facing the vents, and Part C has an egg-shaped top. Parts A and C are redrawn; Part B is AirGradient's with two extra M4 holes for an optional wall holder.
 - **v1:** every board stands on edge under AirGradient's own Part C. Only Part A is redrawn.
 
 | Folder | Contents |
 | --- | --- |
 | [`base/`](base/) | AirGradient's three STLs, unmodified |
-| [`v2/`](v2/) | v2 Part A and Part C, ready to print, and v2 assemblies |
+| [`v2/`](v2/) | v2 Part A, Part B with holder holes, Part C and the wall holder, ready to print, and v2 assemblies |
 | [`modular/`](modular/) | v1 Part A, one STL per controller board |
 | [`assembly/`](assembly/) | v1 assemblies with module outlines |
 | [`viewer/`](viewer/) | Interactive 3D view of v2 and v1 (three.js page and its `assembly.json`) |
-| [`docs/`](docs/) | PNG views and the 1:1 A4 drawing of v2 Part A |
+| [`docs/`](docs/) | PNG views, the wall holder drawing and the 1:1 A4 drawing of v2 Part A |
 | [`tools/`](tools/) | Scripts that generate all of the above from `base/` |
 
 ## v2: LOLIN32 standing, sensors flat, egg-topped Part C
@@ -25,11 +25,14 @@ The modular monitor is built on AirGradient's 3D-printable Outdoor DIY enclosure
 | --- | --- | --- | --- |
 | [`v2/part-a-v2-lolin32.stl`](v2/part-a-v2-lolin32.stl) | Part A, bottom plate with all holders | 71.5 × 71.2 × 20.5 mm | Outer face on the bed |
 | [`v2/part-c-v2-egg.stl`](v2/part-c-v2-egg.stl) | Part C, housing with egg-shaped top | 85.2 × 85.0 × 91.5 mm | Opening on the bed, supports under the top |
+| [`v2/part-b-v2-holder-holes.stl`](v2/part-b-v2-holder-holes.stl) | Part B, AirGradient's with 2 M4 holes for the wall holder | 82.9 × 82.9 × 26.7 mm | As AirGradient's Part B |
+| [`v2/holder-wall-v2.stl`](v2/holder-wall-v2.stl) | Wall holder | 108.3 × 49.3 × 44 mm | On its side as exported, no supports |
 | [`v2/assembly-v2.stl`](v2/assembly-v2.stl) | Parts A and B with module outlines | | View only |
 | [`v2/assembly-v2-closed.stl`](v2/assembly-v2-closed.stl) | The same with Part C | 96.5 mm tall | View only |
+| [`v2/assembly-v2-wall.stl`](v2/assembly-v2-wall.stl) | Closed enclosure on the wall holder | | View only |
 | [`docs/part-a-v2-top-1to1-A4.pdf`](docs/part-a-v2-top-1to1-A4.pdf) | Part A top view at 1:1 on A4 | | Print at 100 % and check the 100 mm ruler |
 
-Part B is AirGradient's [`base/AirGradient Outdoor DIY Bottom Part B.stl`](base/), unchanged. The screws are the same as in AirGradient's design.
+Part B is AirGradient's [`base/AirGradient Outdoor DIY Bottom Part B.stl`](base/). Print it unchanged if you don't use the wall holder, or [`v2/part-b-v2-holder-holes.stl`](v2/part-b-v2-holder-holes.stl) if you do (see [Wall holder](#wall-holder)). The screws are the same as in AirGradient's design.
 
 ### Layout
 
@@ -55,12 +58,28 @@ Coordinates in mm, as on the 1:1 drawing: looking down on Part A from inside, or
 - **Shape above that:** straight walls, 2.5 mm thick, to 50 mm above the plate, then an egg-shaped top. Inside height is 70 mm above the plate, against 60.5 mm for AirGradient's Part C. Overall the part is 91.5 mm tall instead of 81.9 mm.
 - **Removed:** the inside ribs and cross-shaped posts, and the mounting tab on the outside.
 - **Screws:** four new screw bosses, Ø7.7 with a Ø1.5 hole, start exactly where Part A's posts end (8.9 mm above the plate), the same as AirGradient's.
-- **Mounting:** without the tab, Part C has no wall bracket. Mount the monitor some other way, for example with a strap or a separate bracket.
+- **Mounting:** without the tab, Part C has no wall bracket. Use the [wall holder](#wall-holder) on Part B instead.
+
+### Wall holder
+
+![Wall holder and Part B holes](docs/v2-holder.png)
+
+The enclosure stands upright, dome up, 100 mm out from a wall.
+
+- **Part B (changed):** two Ø4.3 holes through the wall, 24 mm apart, 4.5 mm above the bottom edge. They are on the side opposite Part B's existing screw hole, below Part C's edge.
+- **U channel:** Part B's bottom rim drops into the holder's U channel: one leg outside, one inside the skirt, and the base under the rim carries the weight. The legs are 4 mm thick and follow Part B's wall with 0.3 mm clearance each side. The holder is 44 mm wide.
+- **Screws to Part B:** 2 × M4, 16 to 20 mm long, through the outer leg, Part B and the inner leg, with washers and nuts inside the skirt. Reach the nuts from below, through Part B's open bottom.
+- **Arm:** 5 mm thick, from the U channel to the wall flange. Part B's outer face is 100 mm from the wall.
+- **Wall flange:** 40 mm tall, going down from the arm, 5 mm thick, with rounded bottom corners (R6) and two Ø5.5 holes for M5 screws, 28 mm apart and 27 mm below the top of the arm. A full-width 12 mm gusset joins it to the arm and stays clear of the screw heads.
+- **Stiffening rib:** a keel under the arm along its whole length, from the U channel to the wall flange, with a V section 18.5 mm wide and 8 mm deep and a rounded (R3) bottom edge. Its end at the U channel curves up into the arm (R15). Its 45° sides let the part still print on its side without supports, and it stays clear of the M5 screw heads.
+- **Printing:** print the holder on its side as exported. One whole side then lies flat on the bed, so it needs no supports. The screw holes then print horizontally; drill them out to size if they sag. PETG or ASA hold up better outdoors than PLA.
+- **Generator:** [`tools/build_holder.py`](tools/build_holder.py) builds Part B's holes, the holder and `assembly-v2-wall.stl`. Its constants set the hole positions, the arm length and the flange. [`tools/render_holder.py`](tools/render_holder.py) draws the sheet above.
 
 ### Checks
 
 - **Fit:** the modules, Part A, Part B and Part C were voxelized at 0.2 mm in their assembled positions. Nothing overlaps. Every module stays more than 1 mm from Part C's inside wall. The only contacts are the boards resting on their own shelves.
-- **Mesh:** Part A's plate and Part C's shell are closed, manifold meshes with consistent faces. Holders and bosses are separate closed boxes and tubes that overlap the main mesh, for the slicer to merge.
+- **Wall holder:** the holder, Part A, Part B and Part C were voxelized at 0.2 mm; nothing overlaps, and the screw axes are clear through Part B and both legs.
+- **Mesh:** Part A's plate, Part B with its new holes and Part C's shell are closed, manifold meshes with consistent faces. The holder is six closed pieces that overlap, for the slicer to merge. Holders and bosses are separate closed boxes and tubes that overlap the main mesh, for the slicer to merge.
 
 ### Before you print
 
