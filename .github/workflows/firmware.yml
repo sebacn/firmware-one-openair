@@ -55,6 +55,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -128,6 +129,8 @@ jobs:
     name: arduino (${{ matrix.example }}, ${{ matrix.fqbn }})
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
+    # Usually 2-3 minutes; some runs hang downloading cores or libraries.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
