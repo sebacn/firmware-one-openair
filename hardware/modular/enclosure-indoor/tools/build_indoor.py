@@ -8,26 +8,29 @@ Run from the repository root:
 Needs numpy and manifold3d (pip install manifold3d). Writes, under
 hardware/modular/enclosure-indoor/:
 
-    stl/front-cover-usb.stl   AirGradient's Upper Case with a USB opening
-    stl/carrier-plate.stl     new plate that holds every module
-    stl/assembly.stl          front cover, carrier plate, back case, cable box, modules
-    stl/assembly-open.stl     the same without the back case and cable box
+    stl/front-cover.stl     AirGradient's Upper Case with a USB opening and
+                            clips for every module on its inside face
+    stl/back-case.stl       AirGradient's Lower Case with the cable box hole
+                            closed, only the top keyhole and only the
+                            bottom half of the cable groove
+    stl/assembly.stl        both parts with module outlines
+    stl/assembly-open.stl   the front cover with module outlines
 
-Coordinates are the base STLs' own axes, in which the three parts are
-assembled. The front cover's outer face is z = -15.6 and its inner face
-z = -13.1; the back case's wall face is z = +20.6. Hanging on the wall,
--x points up and +x down (the keyholes open toward -x), and -z faces the
-room. The DIY PRO board's four standoffs on the front cover end at
-z = -9.7; the carrier plate sits on them.
+There are two parts: no carrier plate and no cable box.
 
-Layout (mm, x down / y across, looking at the back of the plate):
+Coordinates are the base STLs' own axes, in which the parts are assembled.
+The front cover's outer face is z = -15.6 and its inner face z = -13.0; the
+back case's outer face is z = +20.6. Hanging on the wall, -x points up and
++x down (the keyhole opens toward -x), and -z faces the room.
+
+Layout (x down / y across, as seen from the back with the back case off):
 
     SPS30     flat, inlet/outlet face toward the bottom wall (+x), its seam vents
-    SHT45     flat, sensor toward the back case, bottom, next to the SPS30
-    SGP41     flat, the same, below the SHT45 in y
-    SCD41     flat, top left
-    LOLIN32   flat, USB end at the bottom wall, through a new opening
-    OLED      optional 1.3" module between the plate and the front window
+    SHT45     flat, sensor toward the back case, middle, beside the SPS30
+    SGP41     flat, the same, below the SHT45
+    SCD41     flat, top
+    LOLIN32   flat on 7.9 mm risers, USB end at the bottom wall, through a new opening
+    OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
 
@@ -43,38 +46,32 @@ OUT = ENC / "stl"
 
 FRONT = "Upper Case 11AUG22.stl"
 BACK = "Lower Case 11AUG22.stl"
-CABLE = "Cable Area 11AUG22.stl"
 
 # ---------------------------------------------------------------- base geometry (measured)
-STANDOFF_TOP = -9.7                                   # DIY PRO board standoffs on the front cover
-STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]
-SIDE_POSTS = [(-59.85, -52.42), (59.85, -52.42), (-59.8, -112.42), (59.8, -112.42)]   # case screws
-INSIDE = dict(x0=-62.8, x1=62.8, y0=-145.8, y1=-19.7, r=13.0)   # inside outline near the plate
+FACE = -13.0                                          # front cover's inside face: modules sit on it
+STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, kept
 WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
-
-# ---------------------------------------------------------------- carrier plate
-PLATE_T = 2.0
-PLATE_INSET = 0.6              # gap to the inside walls
-POST_CLEAR = 3.8               # notch radius around the case screw posts
-SCREW_HOLE_R = 1.4             # M2.5 into the DIY PRO standoffs
-Z0 = STANDOFF_TOP + PLATE_T    # back face of the plate: modules sit above this
+BACK_OUTER = 20.6                                     # back case outer face
+KEYHOLES = {"top": (-39.2, -82.5), "bottom": (43.8, -82.5), "side 1": (2.3, -52.5), "side 2": (2.3, -112.5)}
+KEEP_KEYHOLE = "top"
+CABLE_HOLE = dict(x0=-31.0, x1=13.5, y0=-104.6, y1=-60.4)     # opening for the cable box, closed here
+GROOVE_TOP_X = -37.0          # cable groove: filled where x < this (the branch to the top edge)
+GROOVE_EDGE_X = -56.0         # ... and x > this, short of the case screw hole at the edge
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 
 MODULES = {
-    # name: x0, x1, y0, y1 (board outline), shelf height above Z0, body thickness, lips
-    # SPS30: corner guides only 6.5 mm tall (they must stay below the cable box and the case
-    # screw boss), plus a zip tie over its back through two slot pairs in the plate
-    "SPS30": dict(x0=13.4, x1=54.4, y0=-67.0, y1=-26.0, shelf=1.0, t=12.2, lips=False, clip_h=6.5),
-    "SHT45": dict(x0=29.0, x1=54.4, y0=-88.3, y1=-70.5, shelf=1.5, t=1.6, lips=True),
-    "SGP41": dict(x0=29.0, x1=54.4, y0=-108.8, y1=-91.0, shelf=1.5, t=1.6, lips=True),
+    # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
+    "SPS30": dict(x0=13.4, x1=54.4, y0=-69.6, y1=-28.6, shelf=1.0, t=12.2, lips=True),
+    "SHT45": dict(x0=-16.0, x1=9.4, y0=-43.8, y1=-26.0, shelf=1.5, t=1.6, lips=True),
+    "SGP41": dict(x0=-16.0, x1=9.4, y0=-65.8, y1=-48.0, shelf=1.5, t=1.6, lips=True),
     "SCD41": dict(x0=-50.0, x1=-36.6, y0=-51.6, y1=-30.0, shelf=1.5, t=1.6, lips=True),
-    "MCU": dict(x0=-1.0, x1=57.0, y0=-141.1, y1=-115.7, shelf=2.6, t=1.6, lips="usb-end"),
+    "MCU": dict(x0=-1.0, x1=57.0, y0=-141.1, y1=-115.7, shelf=7.9, t=1.6, lips="usb-end"),
+    # optional 1.3" OLED: PCB on the front face, glass in the window pocket
+    "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips=True),
 }
 MCU_USB = dict(y=-128.4, w=7.6, h=2.6)                   # micro-USB, centred on the board's end
 USB_CUT = dict(x0=61.5, x1=67.0, y0=-134.4, y1=-122.4, z0=-6.6, z1=0.1)
-OLED_HEADER_CUT = dict(x0=13.5, x1=17.5, y0=-106.0, y1=-95.0)
-ZIP_SLOTS = [(x, y) for x in (29.0, 45.0) for y in (-24.6, -68.6)]   # 4 x 1.6 mm slots for the SPS30 zip tie
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -125,58 +122,63 @@ def rounded_rect(x0, x1, y0, y1, r):
 
 
 # ---------------------------------------------------------------- parts
-def front_cover():
-    """AirGradient's Upper Case with the bottom seam slot deepened for a micro-USB plug."""
-    cover = to_manifold(load_stl(BASE / FRONT))
-    u = USB_CUT
-    return cover - box(u["x0"], u["x1"], u["y0"], u["y1"], u["z0"], u["z1"])
-
-
-def clips(x0, x1, y0, y1, shelf, t, lips, clip_h=None):
-    """Corner clips for a board or body on the plate's back face (z = Z0)."""
+def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
+    """Corner clips for a board or body standing on the face at z = base."""
     out = []
     x0, x1, y0, y1 = x0 - CLR, x1 + CLR, y0 - CLR, y1 + CLR
     top = shelf + t + (1.0 if lips else 0.0)
     for sx, xc in ((-1, x0), (1, x1)):
         for sy, yc in ((-1, y0), (1, y1)):
             lip = lips is True or (lips == "usb-end" and sx == 1)
-            ht = top if lip else (clip_h or shelf + t)
+            ht = top if lip else shelf + t
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
-            out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), Z0 - 0.4, Z0 + ht))
-            out.append(box(*sorted((xc, xc + sx * ARM_T)), *sorted((yc + sy * ARM_T, yo)), Z0 - 0.4, Z0 + ht))
-            out.append(box(*sorted((xc, xc - sx * 3.0)), *sorted((yc, yc - sy * 3.0)), Z0 - 0.4, Z0 + shelf))
+            out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
+            out.append(box(*sorted((xc, xc + sx * ARM_T)), *sorted((yc + sy * ARM_T, yo)), base - 0.4, base + ht))
+            if shelf >= 0.5:
+                out.append(box(*sorted((xc, xc - sx * 3.0)), *sorted((yc, yc - sy * 3.0)), base - 0.4, base + shelf))
             if lip:
-                lz0 = Z0 + shelf + t + 0.15
-                out.append(box(*sorted((xc, xo)), *sorted((yc, yc - sy * LIP)), lz0, Z0 + ht))
-                out.append(box(*sorted((xc, xc - sx * LIP)), *sorted((yc, yo)), lz0, Z0 + ht))
+                lz0 = base + shelf + t + 0.15
+                out.append(box(*sorted((xc, xo)), *sorted((yc, yc - sy * LIP)), lz0, base + ht))
+                out.append(box(*sorted((xc, xc - sx * LIP)), *sorted((yc, yo)), lz0, base + ht))
     return out
 
 
-def carrier_plate():
-    i = INSIDE
-    outline = rounded_rect(i["x0"], i["x1"], i["y0"], i["y1"], i["r"]).offset(-PLATE_INSET, m3.JoinType.Round)
-    for px, py in SIDE_POSTS:
-        outline = outline - m3.CrossSection.circle(POST_CLEAR, 48).translate([px, py])
-    for px, py in STANDOFFS:
-        outline = outline - m3.CrossSection.circle(SCREW_HOLE_R, 32).translate([px, py])
-    h = OLED_HEADER_CUT
-    outline = outline - m3.CrossSection.square([h["x1"] - h["x0"], h["y1"] - h["y0"]]).translate([h["x0"], h["y0"]])
-    for zx, zy in ZIP_SLOTS:
-        outline = outline - m3.CrossSection.square([4.0, 1.6]).translate([zx - 2.0, zy - 0.8])
-    plate = outline.extrude(PLATE_T).translate([0, 0, STANDOFF_TOP])
-    parts = [plate]
+def front_cover():
+    """AirGradient's Upper Case: USB opening in the bottom seam vent, clips on the inside face."""
+    cover = to_manifold(load_stl(BASE / FRONT))
+    u = USB_CUT
+    cover = cover - box(u["x0"], u["x1"], u["y0"], u["y1"], u["z0"], u["z1"])
+    parts = [cover]
     for v in MODULES.values():
-        parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], v.get("clip_h"))
-    out = m3.Manifold.batch_boolean(parts, m3.OpType.Add)
-    # keep the holders inside the plate outline (the LOLIN32's USB end is near the corner)
-    return out ^ outline.extrude(40).translate([0, 0, STANDOFF_TOP - 1])
+        parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"])
+    return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
+
+
+def back_case():
+    """AirGradient's Lower Case with three keyholes, the cable box hole and the top groove filled."""
+    case = to_manifold(load_stl(BASE / BACK))
+    hull = case.hull()
+    recess = hull.slice(BACK_OUTER - 1.2) - case.slice(BACK_OUTER - 1.2)   # pockets in the outer face
+    fills = []
+    for name, (kx, ky) in KEYHOLES.items():
+        if name == KEEP_KEYHOLE:
+            continue
+        sel = m3.CrossSection.square([20.0, 20.0]).translate([kx - 10.0, ky - 10.0])
+        fills.append((recess ^ sel).offset(0.4, m3.JoinType.Miter).extrude(BACK_OUTER - 14.3).translate([0, 0, 14.3]))
+    h = CABLE_HOLE
+    sel = m3.CrossSection.square([h["x1"] - h["x0"], h["y1"] - h["y0"]]).translate([h["x0"], h["y0"]])
+    fills.append((recess ^ sel).offset(0.4, m3.JoinType.Miter).extrude(BACK_OUTER - 17.8).translate([0, 0, 17.8]))
+    sel = m3.CrossSection.square([GROOVE_TOP_X - GROOVE_EDGE_X, 30.0]).translate([GROOVE_EDGE_X, -125.0])
+    fills.append((recess ^ sel).offset(0.4, m3.JoinType.Miter).extrude(BACK_OUTER - 15.3).translate([0, 0, 15.3]))
+    fill = m3.Manifold.batch_boolean(fills, m3.OpType.Add) ^ hull
+    return case + fill
 
 
 def module_outlines():
     """Simple solids standing in for the modules (not models of the real boards)."""
     out = []
     for name, v in MODULES.items():
-        z = Z0 + v["shelf"]
+        z = FACE + v["shelf"]
         body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z, z + v["t"])]
         if name == "MCU":
             body.append(box(v["x0"], v["x0"] + 18.0, v["y0"], v["y1"], z + 1.6, z + 4.7))          # ESP32 module, antenna end
@@ -189,38 +191,37 @@ def module_outlines():
         if name in ("SHT45", "SGP41"):
             c = ((v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2)
             body.append(box(c[0] - 1.5, c[0] + 1.5, c[1] - 1.5, c[1] + 1.5, z + 1.6, z + 2.6))
+        if name == "OLED":
+            p = WINDOW_POCKET
+            yc = (p["y0"] + p["y1"]) / 2
+            body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z + 0.05, z + v["t"]),
+                    box(p["x0"] + 0.5, p["x1"] - 0.5, yc - 17.25, yc + 17.25, -14.5, FACE - 0.05),   # glass
+                    box(14.0, 16.5, yc - 5.1, yc + 5.1, z + v["t"], z + v["t"] + 8.5)]                # header pins
         out.append((name, tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
-    # optional 1.3" OLED between the plate and the front window: glass in the pocket, PCB behind it
-    p = WINDOW_POCKET
-    yc = (p["y0"] + p["y1"]) / 2
-    oled = [box(p["x0"] + 0.5, p["x1"] - 0.5, yc - 17.25, yc + 17.25, -14.5, -13.05),
-            box(14.0, 47.5, yc - 17.7, yc + 17.7, -12.95, -11.35),
-            box(14.0, 16.5, yc - 5.1, yc + 5.1, -11.35, -4.0)]                                     # header pins
-    out.append(("OLED", tris_of(m3.Manifold.batch_boolean(oled, m3.OpType.Add))))
     return out
 
 
 def main():
     cover = front_cover()
-    plate = carrier_plate()
-    for name, man in (("front cover", cover), ("carrier plate", plate)):
+    back = back_case()
+    for name, man in (("front cover", cover), ("back case", back)):
         print(f"{name}: {man.num_tri()} triangles, genus {man.genus()}, volume {man.volume() / 1000:.2f} cm3, "
               f"status {man.status().name}")
-    cover_t, plate_t = tris_of(cover), tris_of(plate)
-    back_t, cable_t = load_stl(BASE / BACK), load_stl(BASE / CABLE)
+    cover_t, back_t = tris_of(cover), tris_of(back)
     mods = module_outlines()
 
-    # print orientations: front cover face down (as drawn), plate front face down
+    # print orientations: front cover face down, back case outer face down
     c = cover_t.copy(); c[..., 2] -= c[..., 2].min()
-    save_stl(OUT / "front-cover-usb.stl", c,
-             "Indoor front cover with USB opening, from AirGradient DIY PRO Upper Case")
-    p = plate_t.copy(); p[..., 2] -= p[..., 2].min()
-    save_stl(OUT / "carrier-plate.stl", p, "Indoor carrier plate for the modular monitor")
-    save_stl(OUT / "assembly.stl", np.vstack([cover_t, plate_t, back_t, cable_t] + [t for _, t in mods]),
-             "Modular indoor assembly")
-    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, plate_t] + [t for _, t in mods]),
+    save_stl(OUT / "front-cover.stl", c,
+             "Indoor front cover with module clips and USB opening, from AirGradient DIY PRO Upper Case")
+    bk = back_t.copy()
+    bk = np.stack([bk[..., 0], -bk[..., 1], -bk[..., 2]], -1)       # 180 deg about x: outer face down
+    bk[..., 2] -= bk[..., 2].min()
+    save_stl(OUT / "back-case.stl", bk, "Indoor back case, from AirGradient DIY PRO Lower Case")
+    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t] + [t for _, t in mods]), "Modular indoor assembly")
+    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, plate=plate_t, back=back_t, cable=cable_t, mods=mods)
+    return dict(cover=cover_t, back=back_t, mods=mods)
 
 
 if __name__ == "__main__":
