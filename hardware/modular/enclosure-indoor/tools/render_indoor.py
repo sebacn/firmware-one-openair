@@ -192,8 +192,9 @@ def main():
                                             boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
         if wall > 0:                                   # the SPS30's two chambers: their own slots (blue)
             v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
-            for port, (pa, pb) in bi.SPS30_PORTS.items():
-                s0, s1 = v["y0"] + pa - c["longer"], v["y0"] + pb + c["longer"]
+            for port in bi.SPS30_PORTS:
+                i0, i1 = c["inside"][port]
+                s0, s1 = v["y0"] + i0 + c["slot_gap"], v["y0"] + i1 - c["slot_gap"]
                 for z0, z1 in c["rows"]:
                     rr = (z1 - z0) / 2
                     ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
@@ -241,19 +242,19 @@ def main():
     yy = lambda d: v["y0"] + d
     for name, (pa, pb) in bi.SPS30_PORTS.items():
         ax.add_patch(Rectangle((yy(pa), bi.FACE + v["shelf"]), pb - pa, v["t"], fc=COL["SPS30"], alpha=0.18, ec="none"))
-        i0, i1 = pa - c["margin"], pb + c["margin"]
+        i0, i1 = c["inside"][name]
         for r0 in (i0 - c["rib"], i1):
             ax.add_patch(Rectangle((yy(r0), bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
         ax.add_patch(Rectangle((yy(i0 - c["rib"]), c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0], fc="#D85A30", ec="none"))
-        s0, s1 = yy(pa - c["longer"]), yy(pb + c["longer"])
+        s0, s1 = yy(i0 + c["slot_gap"]), yy(i1 - c["slot_gap"])
         for z0, z1 in c["rows"]:
             rr = (z1 - z0) / 2
             ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
                                         fc="white", ec="k", lw=0.9))
         ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6, f"{name}: port {pb - pa:.1f}, slots {s1 - s0:.1f} long", ha="center", va="top", fontsize=9)
-    gap0, gap1 = yy(bi.SPS30_PORTS["inlet"][1] + c["margin"] + c["rib"]), yy(bi.SPS30_PORTS["outlet"][0] - c["margin"] - c["rib"])
+    gap0, gap1 = yy(c["inside"]["inlet"][1] + c["rib"]), yy(c["inside"]["outlet"][0] - c["rib"])
     ax.text((gap0 + gap1) / 2, -6, f"closed\n{gap1 - gap0:.1f} mm", ha="center", va="center", fontsize=9)
-    ax.text(-79, bi.SEAM - 0.4, "ribs (coral) stand in the 1 mm gap, from the front face to the SPS30's back edge; slots 3 mm high",
+    ax.text(-79, bi.SEAM - 0.4, "ribs (coral) stand in the 1 mm gap, from the front face to the SPS30's back edge; slots 4 mm high",
             fontsize=9, va="top")
     ax.set_xlim(-80, -25); ax.set_ylim(bi.FACE - 2.6, bi.SEAM + 0.4); ax.set_aspect("equal")
     ax.set_xlabel("mm along the bottom wall (seen from inside: left = toward the middle)"); ax.set_ylabel("mm, front face to seam")

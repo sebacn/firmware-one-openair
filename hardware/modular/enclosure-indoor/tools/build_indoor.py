@@ -157,7 +157,9 @@ VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones
 # slots, and closed wall between them, so the air it blows out can't be drawn straight back in.
 # Ports from its photo, in mm from its inlet end; the inlet end is its y0 end (toward the middle).
 SPS30_PORTS = dict(inlet=(2.0, 9.0), outlet=(20.5, 36.0))
-SPS30_CHAMBER = dict(rib=0.8, margin=1.2, longer=0.8, rows=((-10.6, -7.6), (-5.6, -2.6)), top=(-0.6, 0.2))
+# chamber insides in mm from its inlet end; slots fill them less 0.2 mm at each end, two rows 4 mm high
+SPS30_CHAMBER = dict(rib=0.8, inside=dict(inlet=(0.8, 10.8), outlet=(18.7, 37.8)), slot_gap=0.2,
+                     rows=((-11.2, -7.2), (-5.4, -1.4)), top=(-0.6, 0.2))
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -338,12 +340,12 @@ def sps30_chambers():
     wx0, wx1 = v["x1"] + 0.05, 62.8 + 0.2                     # from just off its face into the wall
     yy = lambda d: v["y0"] + d                                 # distance from the inlet end -> y
     ribs, slots = [], []
-    for a, b in SPS30_PORTS.values():
-        i0, i1 = a - c["margin"], b + c["margin"]             # chamber inside
+    for port in SPS30_PORTS:
+        i0, i1 = c["inside"][port]                            # chamber inside
         for r0 in (i0 - c["rib"], i1):                        # cross ribs, front face to its top
             ribs.append(box(wx0, wx1, yy(r0), yy(r0 + c["rib"]), FACE - 0.4, c["top"][1]))
         ribs.append(box(wx0, wx1, yy(i0 - c["rib"]), yy(i1 + c["rib"]), *c["top"]))   # top rib along its back edge
-        s0, s1 = yy(a - c["longer"]), yy(b + c["longer"])
+        s0, s1 = yy(i0 + c["slot_gap"]), yy(i1 - c["slot_gap"])
         for z0, z1 in c["rows"]:
             r = (z1 - z0) / 2
             ends = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, (z0 + z1) / 2])

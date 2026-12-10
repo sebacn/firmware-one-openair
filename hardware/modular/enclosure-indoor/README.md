@@ -40,7 +40,7 @@ Under the top wall, a dust tray sits under each pair of top vents: a 1.6 mm shel
 
 ![Dust tray](docs/dust-tray.png)
 
-Under the SPS30 the bottom wall has two sealed chambers instead of plain vents, so the air the SPS30 blows out can't be drawn straight back into its inlet. Rib frames (0.8 mm) stand in the 1 mm gap between its face and the wall, from the front face up to its back edge: one round its inlet, one round its outlet, with 7.5 mm of closed wall between them. Each chamber has two 3 mm high round-ended slots through the wall, a little longer than the port behind them (8.6 mm for the 7 mm inlet, 17.1 mm for the 15.5 mm outlet). The inlet is taken to be at the SPS30's end toward the middle of the enclosure (`SPS30_PORTS` in the build script); mount it that way round. The two bottom seam vents and added vents that used to be under it are gone.
+Under the SPS30 the bottom wall has two sealed chambers instead of plain vents, so the air the SPS30 blows out can't be drawn straight back into its inlet. Rib frames (0.8 mm) stand in the 1 mm gap between its face and the wall, from the front face up to its back edge: one round its inlet, one round its outlet, with 6.3 mm of closed wall between them. Each chamber has two 4 mm high round-ended slots through the wall, filling the chamber's length and longer than the port behind them (9.6 mm for the 7 mm inlet, 18.7 mm for the 15.5 mm outlet). The inlet is taken to be at the SPS30's end toward the middle of the enclosure (`SPS30_PORTS` in the build script); mount it that way round. The two bottom seam vents and added vents that used to be under it are gone.
 
 ![SPS30 chambers](docs/sps30-chambers.png)
 
