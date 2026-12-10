@@ -28,7 +28,7 @@ Layout (x down / y across, as seen from the back with the back case off):
     SPS30     flat, inlet/outlet face toward the bottom wall (+x), its seam vents
     SHT45     flat against the bottom wall, sensor facing it (down), centred on a vent
     SGP41     the same, beside the SHT45
-    SCD41     flat, above the SPS30
+    SCD41     upright against the side wall beside the SPS30, sensor toward the wall
     LOLIN32   flat, 4.1 mm up, USB end 1.5 mm from the side wall (the cable plugs straight in), its
               antenna end over the OLED's back
     OLED      optional 1.3" module in the front window, held by four clips
@@ -84,8 +84,6 @@ MODULES = {
     # SPS30: against the bottom wall (1 mm gap), centred between two bottom vents; clips on the inner side only
     "SPS30": dict(x0=20.8, x1=61.8, y0=-73.0, y1=-32.0, shelf=1.0, t=12.2, lips="x0-end"),
     # SHT45 and SGP41 stand flat against the bottom wall (see WALL_BOARDS), not on the front face
-    # SCD41: above the SPS30, centred on it
-    "SCD41": dict(x0=4.0, x1=17.4, y0=-63.3, y1=-41.7, shelf=1.5, t=1.6, lips=True),
     # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
     # linked to a socket in the USB opening by a short cable with a right-angle plug
     # LOLIN32 turned so its USB end faces the side wall (-y): the micro-USB plugs in straight through
@@ -107,6 +105,10 @@ USB_CUT = dict(x0=32.3, x1=44.3, y0=-149.0, y1=-144.0, z0=-10.05, z1=-2.05, r=1.
 # vent; the boards slide into U-channels standing on the front face and rest on it
 WALL_BOARDS = {"SHT45": dict(y0=-132.7, y1=-107.3), "SGP41": dict(y0=-104.8, y1=-79.4)}
 WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face toward the room at x0, 17.8 high
+# SCD41 stands flat against the side wall beside the SPS30 (between it and the wall), sensor toward the
+# wall, its 21.6 mm length along the wall and 13.4 mm up from the front face; held in U-channel posts
+SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1, h=13.4,
+                  sensor=10.1, sensor_h=6.5, wall=-19.64)    # y0: the board's back face (toward the SPS30)
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
@@ -226,6 +228,20 @@ def wall_board_holders():
     return out
 
 
+def side_board_holders():
+    """U-channel posts on the front face that hold the SCD41 upright against the side wall."""
+    b, c = SIDE_BOARD, CHANNEL
+    ya, yb = b["y0"] - 1.4, b["wall"] + 0.4           # posts from just behind the board into the wall
+    out = []
+    for edge, sgn in ((b["x0"], -1), (b["x1"], 1)):
+        xa, xb = sorted((edge + sgn * c["side"], edge - sgn * c["depth"]))
+        post = box(xa, xb, ya, yb, FACE - 0.4, c["top"])
+        slot = box(*sorted((edge + sgn * 0.3, edge - sgn * (c["depth"] + 0.1))),
+                   b["y0"] - c["slot"], b["y0"] + b["t"] + c["slot"], FACE + 0.05, c["top"] + 1)
+        out.append(post - slot)
+    return out
+
+
 def vent_cuts():
     """Rounded slots through the front cover's top (-x) and bottom (+x) walls."""
     r = VENT_H / 2
@@ -272,7 +288,7 @@ def front_cover():
         wall = SIDE_WALLS[0] if ny > -82.5 else SIDE_WALLS[1]
         web = box(nx - 0.8, nx + 0.8, *sorted((ny, wall + (0.4 if wall > ny else -0.4))), FACE - 0.4, -1.4)   # below the back case's tongue
         cover = cover + ((post + web) - pilot)
-    parts = [cover] + wall_board_holders() + mcu_side_clips()
+    parts = [cover] + wall_board_holders() + side_board_holders() + mcu_side_clips()
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"))
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
@@ -324,9 +340,6 @@ def module_outlines():
             u = MCU_USB
             body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - 0.6, v["y0"] + 5.0,
                             z + 1.6, z + 1.6 + u["h"]))                                          # micro-USB
-        if name == "SCD41":
-            c = ((v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2)
-            body.append(box(c[0] - 5.05, c[0] + 5.05, c[1] - 5.05, c[1] + 5.05, z + 1.6, z + 8.1))
         if name == "OLED":
             p = WINDOW_POCKET
             yc = (p["y0"] + p["y1"]) / 2
@@ -339,6 +352,12 @@ def module_outlines():
         body = [box(b["x0"], b["x0"] + b["t"], v["y0"], v["y1"], b["z0"], b["z0"] + b["h"]),
                 box(b["x0"] + b["t"], b["x0"] + b["t"] + 1.0, yc - 1.5, yc + 1.5, zc - 1.5, zc + 1.5)]   # sensor, facing the wall
         out.append((name, tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
+    s = SIDE_BOARD
+    xc, zc, r = (s["x0"] + s["x1"]) / 2, s["z0"] + s["h"] / 2, s["sensor"] / 2
+    y1 = s["y0"] + s["t"]
+    body = [box(s["x0"], s["x1"], s["y0"], y1, s["z0"], s["z0"] + s["h"]),
+            box(xc - r, xc + r, y1, y1 + s["sensor_h"], zc - r, zc + r)]                  # sensor, facing the wall
+    out.append((s["name"], tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
     return out
 
 

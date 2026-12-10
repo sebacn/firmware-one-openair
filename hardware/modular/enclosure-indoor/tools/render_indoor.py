@@ -95,6 +95,13 @@ def main():
         ax.annotate(f"{name}: flat on the bottom wall,\nsensor down, {v['y1'] - v['y0']:.1f} × {b['h']:.1f}",
                     ((v["y0"] + v["y1"]) / 2, -b["x0"] - 1.6), ((v["y0"] + v["y1"]) / 2, -74),
                     ha="center", va="center", fontsize=8.5, color=COL[name], arrowprops=dict(arrowstyle="->", color=COL[name]))
+    s = bi.SIDE_BOARD
+    ax.add_patch(Rectangle((s["y0"], -s["x1"]), s["t"], s["x1"] - s["x0"], fc=COL["SCD41"], ec="k", lw=0.6))
+    ax.add_patch(Rectangle((s["y0"] + s["t"], -(s["x0"] + s["x1"]) / 2 - s["sensor"] / 2), s["sensor_h"], s["sensor"],
+                           fc=COL["SCD41"], ec="k", lw=0.6, alpha=0.6))
+    ax.annotate(f"SCD41: upright against the\nside wall, sensor to the wall,\n{s['x1'] - s['x0']:.1f} × {s['h']:.1f}",
+                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-40, -8), ha="center", va="center", fontsize=8.5,
+                color=COL["SCD41"], arrowprops=dict(arrowstyle="->", color=COL["SCD41"]))
     ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
     ax.text(-130, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
     ax.add_patch(FancyArrow(-135, -bi.TOP_IN - 24, 0, 14, width=1.2, head_width=4, color="k"))
