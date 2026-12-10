@@ -29,7 +29,7 @@ Layout (x down / y across, as seen from the back with the back case off):
     SHT45     flat, sensor toward the back case, middle, beside the SPS30
     SGP41     flat, the same, below the SHT45
     SCD41     flat, top
-    LOLIN32   flat on 7.9 mm risers, USB end at the bottom wall, through a new opening
+    LOLIN32   flat, 2.65 mm up, USB end at the bottom wall, through an opening on the vent row
     OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
@@ -70,12 +70,14 @@ MODULES = {
     "SHT45": dict(x0=-16.0, x1=9.4, y0=-43.8, y1=-26.0, shelf=1.5, t=1.6, lips=True),
     "SGP41": dict(x0=-16.0, x1=9.4, y0=-65.8, y1=-48.0, shelf=1.5, t=1.6, lips=True),
     "SCD41": dict(x0=-50.0, x1=-36.6, y0=-51.6, y1=-30.0, shelf=1.5, t=1.6, lips=True),
-    "MCU": dict(x0=-1.0, x1=57.0, y0=-141.1, y1=-115.7, shelf=7.9, t=1.6, lips="usb-end"),
+    # LOLIN32: raised 2.65 mm so its micro-USB (centred 1.25 mm above the board) is on the vent row, z = -7.5
+    "MCU": dict(x0=-1.0, x1=57.0, y0=-141.1, y1=-115.7, shelf=2.65, t=1.6, lips="usb-end"),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
-    "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips=True),
+    # (no lips on the two corners under the LOLIN32: they stay 1 mm below its board)
+    "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips="y1-end"),
 }
 MCU_USB = dict(y=-128.4, w=7.6, h=2.6)                   # micro-USB, centred on the board's end
-USB_CUT = dict(x0=61.5, x1=67.0, y0=-134.4, y1=-122.4, z0=-6.6, z1=0.1)
+USB_CUT = dict(x0=61.5, x1=67.0, y0=-134.4, y1=-122.4, z0=-11.5, z1=-3.5, r=1.5)   # on the vent row, bottom wall
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
 # vents (AirGradient's, half in each part), in line with them, centred 7.5 mm in front of the seam.
@@ -139,7 +141,7 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
     top = shelf + t + (1.0 if lips else 0.0)
     for sx, xc in ((-1, x0), (1, x1)):
         for sy, yc in ((-1, y0), (1, y1)):
-            lip = lips is True or (lips == "usb-end" and sx == 1)
+            lip = lips is True or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1)
             ht = top if lip else shelf + t
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
@@ -151,6 +153,18 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
                 out.append(box(*sorted((xc, xo)), *sorted((yc, yc - sy * LIP)), lz0, base + ht))
                 out.append(box(*sorted((xc, xc - sx * LIP)), *sorted((yc, yo)), lz0, base + ht))
     return out
+
+
+def usb_cut():
+    """Rounded rectangle through the bottom wall for the micro-USB plug, on the vent row."""
+    u = USB_CUT
+    w, h, r = u["y1"] - u["y0"], u["z1"] - u["z0"], u["r"]
+    parts = [box(u["x0"], u["x1"], u["y0"] + r, u["y1"] - r, u["z0"], u["z1"]),
+             box(u["x0"], u["x1"], u["y0"], u["y1"], u["z0"] + r, u["z1"] - r)]
+    for yc in (u["y0"] + r, u["y1"] - r):
+        for zc in (u["z0"] + r, u["z1"] - r):
+            parts.append(m3.Manifold.cylinder(u["x1"] - u["x0"], r, r, 24).rotate([0, 90, 0]).translate([u["x0"], yc, zc]))
+    return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
 def vent_cuts():
@@ -171,8 +185,9 @@ def vent_cuts():
 def front_cover():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover = to_manifold(load_stl(BASE / FRONT))
-    u = USB_CUT
-    cover = cover - box(u["x0"], u["x1"], u["y0"], u["y1"], u["z0"], u["z1"]) - vent_cuts()
+    # the unused DIY PRO standoff under the LOLIN32's corner is trimmed 1 mm below its board
+    trim = box(18.5, 25.5, -145.3, -136.5, FACE + MODULES["MCU"]["shelf"] - 1.0, 0.0)
+    cover = cover - usb_cut() - vent_cuts() - trim
     parts = [cover]
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"])
