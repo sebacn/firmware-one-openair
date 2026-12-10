@@ -44,7 +44,7 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the seam 
 | SCD41 | Flat, sensor can toward the back case, on corner clips. | Top corner |
 | OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Front window |
 
-SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved up beside the SPS30's middle, one near each side wall, mirrored left and right; the back case's screw holes and bosses move with them.
+SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved up beside the SPS30's middle and tucked against the side walls like the top posts (centre 3.3 mm from the wall, with a web to it), mirrored left and right; the back case's screw holes and bosses move with them.
 
 ## Checks
 

@@ -53,8 +53,10 @@ FACE = -13.0                                          # front cover's inside fac
 STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, removed
 WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
 AG_SCREWS = [(-59.51, -52.5), (59.49, -52.5), (-59.51, -112.5), (59.49, -112.5)]   # AirGradient's case screw posts
-# the two bottom posts move up beside the SPS30's middle, one near each side wall (mirrored)
-MOVED_SCREWS = {(59.49, -52.5): (41.3, -25.9), (59.49, -112.5): (41.3, -139.4)}
+# the two bottom posts move up beside the SPS30's middle, each tucked against its side wall like the top
+# posts (centre 3.3 mm from the wall's inside, with a web to the wall)
+MOVED_SCREWS = {(59.49, -52.5): (41.3, -23.0), (59.49, -112.5): (41.3, -142.3)}
+SIDE_WALLS = (-19.64, -145.36)    # inside faces of the side walls (y)
 CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
 
@@ -206,7 +208,9 @@ def front_cover():
     for nx, ny in MOVED_SCREWS.values():
         post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
         pilot = m3.Manifold.cylinder(POST_TOP - FACE - 2.0, PILOT_R, PILOT_R, 24).translate([nx, ny, FACE + 2.5])
-        cover = cover + (post - pilot)
+        wall = SIDE_WALLS[0] if ny > -82.5 else SIDE_WALLS[1]
+        web = box(nx - 0.8, nx + 0.8, *sorted((ny, wall + (0.4 if wall > ny else -0.4))), FACE - 0.4, -1.4)   # below the back case's tongue
+        cover = cover + ((post + web) - pilot)
     parts = [cover]
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"])
