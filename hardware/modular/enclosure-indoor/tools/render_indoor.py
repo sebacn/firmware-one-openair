@@ -93,8 +93,11 @@ def main():
     ax.text(-130, 66.5, "top wall: seam vents", fontsize=9)
     ax.add_patch(FancyArrow(-135, 40, 0, 14, width=1.2, head_width=4, color="k"))
     ax.text(-131, 47, "UP", fontsize=11, weight="bold")
-    for sx, sy in bi.STANDOFFS:
-        ax.plot(sy, -sx, "o", ms=6, mfc="none", mec="k")
+    for sx, sy in bi.CASE_SCREWS:
+        ax.plot(sy, -sx, "o", ms=9, mfc="none", mec="b")
+    (ox, oy), (nx, ny) = bi.MOVED_SCREW
+    ax.annotate("case screw post\nmoved here", (ny, -nx), (ny - 14, -nx + 14), color="b", fontsize=9,
+                ha="center", arrowprops=dict(arrowstyle="->", color="b"))
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
                  "mirrored left-right against the front", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "layout.png", facecolor="white"); plt.close(fig)

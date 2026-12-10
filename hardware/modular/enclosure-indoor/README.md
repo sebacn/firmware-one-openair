@@ -39,12 +39,12 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the seam 
 | Module | Mounting | Position |
 | --- | --- | --- |
 | LOLIN32 | Flat, on four corner clips 2.65 mm high, so its USB socket lines up with the USB opening in the bottom wall's vent row. Snap lips at the USB end, end stops at the antenna end. | Bottom corner |
-| SPS30 | Flat, inlet and outlet facing the bottom vents, on four corner clips with snap lips. | Opposite bottom corner |
+| SPS30 | Flat, against the bottom wall (1 mm gap) with its inlet and outlet facing the bottom vents, centred between two of them. Two corner clips with snap lips on the inner side; the wall holds the other side. | Bottom, opposite the LOLIN32 |
 | SHT45, SGP41 | Flat, sensor toward the back case, on corner clips with snap lips. In the middle, above the SPS30 and away from the ESP32. | Middle |
 | SCD41 | Flat, sensor can toward the back case, on corner clips. | Top corner |
 | OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips. The two under the LOLIN32 have no snap lip, so they stay below its board. The modular firmware does not drive a display yet. | Front window |
 
-SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs stay on the front cover, but nothing uses them; the one under the LOLIN32's corner is trimmed 1 mm below its board.
+SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs are removed from the front cover. The case screw post that the SPS30 now covers is moved beside it, between the SPS30 and the side wall; the back case's screw hole and boss move with it.
 
 ## Checks
 

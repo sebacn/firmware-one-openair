@@ -49,9 +49,12 @@ BACK = "Lower Case 11AUG22.stl"
 
 # ---------------------------------------------------------------- base geometry (measured)
 FACE = -13.0                                          # front cover's inside face: modules sit on it
-STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, kept
+STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, removed
 WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
-CASE_SCREWS = [(-59.51, -52.5), (59.49, -52.5), (-59.51, -112.5), (59.49, -112.5)]   # front cover posts, 1.35 mm pilots
+AG_SCREWS = [(-59.51, -52.5), (59.49, -52.5), (-59.51, -112.5), (59.49, -112.5)]   # AirGradient's case screw posts
+MOVED_SCREW = ((59.49, -52.5), (57.0, -26.0))     # bottom post under the SPS30 moves beside it, toward the side wall
+CASE_SCREWS = [MOVED_SCREW[1] if s == MOVED_SCREW[0] else s for s in AG_SCREWS]
+POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
 
 # ---------------------------------------------------------------- slim back case
 BACK_CUT = 3.0                # keep AirGradient's Lower Case below this: the seam, its vents and screw bosses
@@ -66,7 +69,8 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
-    "SPS30": dict(x0=13.4, x1=54.4, y0=-69.6, y1=-28.6, shelf=1.0, t=12.2, lips=True),
+    # SPS30: against the bottom wall (1 mm gap), centred between two bottom vents; clips on the inner side only
+    "SPS30": dict(x0=20.8, x1=61.8, y0=-73.0, y1=-32.0, shelf=1.0, t=12.2, lips="x0-end"),
     "SHT45": dict(x0=-16.0, x1=9.4, y0=-43.8, y1=-26.0, shelf=1.5, t=1.6, lips=True),
     "SGP41": dict(x0=-16.0, x1=9.4, y0=-65.8, y1=-48.0, shelf=1.5, t=1.6, lips=True),
     "SCD41": dict(x0=-50.0, x1=-36.6, y0=-51.6, y1=-30.0, shelf=1.5, t=1.6, lips=True),
@@ -141,7 +145,9 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
     top = shelf + t + (1.0 if lips else 0.0)
     for sx, xc in ((-1, x0), (1, x1)):
         for sy, yc in ((-1, y0), (1, y1)):
-            lip = lips is True or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1)
+            if lips == "x0-end" and sx == 1:
+                continue                      # this side rests against the case wall: no clip
+            lip = lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1)
             ht = top if lip else shelf + t
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
@@ -185,9 +191,18 @@ def vent_cuts():
 def front_cover():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover = to_manifold(load_stl(BASE / FRONT))
-    # the unused DIY PRO standoff under the LOLIN32's corner is trimmed 1 mm below its board
-    trim = box(18.5, 25.5, -145.3, -136.5, FACE + MODULES["MCU"]["shelf"] - 1.0, 0.0)
-    cover = cover - usb_cut() - vent_cuts() - trim
+    # remove the DIY PRO board's four standoffs and the case screw post that the SPS30 now covers
+    gone = []
+    for sx, sy in STANDOFFS:
+        y0, y1 = (-28.0, -19.9) if sy > -80 else (-145.4, -137.2)
+        gone.append(box(sx - 5.5, sx + 5.5, y0, y1, FACE, 0.5))
+    (ox, oy), (nx, ny) = MOVED_SCREW
+    gone.append(box(ox - 2.6, 62.5, oy - 6.3, oy + 6.3, FACE, 0.5))
+    cover = cover - usb_cut() - vent_cuts() - m3.Manifold.batch_boolean(gone, m3.OpType.Add)
+    # new post for that screw, beside the SPS30
+    post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
+    pilot = m3.Manifold.cylinder(POST_TOP - FACE - 2.0, PILOT_R, PILOT_R, 24).translate([nx, ny, FACE + 2.5])
+    cover = cover + (post - pilot)
     parts = [cover]
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"])
@@ -203,6 +218,10 @@ def back_case():
     """
     lower = to_manifold(load_stl(BASE / BACK))
     keep = lower ^ box(-80, 80, -170, 10, -5, BACK_CUT)
+    (ox, oy), (nx, ny) = MOVED_SCREW
+    keep = keep - box(ox - 4.8, 62.3, oy - 6.5, oy + 6.5, -5, BACK_CUT + 1)      # its boss, over the SPS30 now
+    keep = keep + (m3.Manifold.cylinder(BACK_CUT - POST_TOP - 0.05 + 0.3, POST_R + 0.3, POST_R + 0.3, 48)
+                   .translate([nx, ny, POST_TOP + 0.05]))                          # new boss on the moved post
     outline = lower.slice(BACK_CUT - 0.5)
     outline = m3.CrossSection.hull(outline)                      # outer outline at the seam, no holes
     top = BACK_CUT + BACK_T
