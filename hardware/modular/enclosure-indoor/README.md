@@ -39,6 +39,8 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the vents
 Under the top wall, a dust tray sits under each pair of top vents: a 1.6 mm shelf standing on the front face, 2.5 mm below the top wall's inside, 1 mm wider than the slots at each end and reaching 1 mm past the back row of slots. Dust that falls straight in through a top vent lands on the tray instead of on the boards; air goes round the tray's ends and over its back edge. The two middle trays are cut short around the back case's keyhole pocket, which shields those slot ends itself (it leaves a 0.25 mm strip). The trays print with the front cover, face down, as upright fins.
 
 ![Dust tray](docs/dust-tray.png)
+
+Printable drawings: [`docs/drawings-A4.pdf`](docs/drawings-A4.pdf), three black-and-white A4 pages at 1:1: the front cover and the back case from both sides, with the main dimensions, and the closed enclosure from above, below and both sides. Print at 100 % (actual size) and check the 100 mm scale bar.
  All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |
@@ -77,6 +79,7 @@ From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip 
 ```
 python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
 python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png
+python3 hardware/modular/enclosure-indoor/tools/drawings_pdf.py    # docs/drawings-A4.pdf (1:1, A4)
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
 python3 hardware/modular/enclosure-indoor/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
 ```
