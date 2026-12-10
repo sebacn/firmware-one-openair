@@ -172,8 +172,7 @@ SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
 # chamber insides and slots in mm from that end (the outlet chamber reaches past the fixation clip so
 # no rib crosses it); slots two rows 4 mm high, longer than the ports
 SPS30_CHAMBER = dict(rib=0.8, inside=dict(outlet=(0.8, 15.8), inlet=(18.6, 37.0)),
-                     slots=dict(outlet=(1.0, 10.0), inlet=(18.8, 36.8)),
-                     rows=((-11.2, -7.2), (-6.4, -2.4)), top=(-2.0, -1.2))   # top rib clear of the fixation clip
+                     grow=0.5, r=1.0, top=(-2.0, -1.2))   # one hole per port, 0.5 mm bigger all round; top rib clear of the clip
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -360,6 +359,19 @@ def sps30_z(h):
     return z0 + v["t"] - h if SPS30_LID == "back" else z0 + h
 
 
+def sps30_holes():
+    """The bottom wall's hole for each SPS30 port: the port's outline on its face, 0.5 mm bigger all round
+    (1 mm bigger each way). Returns [(port, y0, y1, z0, z1)] in model coordinates."""
+    g = SPS30_CHAMBER["grow"]
+    out = []
+    for port, (a0, a1) in SPS30_PORTS.items():
+        h0, h1 = SPS30_PORTS_ACROSS[port]
+        y0, y1 = sorted((sps30_y(a0), sps30_y(a1)))
+        z0, z1 = sorted((sps30_z(h0), sps30_z(h1)))
+        out.append((port, y0 - g, y1 + g, z0 - g, z1 + g))
+    return out
+
+
 def sps30_chambers():
     """Rib frames in the gap between the SPS30's face and the bottom wall, and the slots inside them.
     Returns (ribs to add, slots to cut)."""
@@ -372,12 +384,11 @@ def sps30_chambers():
         for r0 in (i0 - c["rib"], i1):                        # cross ribs, front face to its top
             ribs.append(box(wx0, wx1, *sorted((yy(r0), yy(r0 + c["rib"]))), FACE - 0.4, c["top"][1]))
         ribs.append(box(wx0, wx1, *sorted((yy(i0 - c["rib"]), yy(i1 + c["rib"]))), *c["top"]))   # top rib along its back edge
-        s0, s1 = sorted(yy(d) for d in c["slots"][port])
-        for z0, z1 in c["rows"]:
-            r = (z1 - z0) / 2
-            ends = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, (z0 + z1) / 2])
-                    for y in (s0 + r, s1 - r)]
-            slots.append(m3.Manifold.batch_hull(ends))
+    for port, y0, y1, z0, z1 in sps30_holes():                 # one rounded-rectangle hole per port
+        r = c["r"]
+        corners = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, z])
+                   for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)]
+        slots.append(m3.Manifold.batch_hull(corners))
     return ribs, slots
 
 

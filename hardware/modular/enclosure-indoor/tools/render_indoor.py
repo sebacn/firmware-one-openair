@@ -192,13 +192,11 @@ def main():
                                             boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
         if wall > 0:                                   # the SPS30's two chambers: their own slots (blue)
             v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
-            for port in bi.SPS30_PORTS:
-                s0, s1 = sorted(bi.sps30_y(d) for d in c["slots"][port])
-                for z0, z1 in c["rows"]:
-                    rr = (z1 - z0) / 2
-                    ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
-                                                fc="white", ec="#185FA5", lw=1.2))
-                ax.text((s0 + s1) / 2, c["rows"][1][1] + 0.5, f"SPS30 {port}", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
+            for port, s0, s1, z0, z1 in bi.sps30_holes():
+                rr = c["r"]
+                ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
+                                            fc="white", ec="#185FA5", lw=1.2))
+                ax.text((s0 + s1) / 2, z1 + 0.5, f"SPS30 {port}", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
         y0, y1 = bi.SEAM_SLOTS[1]
         ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
         ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
@@ -256,20 +254,22 @@ def main():
             ax.add_patch(Rectangle((sp(r0, r0 + c["rib"])[0], bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
         ax.add_patch(Rectangle((sp(i0 - c["rib"], i1 + c["rib"])[0], c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0],
                                fc="#D85A30", ec="none"))
-        s0, s1 = sorted(yy(d) for d in c["slots"][name])
-        for z0, z1 in c["rows"]:
-            rr = (z1 - z0) / 2
-            ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
-                                        fc="white", ec="k", lw=0.9))
-        ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6, f"{name}{'s (two long slits)' if name == 'inlet' else ' (small opening)'}: {pb - pa:.1f}, slots {s1 - s0:.1f} long", ha="center", va="top", fontsize=9)
-    gap0, gap1 = sorted((yy(c["slots"]["outlet"][1]), yy(c["slots"]["inlet"][0])))
+        _, s0, s1, z0, z1 = next(h for h in bi.sps30_holes() if h[0] == name)
+        rr = c["r"]
+        ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
+                                    fc="none", ec="k", lw=1.1))
+        ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6,
+                f"{name}{'s (two long slits)' if name == 'inlet' else ' (small opening)'} {pb - pa:.1f} × {qb - qa:.2f}: hole {s1 - s0:.1f} × {z1 - z0:.2f}",
+                ha="center", va="top", fontsize=9)
+    hs = sorted(bi.sps30_holes(), key=lambda h: h[1])
+    gap0, gap1 = hs[0][2], hs[1][1]
     ax.annotate("", (gap0, -9.2), (gap1, -9.2), arrowprops=dict(arrowstyle="<->", lw=0.6))
     ax.text((gap0 + gap1) / 2, -8.8, f"closed wall\n{gap1 - gap0:.1f}", ha="center", va="bottom", fontsize=8.5)
     ax.text(-79, bi.SEAM - 0.4, "SPS30 ports (green, datasheet fig. 7); ribs (coral) in the gap from the front face to its back edge;"
-            " slots 4 mm high", fontsize=9, va="top")
+            " one hole per port, 1 mm bigger than the port (outline)", fontsize=9, va="top")
     ax.set_xlim(-80, -25); ax.set_ylim(bi.FACE - 2.6, bi.SEAM + 0.4); ax.set_aspect("equal")
     ax.set_xlabel("mm along the bottom wall (seen from inside: left = toward the middle)"); ax.set_ylabel("mm, front face to seam")
-    ax.set_title("Bottom wall under the SPS30: two sealed chambers, inlet and outlet", fontsize=11)
+    ax.set_title("Bottom wall under the SPS30: two sealed chambers, one hole each matching its port", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "sps30-chambers.png", facecolor="white"); plt.close(fig)
     print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png", DOCS / "dust-tray.png", DOCS / "sps30-chambers.png")
 

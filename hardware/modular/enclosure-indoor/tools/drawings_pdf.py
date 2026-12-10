@@ -255,7 +255,7 @@ def main():
         pg.note(12, 36, f"Front cover {bi.SEAM - Z0:.1f} mm + back case {ZB - bi.SEAM:.1f} mm deep; dashed: the seam. "
                         f"Vents: 4 + 4 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} to 22 × 4 mm, "
                         "in the top wall (the dust trays show through them) and 2 + 2 in the bottom wall, plus the SPS30's\n"
-                        "inlet and outlet chamber slots (2 + 2, 4 mm high); "
+                        "inlet and outlet holes (1 + 1, each 1 mm bigger than its port); "
                         "7 sloping slits for the SCD41 in the left side wall (seen from the room). "
                         f"USB opening {u['x1'] - u['x0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}), in line with the "
                         "LOLIN32's micro-USB socket.", ha="left")
@@ -273,10 +273,8 @@ def bottom_holes():
         holes.append((k, y0, y1, -2.0, 2.0, "vent")); k += 1
         holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
     v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
-    for port in bi.SPS30_PORTS:
-        s0, s1 = sorted(bi.sps30_y(d) for d in c["slots"][port])
-        for z0, z1 in c["rows"]:
-            holes.append((k, s0, s1, z0, z1, f"SPS30 {port}")); k += 1
+    for port, s0, s1, z0, z1 in bi.sps30_holes():
+        holes.append((k, s0, s1, z0, z1, f"SPS30 {port}")); k += 1
     holes.sort(key=lambda h: (-h[2], h[3]))                 # from the left end (y max), front row first
     return [(n + 1,) + h[1:] for n, h in enumerate(holes)]
 
@@ -329,10 +327,10 @@ def bottom_wall_pdf():
             pg.ax.text(62, y, f"{l1 - l0:.1f}", fontsize=8)
             pg.ax.text(80, y, f"{z0 - Z0:.1f} – {z1 - Z0:.1f}", fontsize=8)
             pg.ax.text(116, y, f"{z1 - z0:.1f}", fontsize=8)
-        pg.note(155, 62, "All holes are round-ended slots (end radius = half the height).\n"
+        pg.note(155, 62, "Vents: round-ended slots (end radius = half the height); SPS30 holes: R1 corners.\n"
                          "Left end: the side wall on the left seen from the room (SCD41 side).\n"
                          f"Wall {bi.WALL:.1f} mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
-                         "Holes 1 to 4 are the SPS30's inlet and outlet chambers: inside, 0.8 mm ribs\n"
+                         "The two SPS30 holes match its inlet and outlet, 1 mm bigger: inside, 0.8 mm ribs\n"
                          "stand round each pair in the 1 mm gap to the SPS30's face, with closed wall\n"
                          "between the two chambers.", ha="left")
         pg.close()
