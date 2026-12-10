@@ -52,7 +52,12 @@ BACK = "Lower Case 11AUG22.stl"
 FACE = -13.0                                          # front cover's inside face: modules sit on it
 STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, removed
 WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
-AG_SCREWS = [(-59.51, -52.5), (59.49, -52.5), (-59.51, -112.5), (59.49, -112.5)]   # AirGradient's case screw posts
+# The enclosure is made shorter: a 40 mm slab is taken out of both parts between x = -50 and x = -10,
+# where the walls are straight and plain, and the top piece moves down by 40 mm. The top wall then sits
+# 15 mm above the LOLIN32's antenna end. Everything below is in the shortened coordinates.
+SHRINK = dict(a=-50.0, d=40.0)
+TOP_IN = -62.8 + 40.0                                  # inside face of the top wall after shortening
+AG_SCREWS = [(-59.51 + 40.0, -52.5), (59.49, -52.5), (-59.51 + 40.0, -112.5), (59.49, -112.5)]   # case screw posts
 # the two bottom posts move up beside the SPS30's middle, each tucked against its side wall like the top
 # posts (centre 3.3 mm from the wall's inside, with a web to the wall)
 MOVED_SCREWS = {(59.49, -52.5): (41.3, -23.0), (59.49, -112.5): (41.3, -142.3)}
@@ -67,8 +72,8 @@ BACK_T = 2.5                  # flat back plate, out to the outer edges: outer f
 BACK_WALL = 2.8               # side wall thickness of the band
 SCREW_R = 1.2                 # M2 clearance (AirGradient's case screws), countersunk from the back
 SCREW_HEAD_R = 2.1
-KEYHOLE = dict(x=-35.5, y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)  # slot runs up (toward -x)
-KEYHOLE_POCKET = dict(x0=-50.0, x1=-29.5, y0=-88.0, y1=-77.0, z0=3.0)    # room for the screw head inside
+KEYHOLE = dict(x=-6.0, y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)   # slot runs up (toward -x)
+KEYHOLE_POCKET = dict(x0=-20.5, x1=0.0, y0=-88.0, y1=-77.0, z0=3.0)     # room for the screw head inside
 KEYHOLE_WALL = 1.6
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
@@ -175,6 +180,14 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
     return out
 
 
+def shorten(man):
+    """Take the SHRINK slab out along x and close the gap: the top piece moves down (+x)."""
+    a, d = SHRINK["a"], SHRINK["d"]
+    top = (man ^ box(-200, a + 0.01, -300, 100, -100, 100)).translate([d, 0, 0])
+    bottom = man ^ box(a + d, 200, -300, 100, -100, 100)
+    return top + bottom
+
+
 def usb_cut():
     """Rounded rectangle through the side wall for a panel-mount USB socket, at the vent row's height."""
     u = USB_CUT
@@ -208,7 +221,7 @@ def vent_cuts():
     r = VENT_H / 2
     out = []
     for wall in (-1, 1):
-        x0 = 62.3 if wall > 0 else -67.0
+        x0 = 62.3 if wall > 0 else -67.0 + SHRINK["d"]
         for i, (y0, y1) in enumerate(SEAM_SLOTS):
             if (wall, i) in VENT_SKIP:
                 continue
@@ -220,10 +233,10 @@ def vent_cuts():
 
 def front_cover():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
-    cover = to_manifold(load_stl(BASE / FRONT))
+    cover = shorten(to_manifold(load_stl(BASE / FRONT)))
     # remove the DIY PRO board's four standoffs and the case screw post that the SPS30 now covers
     gone = []
-    for sx, sy in STANDOFFS:
+    for sx, sy in [st for st in STANDOFFS if st[0] > 0]:    # the top two go with the removed slab
         y0, y1 = (-28.0, -19.9) if sy > -80 else (-145.4, -137.2)
         gone.append(box(sx - 5.5, sx + 5.5, y0, y1, FACE, 0.5))
     for ox, oy in MOVED_SCREWS:
@@ -249,7 +262,7 @@ def back_case():
     the whole outline at the seam, so the back is flat out to straight outer edges. One keyhole at the
     top, with a closed pocket inside for the screw head; four countersunk M2 holes for the case screws.
     """
-    lower = to_manifold(load_stl(BASE / BACK))
+    lower = shorten(to_manifold(load_stl(BASE / BACK)))
     keep = lower ^ box(-80, 80, -170, 10, -5, BACK_CUT)
     for ox, oy in MOVED_SCREWS:
         keep = keep - box(ox - 4.8, 62.3, oy - 6.5, oy + 6.5, -5, BACK_CUT + 1)      # old boss

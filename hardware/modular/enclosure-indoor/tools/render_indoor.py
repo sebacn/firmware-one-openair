@@ -96,9 +96,9 @@ def main():
                     ((v["y0"] + v["y1"]) / 2, -b["x0"] - 1.6), ((v["y0"] + v["y1"]) / 2, -74),
                     ha="center", va="center", fontsize=8.5, color=COL[name], arrowprops=dict(arrowstyle="->", color=COL[name]))
     ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
-    ax.text(-130, 66.5, "top wall: seam vents", fontsize=9)
-    ax.add_patch(FancyArrow(-135, 40, 0, 14, width=1.2, head_width=4, color="k"))
-    ax.text(-131, 47, "UP", fontsize=11, weight="bold")
+    ax.text(-130, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
+    ax.add_patch(FancyArrow(-135, -bi.TOP_IN - 24, 0, 14, width=1.2, head_width=4, color="k"))
+    ax.text(-131, -bi.TOP_IN - 17, "UP", fontsize=11, weight="bold")
     for sx, sy in bi.CASE_SCREWS:
         ax.plot(sy, -sx, "o", ms=9, mfc="none", mec="b")
     for (ox, oy), (nx, ny) in bi.MOVED_SCREWS.items():
@@ -138,10 +138,10 @@ def main():
             f"{k['slot_l']:.1f} up; centred left-right", ha="center", va="top", color="r", fontsize=9)
     for sx, sy in bi.CASE_SCREWS:
         ax.add_patch(plt.Circle((sy, -sx), bi.SCREW_HEAD_R, fc="none", ec="b", lw=0.8))
-    ax.text(bi.CASE_SCREWS[1][1], -bi.CASE_SCREWS[1][0] + 5, "4× M2 countersunk\n(AirGradient's case screws)",
+    ax.text(bi.CASE_SCREWS[1][1] - 12, -bi.CASE_SCREWS[1][0] + 5, "4× M2 countersunk\n(AirGradient's case screws)",
             ha="center", va="bottom", color="b", fontsize=9)
-    ax.add_patch(FancyArrow(y0 + 8, 30, 0, 14, width=1.2, head_width=4, color="k"))
-    ax.text(y0 + 12, 36, "UP", weight="bold")
+    ax.add_patch(FancyArrow(y0 + 8, -x0 - 40, 0, 14, width=1.2, head_width=4, color="k"))
+    ax.text(y0 + 12, -x0 - 34, "UP", weight="bold")
     ax.set_aspect("equal"); ax.set_xlim(y0 - 14, y1 + 6); ax.set_ylim(-x1 - 6, -x0 + 12); ax.axis("off")
     ax.set_title("Back case from behind (wall side): flat back, straight outer edges", fontsize=11)
     # section at y = keyhole y, x across (up = -x to the left)

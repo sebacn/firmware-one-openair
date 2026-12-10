@@ -2,7 +2,7 @@
 
 **[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/)**
 
-The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module is held on the inside of the front cover, and the back case is a flat lid that hangs on one keyhole. The whole enclosure is 131 × 131 × 24.6 mm (AirGradient's is 36 mm deep). The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
+The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module is held on the inside of the front cover, and the back case is a flat lid that hangs on one keyhole. The whole enclosure is 131 × 91 × 24.6 mm (AirGradient's is 131 × 131 × 36 mm): it is 40 mm shorter, since the modules no longer use the top of the box. The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
 
 **Status: concept for review.** Not printed or fitted yet.
 
@@ -20,11 +20,11 @@ The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT4
 
 | Part | File | Size | Print |
 | --- | --- | --- | --- |
-| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with clips and channels for every module, eight extra vent slots in its top and bottom walls, and a USB opening in the side wall | 131.2 × 131.2 × 16.8 mm | Front face on the bed, clips up, no supports |
-| Back case | [`stl/back-case.stl`](stl/back-case.stl): AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses), then a straight wall band to 6.5 mm and a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 131.2 × 11.1 mm | Outer (flat) face on the bed, as exported |
+| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with clips and channels for every module, eight extra vent slots in its top and bottom walls, and a USB opening in the side wall | 131.2 × 91.2 × 16.8 mm | Front face on the bed, clips up, no supports |
+| Back case | [`stl/back-case.stl`](stl/back-case.stl): AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses), then a straight wall band to 6.5 mm and a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 91.2 × 11.1 mm | Outer (flat) face on the bed, as exported |
 | Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (both parts with module outlines), [`stl/assembly-open.stl`](stl/assembly-open.stl) (front cover with module outlines) | | View only |
 
-The carrier plate and the cable box of the first version are gone. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
+The carrier plate and the cable box of the first version are gone. Both parts are 40 mm shorter than AirGradient's: a 40 mm slab is taken out of each between two plain sections of the walls, and the top piece moves down, so the top wall, its vents, its screw posts and the keyhole sit 15 mm above the LOLIN32. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
 
 ![Back case](docs/back-case.png)
 
