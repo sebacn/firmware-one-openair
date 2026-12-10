@@ -2,7 +2,7 @@
 
 **[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/)**
 
-The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module clips onto the inside of the front cover, and the back case is a slim, flat lid that hangs on one keyhole. The whole enclosure is 131 × 131 × 21 mm (AirGradient's is 36 mm deep). The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
+The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module is held on the inside of the front cover, and the back case is a flat lid that hangs on one keyhole. The whole enclosure is 131 × 91 × 24.6 mm (AirGradient's is 131 × 131 × 36 mm): it is 40 mm shorter, since the modules no longer use the top of the box. The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
 
 **Status: concept for review.** Not printed or fitted yet.
 
@@ -20,11 +20,11 @@ The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT4
 
 | Part | File | Size | Print |
 | --- | --- | --- | --- |
-| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with corner clips for every module on its inside face, seven extra vent slots in its top and bottom walls, and a USB opening in line with them | 131.2 × 131.2 × 16.8 mm | Front face on the bed, clips up, no supports |
-| Back case | [`stl/back-case.stl`](stl/back-case.stl): slim lid. AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses) and closed with a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 131.2 × 7.6 mm | Outer (flat) face on the bed, as exported |
+| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with clips and channels for every module, eight extra vent slots in its top and bottom walls, and a USB opening in the side wall | 131.2 × 91.2 × 16.8 mm | Front face on the bed, clips up, no supports |
+| Back case | [`stl/back-case.stl`](stl/back-case.stl): AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses), then a straight wall band to 6.5 mm and a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 91.2 × 11.1 mm | Outer (flat) face on the bed, as exported |
 | Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (both parts with module outlines), [`stl/assembly-open.stl`](stl/assembly-open.stl) (front cover with module outlines) | | View only |
 
-The carrier plate and the cable box of the first version are gone. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
+The carrier plate and the cable box of the first version are gone. Both parts are 40 mm shorter than AirGradient's: a 40 mm slab is taken out of each between two plain sections of the walls, and the top piece moves down, so the top wall, its vents, its screw posts and the keyhole sit 15 mm above the LOLIN32. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
 
 ![Back case](docs/back-case.png)
 
@@ -32,29 +32,29 @@ The carrier plate and the cable box of the first version are gone. The front and
 
 ![Layout](docs/layout.png)
 
-The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. The vents AirGradient had higher up in the back case's top and bottom walls are gone with the slimmer back. The seam vents remain (four on each wall, rounded slots about 21 × 4 mm, half in each part). The front cover adds a second row of the same slots in line with them, centred 7.5 mm in front of the seam: four on the top wall and three on the bottom. The bottom wall's fourth place on that row is the USB opening, a 12 × 8 mm rounded rectangle centred on the same line; the seam vent next to it is AirGradient's, unchanged.
+The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. The vents AirGradient had higher up in the back case's top and bottom walls are gone with the new back. The seam vents remain (four on each wall, rounded slots about 21 × 4 mm, half in each part). The front cover adds a second row of the same slots in line with them, centred 7.5 mm in front of the seam: four on the top wall and four on the bottom. The USB opening, a 12 × 8 mm rounded rectangle, is in the side wall in line with the LOLIN32's micro-USB socket.
 
 ![Vents](docs/vents.png) All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |
 | --- | --- | --- |
-| LOLIN32 | Flat, on four corner clips 2.65 mm high, so its USB socket lines up with the USB opening in the bottom wall's vent row. Snap lips at the USB end, end stops at the antenna end. | Bottom corner |
-| SPS30 | Flat, inlet and outlet facing the bottom vents, on four corner clips with snap lips. | Opposite bottom corner |
-| SHT45, SGP41 | Flat, sensor toward the back case, on corner clips with snap lips. In the middle, above the SPS30 and away from the ESP32. | Middle |
-| SCD41 | Flat, sensor can toward the back case, on corner clips. | Top corner |
-| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips. The two under the LOLIN32 have no snap lip, so they stay below its board. The modular firmware does not drive a display yet. | Front window |
+| LOLIN32 | Flat, on four corner clips 4.1 mm high, over the back of the OLED, turned so its USB end faces the side wall: a micro-USB cable plugs in straight through the USB opening. Snap lips at the USB end, end stops at the antenna end. | Lower half, over the OLED |
+| SPS30 | Flat, against the bottom wall (1 mm gap) with its inlet and outlet facing the bottom vents, centred between two of them. Two corner clips with snap lips on the inner side; the wall holds the other side. | Bottom, opposite the LOLIN32 |
+| SHT45, SGP41 | Flat against the bottom wall, sensor facing it (down), 3 mm from the wall, each over a vent. Each board slides into two U-channels standing on the front face and rests on the face. They are 17.8 mm tall, which is why the back case got 3.5 mm deeper. | Bottom wall, beside each other |
+| SCD41 | Flat, sensor can toward the back case, on corner clips. | Above the SPS30 |
+| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Front window |
 
-SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs stay on the front cover, but nothing uses them; the one under the LOLIN32's corner is trimmed 1 mm below its board.
+The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved: one up beside the SPS30's middle, against the side wall (centre 3.3 mm from the wall, with a web to it, like the top posts), the other into the bottom corner next to the USB opening. The back case's screw holes and bosses move with them.
 
 ## Checks
 
 - **Fit:** both parts and the module outlines were voxelized at 0.4 mm in their assembled positions. Nothing overlaps. The clips were also checked exactly against each module: they don't intrude into any board. The closest gap to the back case is the SPS30, about 1.2 mm.
-- **Back case:** the modules' highest point (the SPS30 clips) is 1.8 mm below the inside of the flat back. The keyhole has a closed pocket inside for the screw head, so the screw doesn't reach into the case.
+- **Back case:** the SHT45 and SGP41 boards' top edges are 1.6 mm below the inside of the flat back. The keyhole has a closed pocket inside for the screw head, so the screw doesn't reach into the case.
 - **Mesh:** each part is one closed manifold mesh, built with [manifold3d](https://github.com/elalish/manifold).
 
 ## Before you print
 
-- **USB plug:** the opening is 12 × 8 mm (R1.5 corners), in the bottom wall on the vent row, 7.5 mm in front of the seam. Micro-USB plugs with an overmould up to about 11 × 7.5 mm fit. Check that your LOLIN32's USB socket is centred on the board's end, as drawn; if it isn't, change `MCU_USB` and `USB_CUT` in [`tools/build_indoor.py`](tools/build_indoor.py).
+- **USB:** the opening is 12 × 8 mm (R1.5 corners), in the side wall (the right side seen from the front), centred on the LOLIN32's micro-USB socket, 6 mm in front of the seam. The board's USB end is 8.4 mm from the wall, so a plug's overmould reaches about 6.5 mm into the case through the opening; nothing else is in that space. Plugs with an overmould up to about 11 × 7.5 mm fit. Check that your LOLIN32's USB socket is centred on the board's end, as drawn; if it isn't, change `MCU_USB` and `USB_CUT` in [`tools/build_indoor.py`](tools/build_indoor.py).
 - **Board sizes:** the clips allow 0.3 mm around each board. Measure your modules and change `MODULES` if they differ.
 - **Keyhole:** for a pan-head wall screw with a head up to 8.5 mm and a shank up to 4 mm; the pocket behind it is 3.5 mm deep. With one keyhole the monitor can swing a little on its screw: a small foam pad at the bottom of the back stops it.
 - **Case screws:** M2, countersunk, 8–10 mm long, into the front cover's 1.35 mm pilot holes. AirGradient's own screws are pan-head; with those the heads stand 1–2 mm proud of the back.
