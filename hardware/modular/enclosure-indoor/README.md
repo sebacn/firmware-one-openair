@@ -20,7 +20,7 @@ The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT4
 
 | Part | File | Size | Print |
 | --- | --- | --- | --- |
-| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with corner clips for every module on its inside face, and a USB opening in the bottom seam vent | 131.2 × 131.2 × 16.8 mm | Front face on the bed, clips up, no supports |
+| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with corner clips for every module on its inside face, a USB opening in the bottom seam vent, and seven extra vent slots in its top and bottom walls | 131.2 × 131.2 × 16.8 mm | Front face on the bed, clips up, no supports |
 | Back case | [`stl/back-case.stl`](stl/back-case.stl): slim lid. AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses) and closed with a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 131.2 × 7.6 mm | Outer (flat) face on the bed, as exported |
 | Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (both parts with module outlines), [`stl/assembly-open.stl`](stl/assembly-open.stl) (front cover with module outlines) | | View only |
 
@@ -32,7 +32,9 @@ The carrier plate and the cable box of the first version are gone. The front and
 
 ![Layout](docs/layout.png)
 
-The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. The vents AirGradient had higher up in the back case's top and bottom walls are gone with the slimmer back; the seam vents (four each side, about 20 × 4 mm) remain. All modules sit on the inside of the front cover, with their sensors facing the back case.
+The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. The vents AirGradient had higher up in the back case's top and bottom walls are gone with the slimmer back. The seam vents remain (four on each wall, rounded slots about 21 × 4 mm, half in each part). The front cover adds a second row of the same slots in line with them, centred 7.5 mm in front of the seam: four on the top wall and three on the bottom, where the USB opening takes the fourth place.
+
+![Vents](docs/vents.png) All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |
 | --- | --- | --- |
@@ -69,7 +71,7 @@ From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip 
 
 ```
 python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
-python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/assembly.png, layout.png, back-case.png
+python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/assembly.png, layout.png, back-case.png, vents.png
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
 ```
 

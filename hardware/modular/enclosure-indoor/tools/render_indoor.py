@@ -78,7 +78,7 @@ def main():
 
     fig = plt.figure(figsize=(18, 11), dpi=100)
     draw(fig.add_subplot(2, 3, 1), case, 18, -62, "Closed, front")
-    draw(fig.add_subplot(2, 3, 2), case, -80, -100, "From below: USB opening in the bottom seam vents")
+    draw(fig.add_subplot(2, 3, 2), case, -80, -100, "From below: seam vents, new vents and the USB opening")
     draw(fig.add_subplot(2, 3, 3), [("Front cover", hang(r["cover"]))] + inner, 0, -90,
          "Front, cover see-through", alpha={"Front cover": 0.22})
     draw(fig.add_subplot(2, 3, 4), [("Front cover", hang(r["cover"]))] + inner, 22, 118,
@@ -160,7 +160,37 @@ def main():
     ax2.set_title(f"Section through the keyhole: back case {top:.1f} mm from the seam, back wall {bi.BACK_T} mm;\n"
                   f"whole enclosure {top + 15.6:.1f} mm deep", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "back-case.png", facecolor="white"); plt.close(fig)
-    print("wrote", DOCS / "assembly.png", DOCS / "layout.png", DOCS / "back-case.png")
+    # Vents: the top and bottom walls, seen from outside, with the seam vents, the new vents and the USB opening
+    from matplotlib.patches import FancyBboxPatch
+    fig, axs = plt.subplots(2, 1, figsize=(15, 7.5), dpi=100)
+    r = bi.VENT_H / 2
+    for ax, wall, name in ((axs[0], -1, "Top wall, seen from above"), (axs[1], 1, "Bottom wall, seen from below")):
+        sgn = 1 if wall > 0 else -1
+        ax.add_patch(Rectangle((-148.1, -15.6), 131.2, 15.6, fc=COL["Front cover"], ec="k", lw=0.8))
+        ax.add_patch(Rectangle((-148.1, 0), 131.2, top, fc=COL["Back case"], ec="k", lw=0.8))
+        for i, (y0, y1) in enumerate(bi.SEAM_SLOTS):
+            ax.add_patch(FancyBboxPatch((y0 + r, -r), y1 - y0 - 2 * r, 2 * r, boxstyle=f"round,pad=0,rounding_size={r}",
+                                        mutation_aspect=1, fc="white", ec="k", lw=0.8))
+            if (wall, i) not in bi.VENT_SKIP:
+                ax.add_patch(FancyBboxPatch((y0 + r, bi.VENT_Z - r), y1 - y0 - 2 * r, 2 * r,
+                                            boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
+        if wall > 0:
+            u = bi.USB_CUT
+            ax.add_patch(Rectangle((u["y0"], u["z0"]), u["y1"] - u["y0"], u["z1"] - u["z0"], fc="white", ec="b", lw=1.2))
+            ax.text((u["y0"] + u["y1"]) / 2, u["z0"] - 1.2, "USB opening", color="b", ha="center", va="top", fontsize=9)
+        y0, y1 = bi.SEAM_SLOTS[1]
+        ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
+        ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
+        ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
+        ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
+        ax.axhline(0, color="k", lw=0.6, ls="--")
+        ax.text(-147, 0.4, "seam", fontsize=8)
+        ax.text(-147, -15.1, "front face", fontsize=8)
+        ax.text(-147, top - 1.6, "back", fontsize=8)
+        ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
+        ax.set_title(f"{name}: seam vents (black, half in each part) and new vents in the front cover (red)", fontsize=11)
+    fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
+    print("wrote", DOCS / "assembly.png", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png")
 
 
 if __name__ == "__main__":

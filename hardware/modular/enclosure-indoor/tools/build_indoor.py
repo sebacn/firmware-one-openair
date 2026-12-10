@@ -8,8 +8,8 @@ Run from the repository root:
 Needs numpy and manifold3d (pip install manifold3d). Writes, under
 hardware/modular/enclosure-indoor/:
 
-    stl/front-cover.stl     AirGradient's Upper Case with a USB opening and
-                            clips for every module on its inside face
+    stl/front-cover.stl     AirGradient's Upper Case with a USB opening, seven
+                            extra vent slots and clips for every module
     stl/back-case.stl       slim back case: AirGradient's Lower Case cut just
                             above the seam and closed with a flat 2.5 mm back
                             that runs out to the outer edges; one keyhole
@@ -76,6 +76,12 @@ MODULES = {
 }
 MCU_USB = dict(y=-128.4, w=7.6, h=2.6)                   # micro-USB, centred on the board's end
 USB_CUT = dict(x0=61.5, x1=67.0, y0=-134.4, y1=-122.4, z0=-6.6, z1=0.1)
+
+# Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
+# vents (AirGradient's, half in each part), in line with them, centred 7.5 mm in front of the seam.
+SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -27.93)]   # y ranges
+VENT_Z, VENT_H = -7.5, 4.0
+VENT_SKIP = [(1, 0)]          # (wall, slot): bottom wall (+x), slot with the USB opening
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -147,11 +153,26 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
     return out
 
 
+def vent_cuts():
+    """Rounded slots through the front cover's top (-x) and bottom (+x) walls."""
+    r = VENT_H / 2
+    out = []
+    for wall in (-1, 1):
+        x0 = 62.3 if wall > 0 else -67.0
+        for i, (y0, y1) in enumerate(SEAM_SLOTS):
+            if (wall, i) in VENT_SKIP:
+                continue
+            out.append(box(x0, x0 + 4.7, y0 + r, y1 - r, VENT_Z - r, VENT_Z + r))
+            for yc in (y0 + r, y1 - r):
+                out.append(m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([x0, yc, VENT_Z]))
+    return m3.Manifold.batch_boolean(out, m3.OpType.Add)
+
+
 def front_cover():
-    """AirGradient's Upper Case: USB opening in the bottom seam vent, clips on the inside face."""
+    """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover = to_manifold(load_stl(BASE / FRONT))
     u = USB_CUT
-    cover = cover - box(u["x0"], u["x1"], u["y0"], u["y1"], u["z0"], u["z1"])
+    cover = cover - box(u["x0"], u["x1"], u["y0"], u["y1"], u["z0"], u["z1"]) - vent_cuts()
     parts = [cover]
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"])
