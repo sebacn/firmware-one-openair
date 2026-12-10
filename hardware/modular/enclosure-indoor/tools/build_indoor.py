@@ -58,10 +58,10 @@ WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass 
 SHRINK = dict(a=-50.0, d=40.0)
 TOP_IN = -62.8 + 40.0                                  # inside face of the top wall after shortening
 AG_SCREWS = [(-59.51 + 40.0, -52.5), (59.49, -52.5), (-59.51 + 40.0, -112.5), (59.49, -112.5)]   # case screw posts
-# the two bottom posts move up beside the SPS30's middle, each tucked against its side wall like the top
-# posts (centre 3.3 mm from the wall's inside, with a web to the wall)
-MOVED_SCREWS = {(59.49, -52.5): (41.3, -23.0),      # bottom right: beside the SPS30, against the side wall
-                (59.49, -112.5): (41.3, -142.0)}    # bottom left: mirror of the right one, against the wall
+# the two bottom posts move out into the bottom corners, mirrored, each tucked into the corner's curve
+# (centre 3.3 mm from the inside face, with a web to the side wall)
+MOVED_SCREWS = {(59.49, -52.5): (56.7, -25.6),      # bottom right corner, beside the SPS30
+                (59.49, -112.5): (56.7, -139.4)}    # bottom left corner, mirror of the right one
 SIDE_WALLS = (-19.64, -145.36)    # inside faces of the side walls (y)
 CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
@@ -90,18 +90,18 @@ MODULES = {
     # linked to a socket in the USB opening by a short cable with a right-angle plug
     # LOLIN32 turned so its USB end faces the side wall (-y): the micro-USB plugs in straight through
     # the USB opening. 4.1 mm up so it clears the OLED clips under it; antenna end toward the SPS30.
-    # Its USB end is 1.5 mm from the side wall, so the micro-USB plugs straight in. It sits beside the
-    # bottom-left screw post; clips at the USB end and at the sides 20 mm along (MCU_SIDE_CLIP_Y), so
-    # its antenna end can reach over the OLED.
-    "MCU": dict(x0=11.4, x1=36.8, y0=-143.9, y1=-85.9, shelf=4.1, t=1.6, lips="y0-end", only_y0=True),
+    # Its USB end is 1.5 mm from the side wall, so the micro-USB plugs straight in. It sits low, just
+    # above the bottom-left corner post; clips at the USB end and at the sides 20 mm along
+    # (MCU_SIDE_CLIP_Y), so its antenna end can reach over the OLED.
+    "MCU": dict(x0=25.6, x1=51.0, y0=-143.9, y1=-85.9, shelf=4.1, t=1.6, lips="y0-end", only_y0=True),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
     # (wired without header pins: the LOLIN32 lies over its back, 2.85 mm above the PCB)
     "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips=True),
 }
-MCU_USB = dict(x=24.1, w=7.6, h=2.6)                     # micro-USB, centred on the board's end (y0)
+MCU_USB = dict(x=38.3, w=7.6, h=2.6)                     # micro-USB, centred on the board's end (y0)
 MCU_SIDE_CLIP_Y = (-124.0, -120.0)                       # side clips along the board, clear of the OLED
 # USB opening in the side wall next to the LOLIN32 (y = -145.4 inside), on the vent row's height
-USB_CUT = dict(x0=18.1, x1=30.1, y0=-149.0, y1=-144.0, z0=-10.05, z1=-2.05, r=1.5)   # centred on the micro-USB
+USB_CUT = dict(x0=32.3, x1=44.3, y0=-149.0, y1=-144.0, z0=-10.05, z1=-2.05, r=1.5)   # centred on the micro-USB
 
 # SHT45 and SGP41 flat against the bottom wall, sensor facing it (down), 3 mm from it, each centred on a
 # vent; the boards slide into U-channels standing on the front face and rest on it

@@ -102,10 +102,10 @@ def main():
     for sx, sy in bi.CASE_SCREWS:
         ax.plot(sy, -sx, "o", ms=9, mfc="none", mec="b")
     for (ox, oy), (nx, ny) in bi.MOVED_SCREWS.items():
-        ax.annotate("case screw post\nmoved here", (ny, -nx), (ny + (14 if ny < -82 else -14), -nx + 12), color="b",
-                    fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="b"))
+        ax.annotate("case screw post\nmoved to the corner", (ny, -nx), (ny + (-3 if ny < -82 else 3), -nx - 14), color="b",
+                    fontsize=9, ha="center", va="center", arrowprops=dict(arrowstyle="->", color="b"))
     m = bi.MODULES["MCU"]
-    ax.annotate("micro-USB plugs in\nstraight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (m["y0"] + 6, -bi.MCU_USB["x"] - 27),
+    ax.annotate("micro-USB plugs in\nstraight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (m["y0"] + 14, -bi.MCU_USB["x"] + 24),
                 color="r", fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="r"))
     ax.set_ylim(-78, ax.get_ylim()[1])
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
