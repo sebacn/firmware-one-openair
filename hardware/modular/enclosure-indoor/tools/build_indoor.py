@@ -51,7 +51,12 @@ BACK = "Lower Case 11AUG22.stl"
 # ---------------------------------------------------------------- base geometry (measured)
 FACE = -13.0                                          # front cover's inside face: modules sit on it
 STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, removed
-WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
+WINDOW_AG = dict(x0=15.0, x1=52.0, y0=-119.2, y1=-81.0)        # AirGradient's window, pocket and PCB recess (all inside this)
+# The OLED and its window move so the OLED is centred on the LOLIN32 along it and its bottom edge lines up
+# with the board's bottom edge: AirGradient's window is filled and cut again at this offset.
+OLED_SHIFT = (3.5, -14.65)                                       # (x, y), mm
+WINDOW_POCKET = dict(x0=23.5 + OLED_SHIFT[0], x1=47.5 + OLED_SHIFT[0],
+                     y0=-119.0 + OLED_SHIFT[1], y1=-81.5 + OLED_SHIFT[1])   # display glass recess in the front
 # The enclosure is made shorter: a 40 mm slab is taken out of both parts between x = -50 and x = -10,
 # where the walls are straight and plain, and the top piece moves down by 40 mm. The top wall then sits
 # 15 mm above the LOLIN32's antenna end. Everything below is in the shortened coordinates.
@@ -89,15 +94,16 @@ MODULES = {
     # LOLIN32 turned so its USB end faces the side wall (-y): the micro-USB plugs in straight through
     # the USB opening. 4.1 mm up so it clears the OLED clips under it; antenna end toward the SPS30.
     # Its USB end is 1.5 mm from the side wall, so the micro-USB plugs straight in. It sits low, just
-    # above the bottom-left corner post; clips at the USB end and at the sides 20 mm along
-    # (MCU_SIDE_CLIP_Y), so its antenna end can reach over the OLED.
+    # above the bottom-left corner post; clips at the USB-end corners and at both sides near the antenna
+    # end (MCU_SIDE_CLIP_Y), clear of the OLED under its middle.
     "MCU": dict(x0=25.6, x1=51.0, y0=-143.9, y1=-85.9, shelf=4.1, t=1.6, lips="y0-end", only_y0=True),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
     # (wired without header pins: the LOLIN32 lies over its back, 2.85 mm above the PCB)
-    "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips=True),
+    # centred on the LOLIN32 (y), bottom edge in line with the LOLIN32's (x)
+    "OLED": dict(x0=17.5, x1=51.0, y0=-132.6, y1=-97.2, shelf=0.05, t=1.6, lips=True),
 }
 MCU_USB = dict(x=38.3, w=7.6, h=2.6)                     # micro-USB, centred on the board's end (y0)
-MCU_SIDE_CLIP_Y = (-124.0, -120.0)                       # side clips along the board, clear of the OLED
+MCU_SIDE_CLIP_Y = (-94.5, -90.5)                         # side clips at the antenna end, clear of the OLED
 # USB opening in the side wall next to the LOLIN32 (y = -145.4 inside), on the vent row's height
 USB_CUT = dict(x0=32.3, x1=44.3, y0=-149.0, y1=-144.0, z0=-10.05, z1=-2.05, r=1.5)   # centred on the micro-USB
 
@@ -273,6 +279,11 @@ def mcu_side_clips():
 def front_cover():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover = shorten(to_manifold(load_stl(BASE / FRONT)))
+    # move the OLED window: fill AirGradient's (up to its outer face) and cut the same shape at OLED_SHIFT
+    w = WINDOW_AG
+    region = box(w["x0"], w["x1"], w["y0"], w["y1"], -20.0, FACE)
+    opening = region - cover
+    cover = cover + (region ^ cover.hull()) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0])
     # remove the DIY PRO board's four standoffs and the case screw post that the SPS30 now covers
     gone = []
     for sx, sy in [st for st in STANDOFFS if st[0] > 0]:    # the top two go with the removed slab

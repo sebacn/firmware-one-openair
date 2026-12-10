@@ -81,7 +81,12 @@ def main():
     for name, v in bi.MODULES.items():
         cx, cz = (v["y0"] + v["y1"]) / 2, -(v["x0"] + v["x1"]) / 2
         w, h = v["y1"] - v["y0"], v["x1"] - v["x0"]
-        ax.text(cx, cz, f"{NAMES.get(name, name)}\n{w:.1f} × {h:.1f}", ha="center", va="center", fontsize=10,
+        sep = "\n"
+        if name == "OLED":            # only its top strip shows above the LOLIN32
+            cz, sep = -v["x0"] - 4.0, "  "
+        if name == "MCU":
+            cz = -v["x1"] + 7.0
+        ax.text(cx, cz, f"{NAMES.get(name, name)}{sep}{w:.1f} × {h:.1f}", ha="center", va="center", fontsize=10,
                 color="white", weight="bold")
     p = bi.WINDOW_POCKET
     ax.add_patch(Rectangle((p["y0"], -p["x1"]), p["y1"] - p["y0"], p["x1"] - p["x0"], fc="none", ec="k", ls="--"))

@@ -38,11 +38,11 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the seam 
 
 | Module | Mounting | Position |
 | --- | --- | --- |
-| LOLIN32 | Flat, 4.1 mm up, its USB end 1.5 mm from the side wall so a micro-USB cable plugs straight in through the USB opening. Clips with snap lips at the USB-end corners and at both sides 20 mm along; its antenna end reaches over the back of the OLED. | Bottom half, at the side wall, just above the corner screw post |
+| LOLIN32 | Flat, 4.1 mm up, its USB end 1.5 mm from the side wall so a micro-USB cable plugs straight in through the USB opening. Clips with snap lips at the USB-end corners and at both sides near the antenna end; its middle lies over the back of the OLED. | Bottom half, at the side wall, just above the corner screw post |
 | SPS30 | Flat, against the bottom wall (1 mm gap) with its inlet and outlet facing the bottom vents, centred between two of them. Two corner clips with snap lips on the inner side; the wall holds the other side. | Bottom, opposite the LOLIN32 |
 | SHT45, SGP41 | Flat against the bottom wall, sensor facing it (down), 3 mm from the wall, each over a vent. Each board slides into two U-channels standing on the front face and rests on the face. They are 17.8 mm tall, which is why the back case got 3.5 mm deeper. | Bottom wall, beside each other |
 | SCD41 | Upright against the side wall, between the SPS30 and the wall: its 21.6 mm length runs along the wall, 13.4 mm up from the front face, sensor can toward the wall (about 0.5 mm gap). Held at both ends in U-channel posts, like the SHT45 and SGP41. | Beside the SPS30, at the side wall |
-| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Front window |
+| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Under the LOLIN32: centred on it along its length, bottom edges in line |
 
 The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved into the bottom corners, mirrored left and right, each tucked into the corner's curve (centre 3.3 mm from the inside face, with a web to the side wall); the left one is just below the LOLIN32's USB end. The back case's screw holes and bosses move with them.
 
@@ -58,7 +58,7 @@ The DIY PRO board's four standoffs are removed from the front cover. The two bot
 - **Board sizes:** the clips allow 0.3 mm around each board. Measure your modules and change `MODULES` if they differ.
 - **Keyhole:** for a pan-head wall screw with a head up to 8.5 mm and a shank up to 4 mm; the pocket behind it is 3.5 mm deep. With one keyhole the monitor can swing a little on its screw: a small foam pad at the bottom of the back stops it.
 - **Case screws:** M2, countersunk, 8–10 mm long, into the front cover's 1.35 mm pilot holes. AirGradient's own screws are pan-head; with those the heads stand 1–2 mm proud of the back.
-- **OLED:** the window and glass pocket are AirGradient's, made for the DIY PRO's 1.3" OLED. Check that your module's PCB size matches the clips.
+- **OLED:** the window and glass pocket are AirGradient's, made for the DIY PRO's 1.3" OLED, moved 14.65 mm sideways and 3.5 mm down with the OLED (`OLED_SHIFT`); the original window is filled flush with the front. Check that your module's PCB size matches the clips.
 - **Not yet printed or fitted.**
 
 ## 3D viewer
