@@ -274,9 +274,9 @@ def bottom_holes():
         holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
     v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
     for port in bi.SPS30_PORTS:
-        i0, i1 = c["inside"][port]
+        s0, s1 = c["slots"][port]
         for z0, z1 in c["rows"]:
-            holes.append((k, v["y0"] + i0 + c["slot_gap"], v["y0"] + i1 - c["slot_gap"], z0, z1, f"SPS30 {port}")); k += 1
+            holes.append((k, v["y0"] + s0, v["y0"] + s1, z0, z1, f"SPS30 {port}")); k += 1
     holes.sort(key=lambda h: (-h[2], h[3]))                 # from the left end (y max), front row first
     return [(n + 1,) + h[1:] for n, h in enumerate(holes)]
 

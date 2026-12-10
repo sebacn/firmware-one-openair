@@ -193,8 +193,7 @@ def main():
         if wall > 0:                                   # the SPS30's two chambers: their own slots (blue)
             v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
             for port in bi.SPS30_PORTS:
-                i0, i1 = c["inside"][port]
-                s0, s1 = v["y0"] + i0 + c["slot_gap"], v["y0"] + i1 - c["slot_gap"]
+                s0, s1 = (v["y0"] + d for d in c["slots"][port])
                 for z0, z1 in c["rows"]:
                     rr = (z1 - z0) / 2
                     ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
@@ -237,25 +236,33 @@ def main():
     fig, ax = plt.subplots(figsize=(12, 5.2), dpi=110)
     ax.add_patch(Rectangle((-80, bi.FACE), 55, bi.SEAM - bi.FACE, fc=COL["Front cover"], ec="k", lw=0.6))
     ax.add_patch(Rectangle((v["y0"], bi.FACE + v["shelf"]), v["y1"] - v["y0"], v["t"], fc="none", ec=COL["SPS30"], lw=1.4, ls="--"))
-    ax.text(v["y1"] - 0.5, bi.FACE + v["shelf"] + v["t"] + 0.4, "SPS30 face (dashed), 1 mm in front of the wall", color="#0F6E56",
+    ax.text(v["y1"] - 0.5, bi.FACE + v["shelf"] + v["t"] + 0.4,
+            f"SPS30 opening face (dashed), {62.8 - v['x1']:.1f} mm in front of the wall; lid on the front face", color="#0F6E56",
             ha="right", va="bottom", fontsize=9)
+    zl = bi.FACE + v["shelf"]                                  # its lid side
+    f = bi.SPS30_FIX_CLIP
+    ax.add_patch(Rectangle((v["y0"] + f["d"][0], zl), f["d"][1] - f["d"][0], f["depth"], fc="none", ec="#0F6E56", hatch="////", lw=0.6))
+    ax.text(v["y0"] + (f["d"][0] + f["d"][1]) / 2, zl + f["depth"] + 0.3, "fixation clip", color="#0F6E56", ha="center",
+            va="bottom", fontsize=8)
     yy = lambda d: v["y0"] + d
     for name, (pa, pb) in bi.SPS30_PORTS.items():
-        ax.add_patch(Rectangle((yy(pa), bi.FACE + v["shelf"]), pb - pa, v["t"], fc=COL["SPS30"], alpha=0.18, ec="none"))
+        qa, qb = bi.SPS30_PORTS_ACROSS[name]
+        ax.add_patch(Rectangle((yy(pa), zl + qa), pb - pa, qb - qa, fc=COL["SPS30"], alpha=0.45, ec="#0F6E56", lw=0.8))
         i0, i1 = c["inside"][name]
         for r0 in (i0 - c["rib"], i1):
             ax.add_patch(Rectangle((yy(r0), bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
         ax.add_patch(Rectangle((yy(i0 - c["rib"]), c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0], fc="#D85A30", ec="none"))
-        s0, s1 = yy(i0 + c["slot_gap"]), yy(i1 - c["slot_gap"])
+        s0, s1 = (yy(d) for d in c["slots"][name])
         for z0, z1 in c["rows"]:
             rr = (z1 - z0) / 2
             ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
                                         fc="white", ec="k", lw=0.9))
         ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6, f"{name}: port {pb - pa:.1f}, slots {s1 - s0:.1f} long", ha="center", va="top", fontsize=9)
-    gap0, gap1 = yy(c["inside"]["inlet"][1] + c["rib"]), yy(c["inside"]["outlet"][0] - c["rib"])
-    ax.text((gap0 + gap1) / 2, -6, f"closed\n{gap1 - gap0:.1f} mm", ha="center", va="center", fontsize=9)
-    ax.text(-79, bi.SEAM - 0.4, "ribs (coral) stand in the 1 mm gap, from the front face to the SPS30's back edge; slots 4 mm high",
-            fontsize=9, va="top")
+    gap0, gap1 = yy(c["slots"]["inlet"][1]), yy(c["slots"]["outlet"][0])
+    ax.annotate("", (gap0, -9.2), (gap1, -9.2), arrowprops=dict(arrowstyle="<->", lw=0.6))
+    ax.text((gap0 + gap1) / 2, -8.8, f"closed wall\n{gap1 - gap0:.1f}", ha="center", va="bottom", fontsize=8.5)
+    ax.text(-79, bi.SEAM - 0.4, "SPS30 ports (green, datasheet fig. 7); ribs (coral) in the gap from the front face to its back edge;"
+            " slots 4 mm high", fontsize=9, va="top")
     ax.set_xlim(-80, -25); ax.set_ylim(bi.FACE - 2.6, bi.SEAM + 0.4); ax.set_aspect("equal")
     ax.set_xlabel("mm along the bottom wall (seen from inside: left = toward the middle)"); ax.set_ylabel("mm, front face to seam")
     ax.set_title("Bottom wall under the SPS30: two sealed chambers, inlet and outlet", fontsize=11)

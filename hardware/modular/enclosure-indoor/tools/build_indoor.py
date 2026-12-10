@@ -104,7 +104,9 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
     # SPS30: against the bottom wall (1 mm gap), centred between two bottom vents; clips on the inner side only
-    "SPS30": dict(x0=20.8, x1=61.8, y0=-73.0, y1=-32.0, shelf=1.0, t=12.2, lips="x0-end"),
+    # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), lid (label side) on the front face; its opening face
+    # rests against the chamber ribs on the bottom wall
+    "SPS30": dict(x0=20.8, x1=61.4, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end"),
     # SHT45 and SGP41 stand flat against the bottom wall (see WALL_BOARDS), not on the front face
     # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
     # linked to a socket in the USB opening by a short cable with a right-angle plug
@@ -153,12 +155,18 @@ SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -2
 VENT_Z, VENT_H = -7.5, 4.0
 VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones under the SPS30 (its chambers)
 # Under the SPS30 the bottom wall has two sealed chambers instead of the plain vents: rib frames standing
-# in the 1 mm gap against its face, one round its inlet and one round its outlet, each with its own
+# in the 1.4 mm gap against its face, one round its inlet and one round its outlet, each with its own
 # slots, and closed wall between them, so the air it blows out can't be drawn straight back in.
-# Ports from its photo, in mm from its inlet end; the inlet end is its y0 end (toward the middle).
-SPS30_PORTS = dict(inlet=(2.0, 9.0), outlet=(20.5, 36.0))
-# chamber insides in mm from its inlet end; slots fill them less 0.2 mm at each end, two rows 4 mm high
-SPS30_CHAMBER = dict(rib=0.8, inside=dict(inlet=(0.8, 10.8), outlet=(18.7, 37.8)), slot_gap=0.2,
+# From the datasheet (fig. 7), on its opening face, in mm from its inlet end (its y0 end, toward the
+# middle) and across from its lid: inlet 2.2..8.8 by 7.2..10.7, outlet 20.4..35.2 by 4.8..9.55, and a
+# plastic fixation clip 5.2..15.2 along, 1.2 deep from the lid edge, standing 0.6 proud of the face.
+SPS30_PORTS = dict(inlet=(2.2, 8.8), outlet=(20.4, 35.2))
+SPS30_PORTS_ACROSS = dict(inlet=(7.2, 10.7), outlet=(4.8, 9.55))
+SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
+# chamber insides and slots in mm from its inlet end (the inlet chamber reaches past the fixation clip so
+# no rib crosses it); slots two rows 4 mm high, longer than the ports
+SPS30_CHAMBER = dict(rib=0.8, inside=dict(inlet=(0.8, 15.8), outlet=(18.6, 37.0)),
+                     slots=dict(inlet=(1.0, 10.0), outlet=(18.8, 36.8)),
                      rows=((-11.2, -7.2), (-5.4, -1.4)), top=(-0.6, 0.2))
 
 
@@ -345,7 +353,7 @@ def sps30_chambers():
         for r0 in (i0 - c["rib"], i1):                        # cross ribs, front face to its top
             ribs.append(box(wx0, wx1, yy(r0), yy(r0 + c["rib"]), FACE - 0.4, c["top"][1]))
         ribs.append(box(wx0, wx1, yy(i0 - c["rib"]), yy(i1 + c["rib"]), *c["top"]))   # top rib along its back edge
-        s0, s1 = yy(i0 + c["slot_gap"]), yy(i1 - c["slot_gap"])
+        s0, s1 = (yy(d) for d in c["slots"][port])
         for z0, z1 in c["rows"]:
             r = (z1 - z0) / 2
             ends = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, (z0 + z1) / 2])
@@ -524,6 +532,9 @@ def module_outlines():
             u = MCU_USB
             body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - 0.6, v["y0"] + 5.0,
                             z + 1.6, z + 1.6 + u["h"]))                                          # micro-USB
+        if name == "SPS30":
+            f = SPS30_FIX_CLIP
+            body.append(box(v["x1"] - 0.01, v["x1"] + f["proud"], v["y0"] + f["d"][0], v["y0"] + f["d"][1], z, z + f["depth"]))
         if name == "OLED":
             p = WINDOW_POCKET
             yc = (p["y0"] + p["y1"]) / 2
