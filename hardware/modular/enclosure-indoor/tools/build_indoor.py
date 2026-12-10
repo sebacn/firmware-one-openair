@@ -138,6 +138,9 @@ SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1
 # faces), the inner openings in front of its sensor, the outer ones 2.7 mm lower.
 SCD41_VENTS = dict(n=7, w=1.2, pitch=2.6, z0=-11.5, z1=1.5, slope=45.0)
 SIDE_WALL_OUT = -16.9          # outside face of that side wall (y)
+# Small round vents through the SCD41's top U-channel post, in the gap between the board and the side
+# wall, so air coming in through the wall slits can rise past the sensor and out at the top
+SCD41_POST_VENTS = dict(d=2.0, y=(-24.6, -21.9), z=(-10.0, -6.5, -3.0))
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
@@ -279,6 +282,11 @@ def side_board_holders():
         post = box(xa, xb, ya, yb, FACE - 0.4, c["top"])
         slot = box(*sorted((edge + sgn * 0.3, edge - sgn * (c["depth"] + 0.1))),
                    b["y0"] - c["slot"], b["y0"] + b["t"] + c["slot"], FACE + 0.05, c["top"] + 1)
+        if sgn < 0:                                    # top post: vent holes through it, up-down (x)
+            pv = SCD41_POST_VENTS
+            holes = [m3.Manifold.cylinder(c["side"] + c["depth"] + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([0, 90, 0])
+                     .translate([xa - 1, y, z]) for y in pv["y"] for z in pv["z"]]
+            post = post - m3.Manifold.batch_boolean(holes, m3.OpType.Add)
         out.append(post - slot)
     return out
 
