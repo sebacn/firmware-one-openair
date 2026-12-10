@@ -44,7 +44,7 @@ Under the SPS30 the bottom wall has two sealed chambers instead of plain vents, 
 
 ![SPS30 chambers](docs/sps30-chambers.png)
 
-Printable drawings: [`docs/drawings-A4.pdf`](docs/drawings-A4.pdf), three black-and-white A4 pages at 1:1: the front cover and the back case from both sides, with the main dimensions, and the closed enclosure from above, below and both sides. Print at 100 % (actual size) and check the 100 mm scale bar.
+Printable drawings: [`docs/drawings-A4.pdf`](docs/drawings-A4.pdf), three black-and-white A4 pages at 1:1: the front cover and the back case from both sides, with the main dimensions, and the closed enclosure from above, below and both sides. Print at 100 % (actual size) and check the 100 mm scale bar. [`docs/bottom-wall-A4.pdf`](docs/bottom-wall-A4.pdf) is one A4 page at 1:1 of the bottom wall from outside and inside, with every hole numbered and listed by position and size.
  All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |

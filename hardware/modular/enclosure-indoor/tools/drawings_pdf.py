@@ -4,6 +4,7 @@ Page 1: front cover, outside and inside. Page 2: back case, outside and inside. 
 enclosure from above, below and both sides. Visible edges only (hidden lines removed): each view is
 rasterised with a depth buffer at 24 px/mm and edges are drawn where depth or surface direction jumps.
 Print at 100 % ("actual size"), then check the 100 mm scale bar on each page.
+Also docs/bottom-wall-A4.pdf: one page, the bottom wall from outside and inside with every hole dimensioned.
 
     python3 hardware/modular/enclosure-indoor/tools/drawings_pdf.py
 """
@@ -262,5 +263,82 @@ def main():
     print("wrote", out)
 
 
+
+def bottom_holes():
+    """Holes through the bottom wall: (id, y0, y1, z0, z1, kind), in model mm."""
+    holes, k = [], 1
+    for i, (y0, y1) in enumerate(bi.SEAM_SLOTS):
+        if (1, i) in bi.VENT_SKIP:
+            continue
+        holes.append((k, y0, y1, -2.0, 2.0, "vent")); k += 1
+        holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
+    v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
+    for port in bi.SPS30_PORTS:
+        i0, i1 = c["inside"][port]
+        for z0, z1 in c["rows"]:
+            holes.append((k, v["y0"] + i0 + c["slot_gap"], v["y0"] + i1 - c["slot_gap"], z0, z1, f"SPS30 {port}")); k += 1
+    holes.sort(key=lambda h: (-h[2], h[3]))                 # from the left end (y max), front row first
+    return [(n + 1,) + h[1:] for n, h in enumerate(holes)]
+
+
+def bottom_wall_pdf():
+    cover, back = bi.front_cover(), bi.back_case()
+    X0, Y0, Z0, X1, Y1, Z1 = cover.bounding_box()
+    ZB = back.bounding_box()[5]
+    both = np.vstack([bi.tris_of(cover), bi.tris_of(back)])
+    inner = bi.tris_of(cover ^ bi.box(56.0, 80, -200, 50, -30, 30))      # the bottom wall and what stands on it
+    out = DOCS / "bottom-wall-A4.pdf"
+    holes = bottom_holes()
+    with PdfPages(out) as pdf:
+        pg = Page(pdf, "Bottom wall: vent holes, 1:1")
+        img, ext = render(both, "bottom")
+        m = pg.view(img, ext, 12, 140, "outside, from below (front face at the top, back at the bottom)")
+        P = lambda x, y, z: m(*(VIEWS["bottom"] @ np.array([x, y, z]))[:2])
+        tl, tr_ = P(X1, Y0, Z0), P(X1, Y1, Z0)              # left end is the y-max wall (left seen from the room)
+        if tl[0] > tr_[0]:
+            tl, tr_ = tr_, tl
+        bl = (tl[0], P(X1, Y0, ZB)[1])
+        pg.hdim(tl, tr_, tl[1] + 9)
+        pg.vdim(tl, bl, tl[0] - 5)
+        sy = P(X1, Y1, bi.SEAM)[1]
+        pg.ax.plot([tl[0], tr_[0]], [sy, sy], color="k", lw=0.4, ls=(0, (4, 2)))
+        pg.ax.text(tr_[0] + 1.5, sy, "seam", fontsize=7, va="center")
+        pg.ax.text(tl[0] - 1.5, tl[1] + 3.5, "left end", fontsize=7, ha="left")
+        for h in holes:
+            k, y0, y1, z0, z1, kind = h
+            a, b = P(X1, y1, z0), P(X1, y0, z1)
+            cx, cy = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            pg.ax.text(cx, cy, str(k), fontsize=6.5, ha="center", va="center")
+        # inside view
+        img, ext = render(inner, "top")
+        m2 = pg.view(img, ext, 12, 92, "inside, from above (front face at the bottom)")
+        # table
+        y = 62
+        pg.ax.text(12, y, "Hole", fontsize=8, weight="bold")
+        pg.ax.text(26, y, "from left end, mm", fontsize=8, weight="bold")
+        pg.ax.text(62, y, "length", fontsize=8, weight="bold")
+        pg.ax.text(80, y, "from front face, mm", fontsize=8, weight="bold")
+        pg.ax.text(116, y, "height", fontsize=8, weight="bold")
+        pg.ax.text(134, y, "", fontsize=8)
+        for h in holes:
+            k, y0, y1, z0, z1, kind = h
+            l0, l1 = sorted((abs(P(X1, y1, 0)[0] - tl[0]), abs(P(X1, y0, 0)[0] - tl[0])))
+            y -= 4.2
+            pg.ax.text(12, y, str(k), fontsize=8)
+            pg.ax.text(26, y, f"{l0:.1f} – {l1:.1f}", fontsize=8)
+            pg.ax.text(62, y, f"{l1 - l0:.1f}", fontsize=8)
+            pg.ax.text(80, y, f"{z0 - Z0:.1f} – {z1 - Z0:.1f}", fontsize=8)
+            pg.ax.text(116, y, f"{z1 - z0:.1f}", fontsize=8)
+        pg.note(155, 62, "All holes are round-ended slots (end radius = half the height).\n"
+                         "Left end: the side wall on the left seen from the room (SCD41 side).\n"
+                         f"Wall {bi.WALL:.1f} mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
+                         "Holes 1 to 4 are the SPS30's outlet and inlet chambers: inside, 0.8 mm ribs\n"
+                         "stand round each pair in the 1 mm gap to the SPS30's face, with closed wall\n"
+                         "between the two chambers.", ha="left")
+        pg.close()
+    print("wrote", out)
+
+
 if __name__ == "__main__":
     main()
+    bottom_wall_pdf()
