@@ -38,13 +38,13 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the seam 
 
 | Module | Mounting | Position |
 | --- | --- | --- |
-| LOLIN32 | Flat, on four corner clips 2.65 mm high, so its USB socket lines up with the USB opening in the bottom wall's vent row. Snap lips at the USB end, end stops at the antenna end. | Bottom corner |
+| LOLIN32 | Flat, on four corner clips 4.5 mm high, over the back of the OLED and next to the SPS30. Its USB end points to the bottom wall; a short cable with a right-angle micro-USB plug runs to a panel-mount socket in the USB opening. Snap lips at the USB end, end stops at the antenna end. | Bottom middle, over the OLED |
 | SPS30 | Flat, against the bottom wall (1 mm gap) with its inlet and outlet facing the bottom vents, centred between two of them. Two corner clips with snap lips on the inner side; the wall holds the other side. | Bottom, opposite the LOLIN32 |
 | SHT45, SGP41 | Flat, sensor toward the back case, on corner clips with snap lips. In the middle, above the SPS30 and away from the ESP32. | Middle |
 | SCD41 | Flat, sensor can toward the back case, on corner clips. | Top corner |
-| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips. The two under the LOLIN32 have no snap lip, so they stay below its board. The modular firmware does not drive a display yet. | Front window |
+| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Front window |
 
-SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs are removed from the front cover. The case screw post that the SPS30 now covers is moved beside it, between the SPS30 and the side wall; the back case's screw hole and boss move with it.
+SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved up beside the SPS30's middle, one near each side wall, mirrored left and right; the back case's screw holes and bosses move with them.
 
 ## Checks
 
@@ -54,7 +54,7 @@ SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that p
 
 ## Before you print
 
-- **USB plug:** the opening is 12 × 8 mm (R1.5 corners), in the bottom wall on the vent row, 7.5 mm in front of the seam. Micro-USB plugs with an overmould up to about 11 × 7.5 mm fit. Check that your LOLIN32's USB socket is centred on the board's end, as drawn; if it isn't, change `MCU_USB` and `USB_CUT` in [`tools/build_indoor.py`](tools/build_indoor.py).
+- **USB:** the opening is 12 × 8 mm (R1.5 corners), in the bottom wall on the vent row, 7.5 mm in front of the seam. It is meant for a panel-mount micro-USB or USB-C socket, linked to the LOLIN32 by a short cable (about 60 mm) with a right-angle micro-USB plug: the board's USB end is 10 mm from the bottom wall, too close for a straight plug. The socket's mounting is not modelled yet; glue it, or tell me the part to add a holder.
 - **Board sizes:** the clips allow 0.3 mm around each board. Measure your modules and change `MODULES` if they differ.
 - **Keyhole:** for a pan-head wall screw with a head up to 8.5 mm and a shank up to 4 mm; the pocket behind it is 3.5 mm deep. With one keyhole the monitor can swing a little on its screw: a small foam pad at the bottom of the back stops it.
 - **Case screws:** M2, countersunk, 8–10 mm long, into the front cover's 1.35 mm pilot holes. AirGradient's own screws are pan-head; with those the heads stand 1–2 mm proud of the back.

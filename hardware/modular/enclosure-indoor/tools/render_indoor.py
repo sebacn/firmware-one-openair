@@ -95,9 +95,12 @@ def main():
     ax.text(-131, 47, "UP", fontsize=11, weight="bold")
     for sx, sy in bi.CASE_SCREWS:
         ax.plot(sy, -sx, "o", ms=9, mfc="none", mec="b")
-    (ox, oy), (nx, ny) = bi.MOVED_SCREW
-    ax.annotate("case screw post\nmoved here", (ny, -nx), (ny - 14, -nx + 14), color="b", fontsize=9,
-                ha="center", arrowprops=dict(arrowstyle="->", color="b"))
+    for (ox, oy), (nx, ny) in bi.MOVED_SCREWS.items():
+        ax.annotate("case screw post\nmoved here", (ny, -nx), (ny + (14 if ny < -82 else -14), -nx + 12), color="b",
+                    fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="b"))
+    u, m = bi.USB_CUT, bi.MODULES["MCU"]
+    ax.plot([bi.MCU_USB["y"], bi.MCU_USB["y"], (u["y0"] + u["y1"]) / 2], [-m["x1"] - 1, -59.5, -61.5], "r--", lw=1.5)
+    ax.text(bi.MCU_USB["y"] - 2, -58.5, "USB cable", color="r", fontsize=9, ha="right")
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
                  "mirrored left-right against the front", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "layout.png", facecolor="white"); plt.close(fig)

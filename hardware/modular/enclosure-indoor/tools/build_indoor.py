@@ -29,7 +29,8 @@ Layout (x down / y across, as seen from the back with the back case off):
     SHT45     flat, sensor toward the back case, middle, beside the SPS30
     SGP41     flat, the same, below the SHT45
     SCD41     flat, top
-    LOLIN32   flat, 2.65 mm up, USB end at the bottom wall, through an opening on the vent row
+    LOLIN32   flat, 4.5 mm up over the OLED's back, next to the SPS30; a short cable with a
+              right-angle plug runs to a socket in the USB opening on the bottom wall's vent row
     OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
@@ -52,8 +53,9 @@ FACE = -13.0                                          # front cover's inside fac
 STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, removed
 WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
 AG_SCREWS = [(-59.51, -52.5), (59.49, -52.5), (-59.51, -112.5), (59.49, -112.5)]   # AirGradient's case screw posts
-MOVED_SCREW = ((59.49, -52.5), (57.0, -26.0))     # bottom post under the SPS30 moves beside it, toward the side wall
-CASE_SCREWS = [MOVED_SCREW[1] if s == MOVED_SCREW[0] else s for s in AG_SCREWS]
+# the two bottom posts move up beside the SPS30's middle, one near each side wall (mirrored)
+MOVED_SCREWS = {(59.49, -52.5): (41.3, -25.9), (59.49, -112.5): (41.3, -139.4)}
+CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
 
 # ---------------------------------------------------------------- slim back case
@@ -74,13 +76,14 @@ MODULES = {
     "SHT45": dict(x0=-16.0, x1=9.4, y0=-43.8, y1=-26.0, shelf=1.5, t=1.6, lips=True),
     "SGP41": dict(x0=-16.0, x1=9.4, y0=-65.8, y1=-48.0, shelf=1.5, t=1.6, lips=True),
     "SCD41": dict(x0=-50.0, x1=-36.6, y0=-51.6, y1=-30.0, shelf=1.5, t=1.6, lips=True),
-    # LOLIN32: raised 2.65 mm so its micro-USB (centred 1.25 mm above the board) is on the vent row, z = -7.5
-    "MCU": dict(x0=-1.0, x1=57.0, y0=-141.1, y1=-115.7, shelf=2.65, t=1.6, lips="usb-end"),
+    # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
+    # linked to a socket in the USB opening by a short cable with a right-angle plug
+    "MCU": dict(x0=-6.0, x1=52.0, y0=-104.0, y1=-78.6, shelf=4.5, t=1.6, lips="usb-end"),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
-    # (no lips on the two corners under the LOLIN32: they stay 1 mm below its board)
-    "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips="y1-end"),
+    # (wired without header pins: the LOLIN32 lies over its back, 2.85 mm above the PCB)
+    "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips=True),
 }
-MCU_USB = dict(y=-128.4, w=7.6, h=2.6)                   # micro-USB, centred on the board's end
+MCU_USB = dict(y=-91.3, w=7.6, h=2.6)                    # micro-USB, centred on the board's end
 USB_CUT = dict(x0=61.5, x1=67.0, y0=-134.4, y1=-122.4, z0=-11.5, z1=-3.5, r=1.5)   # on the vent row, bottom wall
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
@@ -196,13 +199,14 @@ def front_cover():
     for sx, sy in STANDOFFS:
         y0, y1 = (-28.0, -19.9) if sy > -80 else (-145.4, -137.2)
         gone.append(box(sx - 5.5, sx + 5.5, y0, y1, FACE, 0.5))
-    (ox, oy), (nx, ny) = MOVED_SCREW
-    gone.append(box(ox - 2.6, 62.5, oy - 6.3, oy + 6.3, FACE, 0.5))
+    for ox, oy in MOVED_SCREWS:
+        gone.append(box(ox - 2.6, 62.5, oy - 6.3, oy + 6.3, FACE, 0.5))
     cover = cover - usb_cut() - vent_cuts() - m3.Manifold.batch_boolean(gone, m3.OpType.Add)
-    # new post for that screw, beside the SPS30
-    post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
-    pilot = m3.Manifold.cylinder(POST_TOP - FACE - 2.0, PILOT_R, PILOT_R, 24).translate([nx, ny, FACE + 2.5])
-    cover = cover + (post - pilot)
+    # new posts for those screws
+    for nx, ny in MOVED_SCREWS.values():
+        post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
+        pilot = m3.Manifold.cylinder(POST_TOP - FACE - 2.0, PILOT_R, PILOT_R, 24).translate([nx, ny, FACE + 2.5])
+        cover = cover + (post - pilot)
     parts = [cover]
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"])
@@ -218,10 +222,10 @@ def back_case():
     """
     lower = to_manifold(load_stl(BASE / BACK))
     keep = lower ^ box(-80, 80, -170, 10, -5, BACK_CUT)
-    (ox, oy), (nx, ny) = MOVED_SCREW
-    keep = keep - box(ox - 4.8, 62.3, oy - 6.5, oy + 6.5, -5, BACK_CUT + 1)      # its boss, over the SPS30 now
-    keep = keep + (m3.Manifold.cylinder(BACK_CUT - POST_TOP - 0.05 + 0.3, POST_R + 0.3, POST_R + 0.3, 48)
-                   .translate([nx, ny, POST_TOP + 0.05]))                          # new boss on the moved post
+    for (ox, oy), (nx, ny) in MOVED_SCREWS.items():
+        keep = keep - box(ox - 4.8, 62.3, oy - 6.5, oy + 6.5, -5, BACK_CUT + 1)      # old boss
+        keep = keep + (m3.Manifold.cylinder(BACK_CUT - POST_TOP - 0.05 + 0.3, POST_R + 0.3, POST_R + 0.3, 48)
+                       .translate([nx, ny, POST_TOP + 0.05]))                      # boss on the moved post
     outline = lower.slice(BACK_CUT - 0.5)
     outline = m3.CrossSection.hull(outline)                      # outer outline at the seam, no holes
     top = BACK_CUT + BACK_T
@@ -263,8 +267,7 @@ def module_outlines():
             p = WINDOW_POCKET
             yc = (p["y0"] + p["y1"]) / 2
             body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z + 0.05, z + v["t"]),
-                    box(p["x0"] + 0.5, p["x1"] - 0.5, yc - 17.25, yc + 17.25, -14.5, FACE - 0.05),   # glass
-                    box(14.0, 16.5, yc - 5.1, yc + 5.1, z + v["t"], z + v["t"] + 8.5)]                # header pins
+                    box(p["x0"] + 0.5, p["x1"] - 0.5, yc - 17.25, yc + 17.25, -14.5, FACE - 0.05)]   # glass
         out.append((name, tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
     return out
 
