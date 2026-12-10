@@ -29,12 +29,12 @@ OUT = ENC / "docs" / "assembly.png"
 
 # caption, view button, housing opacity, explode %, parts to hide, mouse drag (dx, dy) after the view, zoom out
 SHOTS = [
-    ("Closed, front", "3D", 1.0, 0, [], (0, 0), 100),
-    ("From below: vents and the USB opening", "Bottom (USB)", 1.0, 0, [], (0, 90), 0),
+    ("Closed, front (USB opening in the side wall)", "3D", 1.0, 0, [], (0, 0), 100),
+    ("From below: two rows of vents", "Bottom (USB)", 1.0, 0, [], (0, 90), 0),
     ("See-through", "3D", 0.25, 0, [], (0, 0), 100),
     ("Back case off: modules on the front cover", "Back", 1.0, 0, ["Back case"], (-110, 70), 50),
     ("Exploded, from behind", "Back", 1.0, 100, [], (-150, 60), 250),
-    ("Slim back case: flat back, one keyhole", "Back", 1.0, 0, [], (-70, -50), 100),
+    ("Back case: flat back, one keyhole", "Back", 1.0, 0, [], (-70, -50), 100),
 ]
 
 

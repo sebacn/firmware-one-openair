@@ -87,9 +87,15 @@ def main():
     ax.add_patch(Rectangle((p["y0"], -p["x1"]), p["y1"] - p["y0"], p["x1"] - p["x0"], fc="none", ec="k", ls="--"))
     ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "front window", ha="center", va="top", fontsize=8)
     u = bi.USB_CUT
-    ax.add_patch(Rectangle((u["y0"], -64.5), u["y1"] - u["y0"], 2.0, fc="red", ec="red"))
-    ax.text((u["y0"] + u["y1"]) / 2, -66.5, "new USB opening", ha="center", va="top", color="red", fontsize=9)
-    ax.text(-80, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
+    ax.add_patch(Rectangle((-147.5, -u["x1"]), 2.0, u["x1"] - u["x0"], fc="red", ec="red"))
+    ax.text(-149, -(u["x0"] + u["x1"]) / 2, "USB\nopening", ha="right", va="center", color="red", fontsize=9)
+    b = bi.WALL_BOARD
+    for name, v in bi.WALL_BOARDS.items():
+        ax.add_patch(Rectangle((v["y0"], -b["x0"] - b["t"]), v["y1"] - v["y0"], b["t"], fc=COL[name], ec="k", lw=0.6))
+        ax.annotate(f"{name}: flat on the bottom wall,\nsensor down, {v['y1'] - v['y0']:.1f} × {b['h']:.1f}",
+                    ((v["y0"] + v["y1"]) / 2, -b["x0"] - 1.6), ((v["y0"] + v["y1"]) / 2, -74),
+                    ha="center", va="center", fontsize=8.5, color=COL[name], arrowprops=dict(arrowstyle="->", color=COL[name]))
+    ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
     ax.text(-130, 66.5, "top wall: seam vents", fontsize=9)
     ax.add_patch(FancyArrow(-135, 40, 0, 14, width=1.2, head_width=4, color="k"))
     ax.text(-131, 47, "UP", fontsize=11, weight="bold")
@@ -99,8 +105,10 @@ def main():
         ax.annotate("case screw post\nmoved here", (ny, -nx), (ny + (14 if ny < -82 else -14), -nx + 12), color="b",
                     fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="b"))
     u, m = bi.USB_CUT, bi.MODULES["MCU"]
-    ax.plot([bi.MCU_USB["y"], bi.MCU_USB["y"], (u["y0"] + u["y1"]) / 2], [-m["x1"] - 1, -59.5, -61.5], "r--", lw=1.5)
-    ax.text(bi.MCU_USB["y"] - 2, -58.5, "USB cable", color="r", fontsize=9, ha="right")
+    xu = -(u["x0"] + u["x1"]) / 2
+    ax.plot([bi.MCU_USB["y"], bi.MCU_USB["y"], -110, -143.5], [-m["x1"] - 1, -55.5, -55.5, xu], "r--", lw=1.5)
+    ax.text(-112, -54.5, "USB cable", color="r", fontsize=9, ha="center", va="bottom")
+    ax.set_ylim(-78, ax.get_ylim()[1])
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
                  "mirrored left-right against the front", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "layout.png", facecolor="white"); plt.close(fig)
@@ -108,7 +116,7 @@ def main():
     import manifold3d as m3
     from matplotlib.patches import Polygon as Poly
     back = bi.back_case()
-    top = bi.BACK_CUT + bi.BACK_T
+    top = bi.BACK_IN + bi.BACK_T
     fig, (ax, ax2) = plt.subplots(1, 2, figsize=(17, 9), dpi=100, gridspec_kw=dict(width_ratios=[1.25, 1]))
     def outline(sec, ax, tf, **kw):
         for poly in sec.to_polygons():
@@ -142,7 +150,7 @@ def main():
     Tf = bi.tris_of(bi.front_cover() ^ bi.box(-80, 80, k["y"] - 0.05, k["y"] + 0.05, -20, 10))
     ax2.add_collection(PolyCollection(np.stack([Tf[..., 0], Tf[..., 2]], -1), fc=COL["Front cover"], ec=COL["Front cover"]))
     ax2.text(0, -14.8, "front cover", ha="center", fontsize=8)
-    ax2.set_xlim(-70, 70); ax2.set_ylim(-16.5, 9); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
+    ax2.set_xlim(-70, 70); ax2.set_ylim(-16.5, 12.5); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
     ax2.axhline(0, color="k", lw=0.6, ls="--"); ax2.text(-69, 0.3, "seam with the front cover", fontsize=8)
     ax2.axhline(top, color="k", lw=0.6); ax2.text(-69, top + 0.3, f"back, z = {top:.1f} (on the wall)", fontsize=8)
     ax2.set_xlabel("mm (left = top of the monitor)"); ax2.set_ylabel("mm")
@@ -163,10 +171,6 @@ def main():
             if (wall, i) not in bi.VENT_SKIP:
                 ax.add_patch(FancyBboxPatch((y0 + r, bi.VENT_Z - r), y1 - y0 - 2 * r, 2 * r,
                                             boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
-        if wall > 0:
-            u = bi.USB_CUT
-            ax.add_patch(Rectangle((u["y0"], u["z0"]), u["y1"] - u["y0"], u["z1"] - u["z0"], fc="white", ec="b", lw=1.2))
-            ax.text((u["y0"] + u["y1"]) / 2, u["z0"] - 1.2, "USB opening", color="b", ha="center", va="top", fontsize=9)
         y0, y1 = bi.SEAM_SLOTS[1]
         ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
         ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
