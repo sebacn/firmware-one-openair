@@ -40,11 +40,11 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the seam 
 | --- | --- | --- |
 | LOLIN32 | Flat, on four corner clips 4.5 mm high, over the back of the OLED and next to the SPS30. Its USB end points to the bottom wall; a short cable with a right-angle micro-USB plug runs to a panel-mount socket in the USB opening. Snap lips at the USB end, end stops at the antenna end. | Bottom middle, over the OLED |
 | SPS30 | Flat, against the bottom wall (1 mm gap) with its inlet and outlet facing the bottom vents, centred between two of them. Two corner clips with snap lips on the inner side; the wall holds the other side. | Bottom, opposite the LOLIN32 |
-| SHT45, SGP41 | Flat, sensor toward the back case, on corner clips with snap lips. In the middle, above the SPS30 and away from the ESP32. | Middle |
-| SCD41 | Flat, sensor can toward the back case, on corner clips. | Top corner |
+| SHT45, SGP41 | Flat, sensor facing down toward the front cover, on corner clips 3 mm high so air reaches the sensor, with snap lips. SGP41 at the bottom, SHT45 directly above it, in the corner beside the OLED, clear of the USB cable along the bottom wall. | Lower corner, beside the OLED |
+| SCD41 | Flat, sensor can toward the back case, on corner clips. | Above the SPS30 |
 | OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Front window |
 
-SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved up beside the SPS30's middle and tucked against the side walls like the top posts (centre 3.3 mm from the wall, with a web to it), mirrored left and right; the back case's screw holes and bosses move with them.
+The DIY PRO board's four standoffs are removed from the front cover. The two bottom case screw posts are moved up beside the SPS30's middle and tucked against the side walls like the top posts (centre 3.3 mm from the wall, with a web to it), mirrored left and right; the back case's screw holes and bosses move with them.
 
 ## Checks
 

@@ -26,9 +26,9 @@ two parts meet at z = 0, and the slim back case's outer face is z = +5.5. Hangin
 Layout (x down / y across, as seen from the back with the back case off):
 
     SPS30     flat, inlet/outlet face toward the bottom wall (+x), its seam vents
-    SHT45     flat, sensor toward the back case, middle, beside the SPS30
-    SGP41     flat, the same, below the SHT45
-    SCD41     flat, top
+    SHT45     flat, sensor down (toward the front cover), lower corner, above the SGP41
+    SGP41     flat, the same, at the bottom beside the OLED
+    SCD41     flat, above the SPS30
     LOLIN32   flat, 4.5 mm up over the OLED's back, next to the SPS30; a short cable with a
               right-angle plug runs to a socket in the USB opening on the bottom wall's vent row
     OLED      optional 1.3" module in the front window, held by four clips
@@ -75,9 +75,12 @@ MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
     # SPS30: against the bottom wall (1 mm gap), centred between two bottom vents; clips on the inner side only
     "SPS30": dict(x0=20.8, x1=61.8, y0=-73.0, y1=-32.0, shelf=1.0, t=12.2, lips="x0-end"),
-    "SHT45": dict(x0=-16.0, x1=9.4, y0=-43.8, y1=-26.0, shelf=1.5, t=1.6, lips=True),
-    "SGP41": dict(x0=-16.0, x1=9.4, y0=-65.8, y1=-48.0, shelf=1.5, t=1.6, lips=True),
-    "SCD41": dict(x0=-50.0, x1=-36.6, y0=-51.6, y1=-30.0, shelf=1.5, t=1.6, lips=True),
+    # SHT45, SGP41: flat, sensor facing the front cover, 3 mm up so air reaches it; SGP41 at the bottom,
+    # SHT45 above it, in the corner beside the OLED, clear of the LOLIN32's USB cable along the bottom wall
+    "SHT45": dict(x0=0.0, x1=25.4, y0=-139.1, y1=-121.3, shelf=3.0, t=1.6, lips=True),
+    "SGP41": dict(x0=27.0, x1=52.4, y0=-139.1, y1=-121.3, shelf=3.0, t=1.6, lips=True),
+    # SCD41: above the SPS30, centred on it
+    "SCD41": dict(x0=4.0, x1=17.4, y0=-63.3, y1=-41.7, shelf=1.5, t=1.6, lips=True),
     # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
     # linked to a socket in the USB opening by a short cable with a right-angle plug
     "MCU": dict(x0=-6.0, x1=52.0, y0=-104.0, y1=-78.6, shelf=4.5, t=1.6, lips="usb-end"),
@@ -264,9 +267,9 @@ def module_outlines():
         if name == "SCD41":
             c = ((v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2)
             body.append(box(c[0] - 5.05, c[0] + 5.05, c[1] - 5.05, c[1] + 5.05, z + 1.6, z + 8.1))
-        if name in ("SHT45", "SGP41"):
+        if name in ("SHT45", "SGP41"):           # sensor on the underside, facing the front cover
             c = ((v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2)
-            body.append(box(c[0] - 1.5, c[0] + 1.5, c[1] - 1.5, c[1] + 1.5, z + 1.6, z + 2.6))
+            body.append(box(c[0] - 1.5, c[0] + 1.5, c[1] - 1.5, c[1] + 1.5, z - 1.0, z))
         if name == "OLED":
             p = WINDOW_POCKET
             yc = (p["y0"] + p["y1"]) / 2
