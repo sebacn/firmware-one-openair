@@ -104,7 +104,8 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
     # SPS30: against the bottom wall (1 mm gap), centred between two bottom vents; clips on the inner side only
-    # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), lid (label side) on the front face; its opening face
+    # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), base on the front face, lid (label side) toward the
+    # back case (SPS30_LID); its opening face
     # rests against the chamber ribs on the bottom wall
     "SPS30": dict(x0=20.8, x1=61.4, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end"),
     # SHT45 and SGP41 stand flat against the bottom wall (see WALL_BOARDS), not on the front face
@@ -161,8 +162,10 @@ VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones
 # from its lid: the small opening (the outlet) 2.2..8.8 by 7.2..10.7, the two long slits (the inlets)
 # 20.4..35.2 by 4.8..9.55, and a plastic fixation clip 5.2..15.2 along, 1.2 deep from the lid edge,
 # standing 0.6 proud of the face. Sensirion's mechanical design guidelines: two air inlets and one outlet.
-# With its lid on the front face and that face toward the bottom wall, the small-opening end is its y1
-# end (toward the SCD41 corner): the sensor is not symmetric, so this follows from its shape.
+# Which way up it lies (SPS30_LID) decides which end the small opening is at, since the sensor isn't
+# symmetric: lid toward the back case puts it at its y0 end (toward the middle), lid on the front face
+# at its y1 end (toward the SCD41 corner).
+SPS30_LID = "back"
 SPS30_PORTS = dict(outlet=(2.2, 8.8), inlet=(20.4, 35.2))
 SPS30_PORTS_ACROSS = dict(outlet=(7.2, 10.7), inlet=(4.8, 9.55))
 SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
@@ -170,7 +173,7 @@ SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
 # no rib crosses it); slots two rows 4 mm high, longer than the ports
 SPS30_CHAMBER = dict(rib=0.8, inside=dict(outlet=(0.8, 15.8), inlet=(18.6, 37.0)),
                      slots=dict(outlet=(1.0, 10.0), inlet=(18.8, 36.8)),
-                     rows=((-11.2, -7.2), (-5.4, -1.4)), top=(-0.6, 0.2))
+                     rows=((-11.2, -7.2), (-6.4, -2.4)), top=(-2.0, -1.2))   # top rib clear of the fixation clip
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -346,7 +349,15 @@ def vent_cuts():
 
 def sps30_y(d):
     """y of a point d mm along the SPS30's opening face from its small-opening (outlet) end."""
-    return MODULES["SPS30"]["y1"] - d
+    v = MODULES["SPS30"]
+    return v["y0"] + d if SPS30_LID == "back" else v["y1"] - d
+
+
+def sps30_z(h):
+    """z of a point h mm across its opening face from its lid."""
+    v = MODULES["SPS30"]
+    z0 = FACE + v["shelf"]
+    return z0 + v["t"] - h if SPS30_LID == "back" else z0 + h
 
 
 def sps30_chambers():
@@ -592,7 +603,10 @@ def sps30_model():
                  connector=m3.Manifold.batch_boolean(conn, m3.OpType.Add),
                  screw=m3.Manifold.batch_boolean(screw, m3.OpType.Add) - darkm)
     v = MODULES["SPS30"]
-    place = lambda m: m.rotate([0, 0, 180]).translate([v["x1"], v["y1"], FACE + v["shelf"]])
+    if SPS30_LID == "back":                             # turned over about y: lid toward the back case
+        place = lambda m: m.rotate([0, 180, 0]).translate([v["x1"], v["y0"], FACE + v["shelf"] + v["t"]])
+    else:                                               # turned about z: lid on the front face
+        place = lambda m: m.rotate([0, 0, 180]).translate([v["x1"], v["y1"], FACE + v["shelf"]])
     return {k: place(m) for k, m in parts.items() if not m.is_empty()}
 
 

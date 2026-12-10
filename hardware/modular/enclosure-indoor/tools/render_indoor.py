@@ -237,18 +237,20 @@ def main():
     ax.add_patch(Rectangle((-80, bi.FACE), 55, bi.SEAM - bi.FACE, fc=COL["Front cover"], ec="k", lw=0.6))
     ax.add_patch(Rectangle((v["y0"], bi.FACE + v["shelf"]), v["y1"] - v["y0"], v["t"], fc="none", ec=COL["SPS30"], lw=1.4, ls="--"))
     ax.text(v["y1"] - 0.5, bi.FACE + v["shelf"] + v["t"] + 0.4,
-            f"SPS30 opening face (dashed), {62.8 - v['x1']:.1f} mm in front of the wall; lid on the front face", color="#0F6E56",
+            f"SPS30 opening face (dashed), {62.8 - v['x1']:.1f} mm in front of the wall; lid toward the {bi.SPS30_LID if bi.SPS30_LID == 'back' else 'front face'}", color="#0F6E56",
             ha="right", va="bottom", fontsize=9)
     zl = bi.FACE + v["shelf"]                                  # its lid side
     f = bi.SPS30_FIX_CLIP
     yy = bi.sps30_y
     sp = lambda a, b: (min(yy(a), yy(b)), abs(yy(b) - yy(a)))     # (start, length) on the drawing
-    ax.add_patch(Rectangle((sp(*f["d"])[0], zl), sp(*f["d"])[1], f["depth"], fc="none", ec="#0F6E56", hatch="////", lw=0.6))
-    ax.text(yy((f["d"][0] + f["d"][1]) / 2), zl + f["depth"] + 0.3, "fixation clip", color="#0F6E56", ha="center",
+    fz0, fz1 = sorted((bi.sps30_z(0), bi.sps30_z(f["depth"])))
+    ax.add_patch(Rectangle((sp(*f["d"])[0], fz0), sp(*f["d"])[1], fz1 - fz0, fc="none", ec="#0F6E56", hatch="////", lw=0.6))
+    ax.text(yy((f["d"][0] + f["d"][1]) / 2), fz1 + 0.3, "fixation clip", color="#0F6E56", ha="center",
             va="bottom", fontsize=8)
     for name, (pa, pb) in bi.SPS30_PORTS.items():
         qa, qb = bi.SPS30_PORTS_ACROSS[name]
-        ax.add_patch(Rectangle((sp(pa, pb)[0], zl + qa), pb - pa, qb - qa, fc=COL["SPS30"], alpha=0.45, ec="#0F6E56", lw=0.8))
+        pz0, pz1 = sorted((bi.sps30_z(qa), bi.sps30_z(qb)))
+        ax.add_patch(Rectangle((sp(pa, pb)[0], pz0), pb - pa, pz1 - pz0, fc=COL["SPS30"], alpha=0.45, ec="#0F6E56", lw=0.8))
         i0, i1 = c["inside"][name]
         for r0 in (i0 - c["rib"], i1):
             ax.add_patch(Rectangle((sp(r0, r0 + c["rib"])[0], bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
