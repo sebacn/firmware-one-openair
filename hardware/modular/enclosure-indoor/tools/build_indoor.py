@@ -132,6 +132,9 @@ WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face towar
 # wall, its 21.6 mm length along the wall and 13.4 mm up from the front face; held in U-channel posts
 SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1, h=13.4,
                   sensor=10.1, sensor_h=6.5, wall=-19.64)    # y0: the board's back face (toward the SPS30)
+# Vents for the SCD41: eight round-ended slits through the side wall in front of its sensor, between its
+# two U-channel posts; long side front-to-back, from 1.5 mm above the front face to 3 mm below the seam
+SCD41_VENTS = dict(n=8, w=1.2, pitch=2.3, z0=-11.5, z1=1.5)
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
@@ -275,6 +278,21 @@ def side_board_holders():
                    b["y0"] - c["slot"], b["y0"] + b["t"] + c["slot"], FACE + 0.05, c["top"] + 1)
         out.append(post - slot)
     return out
+
+
+def scd41_vent_cuts():
+    """Round-ended slits through the side wall beside the SCD41, centred on its sensor."""
+    v, b = SCD41_VENTS, SIDE_BOARD
+    xc = (b["x0"] + b["x1"]) / 2
+    r = v["w"] / 2
+    ya, yb = b["wall"] - 0.6, b["wall"] + 3.5                # through the wall (2.7 mm) with margin
+    cuts = []
+    for i in range(v["n"]):
+        x = xc + (i - (v["n"] - 1) / 2) * v["pitch"]
+        ends = [m3.Manifold.cylinder(yb - ya, r, r, 24).rotate([-90, 0, 0]).translate([x, ya, z])
+                for z in (v["z0"] + r, v["z1"] - r)]
+        cuts.append(m3.Manifold.batch_hull(ends))
+    return m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
 
 
 def vent_cuts():
@@ -421,7 +439,7 @@ def front_cover():
     for y0, y1 in SEAM_SLOTS:
         x0 = TOP_IN + tr["gap"]
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
-    cuts = seam_slot_cuts() + pilots + [usb_cut(), vent_cuts()]
+    cuts = seam_slot_cuts() + pilots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
 
 
