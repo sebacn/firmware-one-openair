@@ -64,14 +64,19 @@ WINDOW_POCKET = dict(x0=23.5 + OLED_SHIFT[0], x1=47.5 + OLED_SHIFT[0],
 # 11.8 mm above the highest clip. Everything below is in the shortened coordinates.
 SHRINK = [dict(a=-50.0, d=40.0), dict(a=-12.0, d=27.0)]
 SHRINK_D = sum(sl["d"] for sl in SHRINK)               # 67 mm in all
-TOP_IN = -62.8 + SHRINK_D                              # inside face of the top wall after shortening
+TOP_IN_AG = -62.8 + SHRINK_D                           # inside face of the top wall after the two slabs
+# A third, 10 mm slab is taken out of the front face and walls once AirGradient's window, the DIY PRO
+# standoffs and the old screw posts are gone (the section is then the same from x = 28 to 38); it is cut
+# after those clean-ups and before anything is added, so no module, clip or window moves.
+LIFT = dict(a=28.0, d=10.0)
+TOP_IN = TOP_IN_AG + LIFT["d"]                         # inside face of the top wall
 AG_SCREWS = [(-59.51 + SHRINK_D, -52.5), (59.49, -52.5), (-59.51 + SHRINK_D, -112.5), (59.49, -112.5)]   # case screw posts
 # all four posts move out into the corners, mirrored top-bottom and left-right, each tucked into the
 # corner's curve (centre 3.3 mm from the inside face, with a web to the side wall)
 MOVED_SCREWS = {(59.49, -52.5): (56.7, -25.6),      # bottom right corner, beside the SPS30
                 (59.49, -112.5): (56.7, -139.4),    # bottom left corner, mirror of the right one
-                (-59.51 + SHRINK_D, -52.5): (10.3, -25.6),     # top right corner, mirror of the bottom right
-                (-59.51 + SHRINK_D, -112.5): (10.3, -139.4)}   # top left corner
+                (-59.51 + SHRINK_D, -52.5): (10.3 + LIFT["d"], -25.6),     # top right corner, mirror of the bottom right
+                (-59.51 + SHRINK_D, -112.5): (10.3 + LIFT["d"], -139.4)}   # top left corner
 SIDE_WALLS = (-19.64, -145.36)    # inside faces of the side walls (y)
 CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
@@ -83,8 +88,8 @@ BACK_T = 2.5                  # flat back plate, out to the outer edges: outer f
 BACK_WALL = 2.8               # side wall thickness of the band
 SCREW_R = 1.2                 # M2 clearance (AirGradient's case screws), countersunk from the back
 SCREW_HEAD_R = 2.1
-KEYHOLE = dict(x=-6.0 + 27.0, y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)   # slot runs up (toward -x)
-KEYHOLE_POCKET = dict(x0=-20.5 + 27.0, x1=0.0 + 27.0, y0=-88.0, y1=-77.0, z0=3.0)     # room for the screw head inside
+KEYHOLE = dict(x=-6.0 + 27.0 + LIFT["d"], y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)   # slot runs up (toward -x)
+KEYHOLE_POCKET = dict(x0=-20.5 + 37.0, x1=0.0 + 37.0, y0=-88.0, y1=-77.0, z0=3.0)     # room for the screw head inside
 KEYHOLE_WALL = 1.6
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
@@ -213,6 +218,12 @@ def shorten(man):
     return man
 
 
+def lift(man):
+    """Take the LIFT slab out and move everything above it down (+x)."""
+    a, d = LIFT["a"], LIFT["d"]
+    return (man ^ box(-200, a + 0.01, -300, 100, -100, 100)).translate([d, 0, 0]) + (man ^ box(a + d, 200, -300, 100, -100, 100))
+
+
 def usb_cut():
     """Rounded rectangle through the side wall for a panel-mount USB socket, at the vent row's height."""
     u = USB_CUT
@@ -260,7 +271,7 @@ def vent_cuts():
     r = VENT_H / 2
     out = []
     for wall in (-1, 1):
-        x0 = 62.3 if wall > 0 else -67.0 + SHRINK_D
+        x0 = 62.3 if wall > 0 else -67.0 + SHRINK_D + LIFT["d"]
         for i, (y0, y1) in enumerate(SEAM_SLOTS):
             if (wall, i) in VENT_SKIP:
                 continue
@@ -283,26 +294,37 @@ def mcu_side_clips():
     return out
 
 
-def front_cover():
-    """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
+def cover_base():
+    """AirGradient's Upper Case after the two slabs, its window, standoffs and moved posts removed,
+    before the LIFT slab. Also returns the window's empty shape, to cut again at OLED_SHIFT."""
     cover = shorten(to_manifold(load_stl(BASE / FRONT)))
     # move the OLED window: fill AirGradient's (up to its outer face) and cut the same shape at OLED_SHIFT
     w = WINDOW_AG
     region = box(w["x0"], w["x1"], w["y0"], w["y1"], -20.0, FACE)
     opening = region - cover
-    cover = cover + (region ^ cover.hull()) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0])
+    cover = cover + (region ^ cover.hull())
     # remove the DIY PRO board's four standoffs and the case screw post that the SPS30 now covers
     gone = []
     for sx, sy in [st for st in STANDOFFS if st[0] > 0]:    # the top two go with the removed slab
         y0, y1 = (-28.0, -19.9) if sy > -80 else (-145.4, -137.2)
         gone.append(box(sx - 5.5, sx + 5.5, y0, y1, FACE, 0.5))
     for ox, oy in MOVED_SCREWS:
-        x0, x1 = (ox - 2.6, 62.5) if ox > 30 else (TOP_IN + 0.3, ox + 2.6)    # up to the bottom or top wall
+        x0, x1 = (ox - 2.6, 62.5) if ox > 30 else (TOP_IN_AG + 0.3, ox + 2.6)    # up to the bottom or top wall
         gone.append(box(x0, x1, oy - 6.3, oy + 6.3, FACE, 0.5))
-    cover = cover - usb_cut() - vent_cuts() - m3.Manifold.batch_boolean(gone, m3.OpType.Add)
+    cover = cover - m3.Manifold.batch_boolean(gone, m3.OpType.Add)
     # fill the shallow pilot dimples the old posts leave in the inside face
     cover = cover + m3.Manifold.batch_boolean(
-        [m3.Manifold.cylinder(1.6, 1.6, 1.6, 32).translate([ox, oy, FACE - 1.5]) for ox, oy in MOVED_SCREWS], m3.OpType.Add)
+        [m3.Manifold.cylinder(1.5, 1.6, 1.6, 32).translate([ox, oy, FACE - 1.5]) for ox, oy in MOVED_SCREWS], m3.OpType.Add)
+    # and the DIY PRO standoffs' screw holes in the face
+    cover = cover + m3.Manifold.batch_boolean(
+        [m3.Manifold.cylinder(1.2, 1.2, 1.2, 32).translate([sx, sy, FACE - 1.2]) for sx, sy in STANDOFFS if sx > 0], m3.OpType.Add)
+    return cover, opening
+
+
+def front_cover():
+    """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
+    cover, opening = cover_base()
+    cover = lift(cover) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0]) - usb_cut() - vent_cuts()
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
         post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
@@ -326,8 +348,9 @@ def back_case():
     lower = shorten(to_manifold(load_stl(BASE / BACK)))
     keep = lower ^ box(-80, 80, -170, 10, -5, BACK_CUT)
     for ox, oy in MOVED_SCREWS:
-        x0, x1 = (ox - 4.8, 62.3) if ox > 30 else (TOP_IN + 0.5, ox + 4.8)
+        x0, x1 = (ox - 4.8, 62.3) if ox > 30 else (TOP_IN_AG + 0.5, ox + 4.8)
         keep = keep - box(x0, x1, oy - 6.5, oy + 6.5, -5, BACK_CUT + 1)      # old boss
+    keep, lower = lift(keep), lift(lower)
     outline = lower.slice(BACK_CUT - 0.5)
     outline = m3.CrossSection.hull(outline)                      # outer outline at the seam, no holes
     top = BACK_IN + BACK_T
@@ -359,7 +382,8 @@ def module_outlines():
         z = FACE + v["shelf"]
         body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z, z + v["t"])]
         if name == "MCU":
-            body.append(box(v["x0"], v["x1"], v["y1"] - 18.0, v["y1"], z + 1.6, z + 4.7))          # ESP32 module, antenna end
+            xc = (v["x0"] + v["x1"]) / 2
+            body.append(box(xc - 9.0, xc + 9.0, v["y1"] - 25.5, v["y1"], z + 1.6, z + 4.7))     # ESP32-WROOM, 18 x 25.5, antenna end
             u = MCU_USB
             body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - 0.6, v["y0"] + 5.0,
                             z + 1.6, z + 1.6 + u["h"]))                                          # micro-USB

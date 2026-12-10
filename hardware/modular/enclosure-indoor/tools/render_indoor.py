@@ -104,11 +104,11 @@ def main():
     ax.add_patch(Rectangle((s["y0"], -s["x1"]), s["t"], s["x1"] - s["x0"], fc=COL["SCD41"], ec="k", lw=0.6))
     ax.add_patch(Rectangle((s["y0"] + s["t"], -(s["x0"] + s["x1"]) / 2 - s["sensor"] / 2), s["sensor_h"], s["sensor"],
                            fc=COL["SCD41"], ec="k", lw=0.6, alpha=0.6))
-    ax.annotate(f"SCD41: upright against the\nside wall, sensor to the wall,\n{s['x1'] - s['x0']:.1f} × {s['h']:.1f}",
-                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-37, -14), ha="center", va="center", fontsize=8.5,
+    ax.annotate(f"SCD41: upright against the side wall,\nsensor to the wall, {s['x1'] - s['x0']:.1f} × {s['h']:.1f}",
+                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-62, -7.5), ha="center", va="center", fontsize=8.5,
                 color=COL["SCD41"], arrowprops=dict(arrowstyle="->", color=COL["SCD41"]))
     ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
-    ax.text(-100, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
+    ax.text(-93, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
     ax.add_patch(FancyArrow(-64, -bi.TOP_IN - 19, 0, 12, width=1.2, head_width=4, color="k"))
     ax.text(-60, -bi.TOP_IN - 14, "UP", fontsize=11, weight="bold")
     for sx, sy in bi.CASE_SCREWS:
@@ -117,7 +117,7 @@ def main():
         ax.annotate("case screw post\nmoved to the corner", (ny, -nx), (ny + (-3 if ny < -82 else 3), -nx - 14 if nx > 30 else -nx + 13), color="b",
                     fontsize=9, ha="center", va="center", arrowprops=dict(arrowstyle="->", color="b"))
     m = bi.MODULES["MCU"]
-    ax.annotate("micro-USB plugs in\nstraight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (-114, -12),
+    ax.annotate("micro-USB plugs in straight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (-118, -8.0),
                 color="r", fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="r"))
     ax.set_ylim(-78, ax.get_ylim()[1])
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
