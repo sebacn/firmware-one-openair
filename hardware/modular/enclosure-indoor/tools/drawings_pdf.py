@@ -253,7 +253,8 @@ def main():
         pg.vdim((ub[0], ub[1]), (ub[0], f_b[1]), P(X0, Y1, ZB)[0] + 6)
         pg.note(12, 36, f"Front cover {bi.SEAM - Z0:.1f} mm + back case {ZB - bi.SEAM:.1f} mm deep; dashed: the seam. "
                         f"Vents: 4 + 4 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} to 22 × 4 mm, "
-                        "in the top and the bottom wall (the dust trays show through the top ones);\n"
+                        "in the top wall (the dust trays show through them) and 2 + 2 in the bottom wall, plus the SPS30's\n"
+                        "inlet and outlet chamber slots (2 + 2, 3 mm high); "
                         "7 sloping slits for the SCD41 in the left side wall (seen from the room). "
                         f"USB opening {u['x1'] - u['x0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}), in line with the "
                         "LOLIN32's micro-USB socket.", ha="left")

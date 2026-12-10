@@ -151,7 +151,13 @@ CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts 
 TRAY = dict(gap=2.5, t=1.6, over=1.0, z1=3.0)
 SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -27.93)]   # y ranges
 VENT_Z, VENT_H = -7.5, 4.0
-VENT_SKIP = []                # (wall, slot) pairs to leave out
+VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones under the SPS30 (its chambers)
+# Under the SPS30 the bottom wall has two sealed chambers instead of the plain vents: rib frames standing
+# in the 1 mm gap against its face, one round its inlet and one round its outlet, each with its own
+# slots, and closed wall between them, so the air it blows out can't be drawn straight back in.
+# Ports from its photo, in mm from its inlet end; the inlet end is its y0 end (toward the middle).
+SPS30_PORTS = dict(inlet=(2.0, 9.0), outlet=(20.5, 36.0))
+SPS30_CHAMBER = dict(rib=0.8, margin=1.2, longer=0.8, rows=((-10.6, -7.6), (-5.6, -2.6)), top=(-0.6, 0.2))
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -325,6 +331,27 @@ def vent_cuts():
     return m3.Manifold.batch_boolean(out, m3.OpType.Add)
 
 
+def sps30_chambers():
+    """Rib frames in the gap between the SPS30's face and the bottom wall, and the slots inside them.
+    Returns (ribs to add, slots to cut)."""
+    v, c = MODULES["SPS30"], SPS30_CHAMBER
+    wx0, wx1 = v["x1"] + 0.05, 62.8 + 0.2                     # from just off its face into the wall
+    yy = lambda d: v["y0"] + d                                 # distance from the inlet end -> y
+    ribs, slots = [], []
+    for a, b in SPS30_PORTS.values():
+        i0, i1 = a - c["margin"], b + c["margin"]             # chamber inside
+        for r0 in (i0 - c["rib"], i1):                        # cross ribs, front face to its top
+            ribs.append(box(wx0, wx1, yy(r0), yy(r0 + c["rib"]), FACE - 0.4, c["top"][1]))
+        ribs.append(box(wx0, wx1, yy(i0 - c["rib"]), yy(i1 + c["rib"]), *c["top"]))   # top rib along its back edge
+        s0, s1 = yy(a - c["longer"]), yy(b + c["longer"])
+        for z0, z1 in c["rows"]:
+            r = (z1 - z0) / 2
+            ends = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, (z0 + z1) / 2])
+                    for y in (s0 + r, s1 - r)]
+            slots.append(m3.Manifold.batch_hull(ends))
+    return ribs, slots
+
+
 def mcu_side_clips():
     """Side clips for the LOLIN32 partway along it, with a shelf under each edge and a snap lip."""
     v, base = MODULES["MCU"], FACE
@@ -429,7 +456,9 @@ def seam_slot_cuts():
     closed slots through the front cover's top and bottom walls."""
     cuts = []
     for xa, xb in ((TOP_IN - WALL - 1.0, TOP_IN + 0.5), (62.3, 62.8 + WALL + 1.0)):
-        for y0, y1 in SEAM_SLOTS:
+        for i, (y0, y1) in enumerate(SEAM_SLOTS):
+            if xa > 30 and (1, i) in VENT_SKIP:
+                continue
             ends = [m3.Manifold.cylinder(xb - xa, 2.0, 2.0, 32).rotate([0, 90, 0]).translate([xa, y, 0.0])
                     for y in (y0 + 2.0, y1 - 2.0)]
             cuts.append(m3.Manifold.batch_hull(ends))
@@ -454,7 +483,9 @@ def front_cover():
     for y0, y1 in SEAM_SLOTS:
         x0 = TOP_IN + tr["gap"]
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
-    cuts = seam_slot_cuts() + pilots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
+    ch_ribs, ch_slots = sps30_chambers()
+    parts += ch_ribs
+    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
 
 

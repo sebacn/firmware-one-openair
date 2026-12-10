@@ -40,6 +40,10 @@ Under the top wall, a dust tray sits under each pair of top vents: a 1.6 mm shel
 
 ![Dust tray](docs/dust-tray.png)
 
+Under the SPS30 the bottom wall has two sealed chambers instead of plain vents, so the air the SPS30 blows out can't be drawn straight back into its inlet. Rib frames (0.8 mm) stand in the 1 mm gap between its face and the wall, from the front face up to its back edge: one round its inlet, one round its outlet, with 7.5 mm of closed wall between them. Each chamber has two 3 mm high round-ended slots through the wall, a little longer than the port behind them (8.6 mm for the 7 mm inlet, 17.1 mm for the 15.5 mm outlet). The inlet is taken to be at the SPS30's end toward the middle of the enclosure (`SPS30_PORTS` in the build script); mount it that way round. The two bottom seam vents and added vents that used to be under it are gone.
+
+![SPS30 chambers](docs/sps30-chambers.png)
+
 Printable drawings: [`docs/drawings-A4.pdf`](docs/drawings-A4.pdf), three black-and-white A4 pages at 1:1: the front cover and the back case from both sides, with the main dimensions, and the closed enclosure from above, below and both sides. Print at 100 % (actual size) and check the 100 mm scale bar.
  All modules sit on the inside of the front cover, with their sensors facing the back case.
 
@@ -78,7 +82,7 @@ From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip 
 
 ```
 python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
-python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png
+python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png, sps30-chambers.png
 python3 hardware/modular/enclosure-indoor/tools/drawings_pdf.py    # docs/drawings-A4.pdf (1:1, A4)
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
 python3 hardware/modular/enclosure-indoor/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer

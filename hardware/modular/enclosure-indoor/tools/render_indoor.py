@@ -183,11 +183,22 @@ def main():
         ax.add_patch(Rectangle((-148.1, -15.6), 131.2, 15.6 + bi.SEAM, fc=COL["Front cover"], ec="k", lw=0.8))
         ax.add_patch(Rectangle((-148.1, bi.SEAM), 131.2, top - bi.SEAM, fc=COL["Back case"], ec="k", lw=0.8))
         for i, (y0, y1) in enumerate(bi.SEAM_SLOTS):
+            if (wall, i) in bi.VENT_SKIP:
+                continue
             ax.add_patch(FancyBboxPatch((y0 + r, -r), y1 - y0 - 2 * r, 2 * r, boxstyle=f"round,pad=0,rounding_size={r}",
                                         mutation_aspect=1, fc="white", ec="k", lw=0.8))
-            if (wall, i) not in bi.VENT_SKIP:
+            if True:
                 ax.add_patch(FancyBboxPatch((y0 + r, bi.VENT_Z - r), y1 - y0 - 2 * r, 2 * r,
                                             boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
+        if wall > 0:                                   # the SPS30's two chambers: their own slots (blue)
+            v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
+            for port, (pa, pb) in bi.SPS30_PORTS.items():
+                s0, s1 = v["y0"] + pa - c["longer"], v["y0"] + pb + c["longer"]
+                for z0, z1 in c["rows"]:
+                    rr = (z1 - z0) / 2
+                    ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
+                                                fc="white", ec="#185FA5", lw=1.2))
+                ax.text((s0 + s1) / 2, c["rows"][1][1] + 0.5, f"SPS30 {port}", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
         y0, y1 = bi.SEAM_SLOTS[1]
         ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
         ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
@@ -220,7 +231,35 @@ def main():
     ax.set_xlabel("mm (left = front face, right = back)"); ax.set_ylabel("mm (up)"); ax.grid(True, lw=0.3)
     ax.set_title("Section through a top vent pair: dust tray under the vents", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "dust-tray.png", facecolor="white"); plt.close(fig)
-    print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png", DOCS / "dust-tray.png")
+    # SPS30 chambers: the bottom wall seen from inside (from the SPS30), y across, z up = back
+    v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
+    fig, ax = plt.subplots(figsize=(12, 5.2), dpi=110)
+    ax.add_patch(Rectangle((-80, bi.FACE), 55, bi.SEAM - bi.FACE, fc=COL["Front cover"], ec="k", lw=0.6))
+    ax.add_patch(Rectangle((v["y0"], bi.FACE + v["shelf"]), v["y1"] - v["y0"], v["t"], fc="none", ec=COL["SPS30"], lw=1.4, ls="--"))
+    ax.text(v["y1"] - 0.5, bi.FACE + v["shelf"] + v["t"] + 0.4, "SPS30 face (dashed), 1 mm in front of the wall", color="#0F6E56",
+            ha="right", va="bottom", fontsize=9)
+    yy = lambda d: v["y0"] + d
+    for name, (pa, pb) in bi.SPS30_PORTS.items():
+        ax.add_patch(Rectangle((yy(pa), bi.FACE + v["shelf"]), pb - pa, v["t"], fc=COL["SPS30"], alpha=0.18, ec="none"))
+        i0, i1 = pa - c["margin"], pb + c["margin"]
+        for r0 in (i0 - c["rib"], i1):
+            ax.add_patch(Rectangle((yy(r0), bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
+        ax.add_patch(Rectangle((yy(i0 - c["rib"]), c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0], fc="#D85A30", ec="none"))
+        s0, s1 = yy(pa - c["longer"]), yy(pb + c["longer"])
+        for z0, z1 in c["rows"]:
+            rr = (z1 - z0) / 2
+            ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
+                                        fc="white", ec="k", lw=0.9))
+        ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6, f"{name}: port {pb - pa:.1f}, slots {s1 - s0:.1f} long", ha="center", va="top", fontsize=9)
+    gap0, gap1 = yy(bi.SPS30_PORTS["inlet"][1] + c["margin"] + c["rib"]), yy(bi.SPS30_PORTS["outlet"][0] - c["margin"] - c["rib"])
+    ax.text((gap0 + gap1) / 2, -6, f"closed\n{gap1 - gap0:.1f} mm", ha="center", va="center", fontsize=9)
+    ax.text(-79, bi.SEAM - 0.4, "ribs (coral) stand in the 1 mm gap, from the front face to the SPS30's back edge; slots 3 mm high",
+            fontsize=9, va="top")
+    ax.set_xlim(-80, -25); ax.set_ylim(bi.FACE - 2.6, bi.SEAM + 0.4); ax.set_aspect("equal")
+    ax.set_xlabel("mm along the bottom wall (seen from inside: left = toward the middle)"); ax.set_ylabel("mm, front face to seam")
+    ax.set_title("Bottom wall under the SPS30: two sealed chambers, inlet and outlet", fontsize=11)
+    fig.tight_layout(); fig.savefig(DOCS / "sps30-chambers.png", facecolor="white"); plt.close(fig)
+    print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png", DOCS / "dust-tray.png", DOCS / "sps30-chambers.png")
 
 
 if __name__ == "__main__":
