@@ -91,6 +91,13 @@ SCREW_HEAD_R = 2.1
 KEYHOLE = dict(x=-6.0 + 27.0 + LIFT["d"], y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)   # slot runs up (toward -x)
 KEYHOLE_POCKET = dict(x0=-20.5 + 37.0, x1=0.0 + 37.0, y0=-88.0, y1=-77.0, z0=3.0)     # room for the screw head inside
 KEYHOLE_WALL = 1.6
+# The seam is moved back from AirGradient's (z = 0, with its vents half in each part) to SEAM, 2 mm in
+# front of the flat back's inside face. Its edges are straight: the front cover's walls run up to SEAM
+# (2.8 mm thick, as AirGradient's), so all the vents are in the front cover, and the back case keeps a
+# 2 mm rim with a straight lip inside it that drops into the front cover to line the two up.
+SEAM = BACK_IN - 2.0          # 4.5
+WALL = 2.8                    # wall thickness, front cover and back rim
+SEAM_LIP = dict(h=1.5, t=1.2, gap=0.2)    # back case lip: height below SEAM, thickness, gap to the wall
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 
@@ -321,7 +328,7 @@ def cover_base():
     return cover, opening
 
 
-def front_cover():
+def front_cover_ag():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover, opening = cover_base()
     cover = lift(cover) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0]) - usb_cut() - vent_cuts()
@@ -338,7 +345,7 @@ def front_cover():
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
-def back_case():
+def back_case_ag():
     """Slim back case: AirGradient's Lower Case below z = BACK_CUT, closed by a flat back plate.
 
     The seam with the front cover, its vents and the screw bosses are AirGradient's. The plate covers
@@ -373,6 +380,61 @@ def back_case():
         cuts.append(m3.Manifold.cylinder(SCREW_HEAD_R - SCREW_R + 0.01, SCREW_R, SCREW_HEAD_R + 0.01, 48)
                     .translate([sx, sy, top - (SCREW_HEAD_R - SCREW_R)]))
     return case - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
+
+
+def seam_outline():
+    """Outer outline of the walls (AirGradient's Lower Case at the old seam, shortened)."""
+    return m3.CrossSection.hull(lift(shorten(to_manifold(load_stl(BASE / BACK)))).slice(BACK_CUT - 0.5))
+
+
+def seam_slot_cuts():
+    """AirGradient's seam vents (4 mm high, round-ended, at z = -2..2, half in each part before) as
+    closed slots through the front cover's top and bottom walls."""
+    cuts = []
+    for xa, xb in ((TOP_IN - WALL - 1.0, TOP_IN + 0.5), (62.3, 62.8 + WALL + 1.0)):
+        for y0, y1 in SEAM_SLOTS:
+            ends = [m3.Manifold.cylinder(xb - xa, 2.0, 2.0, 32).rotate([0, 90, 0]).translate([xa, y, 0.0])
+                    for y in (y0 + 2.0, y1 - 2.0)]
+            cuts.append(m3.Manifold.batch_hull(ends))
+    return cuts
+
+
+def front_cover():
+    """Front cover with its walls run straight up to SEAM: all the vents are in it."""
+    cover_ag = front_cover_ag()
+    outer = seam_outline()
+    inner = outer.offset(-WALL, m3.JoinType.Round)
+    band = (outer - inner).extrude(SEAM + 3.0).translate([0, 0, -3.0])
+    parts = [cover_ag, band]
+    pilots = []
+    for nx, ny in MOVED_SCREWS.values():          # posts and their webs up to the seam
+        wall = SIDE_WALLS[0] if ny > -82.5 else SIDE_WALLS[1]
+        parts.append(m3.Manifold.cylinder(SEAM - POST_TOP + 0.1, POST_R, POST_R, 48).translate([nx, ny, POST_TOP - 0.1]))
+        parts.append(box(nx - 0.8, nx + 0.8, *sorted((ny, wall + (0.4 if wall > ny else -0.4))), -1.5, SEAM))
+        pilots.append(m3.Manifold.cylinder(SEAM - FACE, PILOT_R, PILOT_R, 24).translate([nx, ny, FACE + 2.5]))
+    cuts = seam_slot_cuts() + pilots + [usb_cut(), vent_cuts()]
+    return m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
+
+
+def back_case():
+    """Back case: the flat back with a 2 mm rim above SEAM, a straight lip inside the rim, the keyhole's
+    screw-head pocket and short bosses for the four case screws."""
+    back_ag = back_case_ag()
+    keep = back_ag ^ box(-80, 80, -170, 10, SEAM, 20)
+    p, w = KEYHOLE_POCKET, KEYHOLE_WALL
+    pocket = back_ag ^ box(p["x0"] - w - 0.1, p["x1"] + w + 0.1, p["y0"] - w - 0.1, p["y1"] + w + 0.1, -5, SEAM + 0.01)
+    inner = seam_outline().offset(-WALL, m3.JoinType.Round)
+    g, t = SEAM_LIP["gap"], SEAM_LIP["t"]
+    lip = (inner.offset(-g, m3.JoinType.Round) - inner.offset(-g - t, m3.JoinType.Round)).extrude(SEAM_LIP["h"] + 0.01)
+    lip = lip.translate([0, 0, SEAM - SEAM_LIP["h"]])
+    lip = lip + (inner - inner.offset(-g - t, m3.JoinType.Round)).extrude(BACK_IN - SEAM + 0.05).translate([0, 0, SEAM])
+    notches = []
+    for nx, ny in MOVED_SCREWS.values():          # around the front cover's posts and webs
+        wall = SIDE_WALLS[0] if ny > -82.5 else SIDE_WALLS[1]
+        notches.append(m3.Manifold.cylinder(SEAM_LIP["h"] + 0.5, POST_R + 0.4, POST_R + 0.4, 48).translate([nx, ny, SEAM - SEAM_LIP["h"] - 0.5]))
+        notches.append(box(nx - 1.2, nx + 1.2, *sorted((ny, wall + (1 if wall > ny else -1))), SEAM - SEAM_LIP["h"] - 0.5, SEAM))
+    lip = lip - m3.Manifold.batch_boolean(notches, m3.OpType.Add)
+    return m3.Manifold.batch_boolean([keep, pocket, lip], m3.OpType.Add)
 
 
 def module_outlines():
