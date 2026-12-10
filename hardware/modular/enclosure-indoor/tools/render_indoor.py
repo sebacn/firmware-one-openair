@@ -105,12 +105,18 @@ def main():
     ax.add_patch(Rectangle((s["y0"] + s["t"], -(s["x0"] + s["x1"]) / 2 - s["sensor"] / 2), s["sensor_h"], s["sensor"],
                            fc=COL["SCD41"], ec="k", lw=0.6, alpha=0.6))
     ax.annotate(f"SCD41: upright against the side wall,\nsensor to the wall, {s['x1'] - s['x0']:.1f} × {s['h']:.1f}",
-                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-62, -7.5), ha="center", va="center", fontsize=8.5,
+                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-46, -2.5), ha="center", va="center", fontsize=8.5,
                 color=COL["SCD41"], arrowprops=dict(arrowstyle="->", color=COL["SCD41"]))
     ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
+    tr = bi.TRAY
+    for y0, y1 in bi.SEAM_SLOTS:
+        ax.add_patch(Rectangle((y0 - tr["over"], -(bi.TOP_IN + tr["gap"] + tr["t"])), y1 - y0 + 2 * tr["over"], tr["t"],
+                               fc="#EF9F27", ec="#854F0B", lw=0.5))
+    ax.text(-62, -(bi.TOP_IN + tr["gap"] + tr["t"]) - 2.6, "dust trays under the top vents", ha="center", va="center",
+            fontsize=8.5, color="#854F0B")
     ax.text(-93, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
-    ax.add_patch(FancyArrow(-64, -bi.TOP_IN - 19, 0, 12, width=1.2, head_width=4, color="k"))
-    ax.text(-60, -bi.TOP_IN - 14, "UP", fontsize=11, weight="bold")
+    ax.add_patch(FancyArrow(-79.5, -34, 0, 11, width=1.2, head_width=4, color="k"))
+    ax.text(-77.5, -30, "UP", fontsize=11, weight="bold")
     for sx, sy in bi.CASE_SCREWS:
         ax.plot(sy, -sx, "o", ms=9, mfc="none", mec="b")
     for (ox, oy), (nx, ny) in bi.MOVED_SCREWS.items():
@@ -135,7 +141,7 @@ def main():
             ax.add_patch(Poly(tf(q), closed=True, **kw))
     view = lambda q: np.c_[q[:, 1], -q[:, 0]]    # from behind: right = +y, up = -x
     outline(back.slice(top - 0.05), ax, view, fc=COL["Back case"], ec="k", lw=0.8)
-    outline(back.slice(bi.BACK_CUT + 0.3), ax, view, fc="none", ec="#555", lw=0.6, ls=":")
+    outline(back.slice(bi.SEAM + 0.3), ax, view, fc="none", ec="#555", lw=0.6, ls=":")
     k = bi.KEYHOLE
     bb = back.bounding_box()
     x0, y0, x1, y1 = bb[0], bb[1], bb[3], bb[4]
@@ -162,10 +168,10 @@ def main():
     ax2.add_collection(PolyCollection(np.stack([Tf[..., 0], Tf[..., 2]], -1), fc=COL["Front cover"], ec=COL["Front cover"]))
     ax2.text(34, -12.0, "front cover", ha="center", fontsize=8)
     ax2.set_xlim(-6, 96); ax2.set_ylim(-16.5, 12.5); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
-    ax2.axhline(0, color="k", lw=0.6, ls="--"); ax2.text(68, 0.4, "seam with the front cover", fontsize=8)
+    ax2.axhline(bi.SEAM, color="k", lw=0.6, ls="--"); ax2.text(68, bi.SEAM - 1.6, "seam with the front cover", fontsize=8)
     ax2.axhline(top, color="k", lw=0.6); ax2.text(68, top + 0.4, f"back, z = {top:.1f} (on the wall)", fontsize=8)
     ax2.set_xlabel("mm (left = top of the monitor)"); ax2.set_ylabel("mm")
-    ax2.set_title(f"Section through the keyhole: back case {top:.1f} mm from the seam, back wall {bi.BACK_T} mm;\n"
+    ax2.set_title(f"Section through the keyhole: back case {top - bi.SEAM:.1f} mm deep (2 mm rim + {bi.BACK_T} mm back), lip {bi.SEAM_LIP['h']} mm;\n"
                   f"whole enclosure {top + 15.6:.1f} mm deep", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "back-case.png", facecolor="white"); plt.close(fig)
     # Vents: the top and bottom walls, seen from outside, with the seam vents, the new vents and the USB opening
@@ -174,8 +180,8 @@ def main():
     r = bi.VENT_H / 2
     for ax, wall, name in ((axs[0], -1, "Top wall, seen from above"), (axs[1], 1, "Bottom wall, seen from below")):
         sgn = 1 if wall > 0 else -1
-        ax.add_patch(Rectangle((-148.1, -15.6), 131.2, 15.6, fc=COL["Front cover"], ec="k", lw=0.8))
-        ax.add_patch(Rectangle((-148.1, 0), 131.2, top, fc=COL["Back case"], ec="k", lw=0.8))
+        ax.add_patch(Rectangle((-148.1, -15.6), 131.2, 15.6 + bi.SEAM, fc=COL["Front cover"], ec="k", lw=0.8))
+        ax.add_patch(Rectangle((-148.1, bi.SEAM), 131.2, top - bi.SEAM, fc=COL["Back case"], ec="k", lw=0.8))
         for i, (y0, y1) in enumerate(bi.SEAM_SLOTS):
             ax.add_patch(FancyBboxPatch((y0 + r, -r), y1 - y0 - 2 * r, 2 * r, boxstyle=f"round,pad=0,rounding_size={r}",
                                         mutation_aspect=1, fc="white", ec="k", lw=0.8))
@@ -187,14 +193,34 @@ def main():
         ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
         ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
         ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
-        ax.axhline(0, color="k", lw=0.6, ls="--")
-        ax.text(-147, 0.4, "seam", fontsize=8)
+        ax.axhline(bi.SEAM, color="k", lw=0.6, ls="--")
+        ax.text(-147, bi.SEAM + 0.4, "seam (straight)", fontsize=8)
         ax.text(-147, -15.1, "front face", fontsize=8)
         ax.text(-147, top - 1.6, "back", fontsize=8)
         ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
-        ax.set_title(f"{name}: seam vents (black, half in each part) and new vents in the front cover (red)", fontsize=11)
+        ax.set_title(f"{name}: AirGradient's vents (black) and the added vents (red), all in the front cover now", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
-    print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png")
+    # Dust tray: section through a top vent pair
+    yc = sum(bi.SEAM_SLOTS[0]) / 2
+    fig, ax = plt.subplots(figsize=(9, 6), dpi=110)
+    for man, col in ((bi.front_cover(), COL["Front cover"]), (back, COL["Back case"])):
+        T = bi.tris_of(man ^ bi.box(-80, 80, yc - 0.05, yc + 0.05, -20, 12))
+        ax.add_collection(PolyCollection(np.stack([T[..., 2], -T[..., 0]], -1), fc=col, ec=col))
+    tr = bi.TRAY
+    xt = bi.TOP_IN + tr["gap"]
+    for z in (-7.5, -1.0):
+        ax.annotate("", (z, -xt + 0.3), (z, -bi.TOP_IN + bi.WALL + 3), arrowprops=dict(arrowstyle="->", color="#BA7517", lw=1.4))
+    ym = -(bi.TOP_IN + tr["gap"] / 2 + 0.3)
+    ax.plot([4.0, 4.0, 1.0, 1.0], [-xt - 6, ym, ym, -bi.TOP_IN + 0.5], color="#1D9E75", lw=1.4)
+    ax.annotate("", (1.0, -bi.TOP_IN + bi.WALL + 2.5), (1.0, -bi.TOP_IN + 0.4), arrowprops=dict(arrowstyle="->", color="#1D9E75", lw=1.4))
+    ax.text(-15, -bi.TOP_IN + bi.WALL + 3.6, "dust falling in (amber) lands on the tray", color="#854F0B", fontsize=9)
+    ax.text(-15, -xt - 4.2, f"tray {tr['t']} mm, {tr['gap']} mm under the top wall, on the front face;\n"
+            "air (green) goes round its ends and over its back edge", color="#0F6E56", fontsize=9, va="top")
+    ax.set_xlim(-17, 11); ax.set_ylim(-bi.TOP_IN - 16, -bi.TOP_IN + bi.WALL + 6); ax.set_aspect("equal")
+    ax.set_xlabel("mm (left = front face, right = back)"); ax.set_ylabel("mm (up)"); ax.grid(True, lw=0.3)
+    ax.set_title("Section through a top vent pair: dust tray under the vents", fontsize=11)
+    fig.tight_layout(); fig.savefig(DOCS / "dust-tray.png", facecolor="white"); plt.close(fig)
+    print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png", DOCS / "dust-tray.png")
 
 
 if __name__ == "__main__":
