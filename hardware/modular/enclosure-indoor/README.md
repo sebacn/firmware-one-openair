@@ -67,12 +67,13 @@ SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that p
 
 ## Regenerating
 
-From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip install manifold3d`):
+From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip install manifold3d`). `render_3d.py` also needs Pillow and Playwright with Chromium (`pip install playwright`, then `playwright install chromium`), and network access to load three.js:
 
 ```
 python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
-python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/assembly.png, layout.png, back-case.png, vents.png
+python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
+python3 hardware/modular/enclosure-indoor/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
 ```
 
 Positions, clearances, opening sizes, the back's height and thickness, and the keyhole are named constants at the top of `build_indoor.py`.

@@ -5,8 +5,9 @@ Run from the repository root (it rebuilds the parts):
 
     python3 hardware/modular/enclosure-indoor/tools/render_indoor.py
 
-Writes docs/assembly.png (3D views), docs/layout.png (plan of the modules on
-the front cover) and docs/back-case.png (outside of the back case). Views are as the monitor hangs on the wall.
+Writes docs/layout.png (plan of the modules on the front cover),
+docs/back-case.png (back case, outside and section) and docs/vents.png. The
+3D sheet docs/assembly.png comes from render_3d.py. Views are as the monitor hangs on the wall.
 """
 from __future__ import annotations
 
@@ -71,25 +72,7 @@ def draw(ax, objs, elev, azim, title, alpha=None, offset=None):
 def main():
     DOCS.mkdir(parents=True, exist_ok=True)
     r = bi.main()
-    case = [("Front cover", hang(r["cover"])), ("Back case", hang(r["back"]))]
     inner = [(n, hang(t)) for n, t in r["mods"]]
-    keys = ["SPS30", "SHT45", "SGP41", "SCD41", "MCU", "OLED", "Front cover", "Back case"]
-    legend = [Rectangle((0, 0), 1, 1, fc=COL[k]) for k in keys]
-
-    fig = plt.figure(figsize=(18, 11), dpi=100)
-    draw(fig.add_subplot(2, 3, 1), case, 18, -62, "Closed, front")
-    draw(fig.add_subplot(2, 3, 2), case, -80, -100, "From below: seam vents, new vents and the USB opening")
-    draw(fig.add_subplot(2, 3, 3), [("Front cover", hang(r["cover"]))] + inner, 0, -90,
-         "Front, cover see-through", alpha={"Front cover": 0.22})
-    draw(fig.add_subplot(2, 3, 4), [("Front cover", hang(r["cover"]))] + inner, 22, 118,
-         "Back case removed: modules on the front cover")
-    ex = {"Back case": (0, 45, 0)}
-    draw(fig.add_subplot(2, 3, 5), case + inner, 14, 150, "Exploded, from behind", offset=ex)
-    draw(fig.add_subplot(2, 3, 6), [("Back case", hang(r["back"]))], 0, 89.999, "Slim back case, outside: flat back, one keyhole")
-    fig.legend(legend, [NAMES.get(k, k) for k in keys], loc="lower center", ncol=8, fontsize=9, frameon=False)
-    fig.suptitle("Modular indoor monitor: two-part enclosure from AirGradient's DIY PRO, modules on the front cover", fontsize=14)
-    fig.tight_layout(rect=(0, 0.04, 1, 0.95))
-    fig.savefig(DOCS / "assembly.png", facecolor="white"); plt.close(fig)
 
     # Plan, looking at the inside of the front cover (back case off). In this view right = +y, up = -x.
     fig, ax = plt.subplots(figsize=(13, 13), dpi=100)
@@ -190,7 +173,7 @@ def main():
         ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
         ax.set_title(f"{name}: seam vents (black, half in each part) and new vents in the front cover (red)", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
-    print("wrote", DOCS / "assembly.png", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png")
+    print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png")
 
 
 if __name__ == "__main__":
