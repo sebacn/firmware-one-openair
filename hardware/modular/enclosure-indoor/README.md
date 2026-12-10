@@ -2,7 +2,7 @@
 
 **[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/)**
 
-The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module clips onto the inside of the front cover, and the back case is a plain lid that hangs on one keyhole. The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
+The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module clips onto the inside of the front cover, and the back case is a slim, flat lid that hangs on one keyhole. The whole enclosure is 131 × 131 × 21 mm (AirGradient's is 36 mm deep). The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
 
 **Status: concept for review.** Not printed or fitted yet.
 
@@ -21,16 +21,18 @@ The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT4
 | Part | File | Size | Print |
 | --- | --- | --- | --- |
 | Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with corner clips for every module on its inside face, and a USB opening in the bottom seam vent | 131.2 × 131.2 × 16.8 mm | Front face on the bed, clips up, no supports |
-| Back case | [`stl/back-case.stl`](stl/back-case.stl): AirGradient's Lower Case with the cable box hole closed, three of the four keyholes filled (only the top one is left), and the cable groove kept only from the bottom edge | 131.2 × 131.2 × 21.7 mm | Outer face on the bed, as exported |
+| Back case | [`stl/back-case.stl`](stl/back-case.stl): slim lid. AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses) and closed with a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 131.2 × 7.6 mm | Outer (flat) face on the bed, as exported |
 | Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (both parts with module outlines), [`stl/assembly-open.stl`](stl/assembly-open.stl) (front cover with module outlines) | | View only |
 
-The carrier plate and the cable box of the first version are gone. The front and back are screwed together with the DIY PRO's four corner screws, as before.
+The carrier plate and the cable box of the first version are gone. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
+
+![Back case](docs/back-case.png)
 
 ## Layout
 
 ![Layout](docs/layout.png)
 
-The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. All modules sit on the inside of the front cover, with their sensors facing the back case.
+The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. The vents AirGradient had higher up in the back case's top and bottom walls are gone with the slimmer back; the seam vents (four each side, about 20 × 4 mm) remain. All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |
 | --- | --- | --- |
@@ -45,14 +47,15 @@ SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that p
 ## Checks
 
 - **Fit:** both parts and the module outlines were voxelized at 0.4 mm in their assembled positions. Nothing overlaps. The clips were also checked exactly against each module: they don't intrude into any board. The closest gap to the back case is the SPS30, about 1.2 mm.
-- **Back case changes:** compared with AirGradient's Lower Case, material is added only in the outer wall (z 14 to 20.6 mm), where the keyholes, the cable box hole and the top half of the cable groove were. Nothing is added inside the case.
+- **Back case:** the modules' highest point (the SPS30 clips) is 1.8 mm below the inside of the flat back. The keyhole has a closed pocket inside for the screw head, so the screw doesn't reach into the case.
 - **Mesh:** each part is one closed manifold mesh, built with [manifold3d](https://github.com/elalish/manifold).
 
 ## Before you print
 
 - **USB plug:** the opening is 12 mm wide and 8.6 mm tall in total. It extends the bottom seam vent, 6.6 mm into the front cover. Micro-USB plugs with an overmould up to about 11 × 8 mm fit. Check that your LOLIN32's USB socket is centred on the board's end, as drawn; if it isn't, change `MCU_USB` and `USB_CUT` in [`tools/build_indoor.py`](tools/build_indoor.py).
 - **Board sizes:** the clips allow 0.3 mm around each board. Measure your modules and change `MODULES` if they differ.
-- **Keyhole:** with one keyhole the monitor can swing a little on its screw. If that bothers you, keep a second keyhole by changing `KEEP_KEYHOLE`, or add a small foam pad at the bottom of the back.
+- **Keyhole:** for a pan-head wall screw with a head up to 8.5 mm and a shank up to 4 mm; the pocket behind it is 3.5 mm deep. With one keyhole the monitor can swing a little on its screw: a small foam pad at the bottom of the back stops it.
+- **Case screws:** M2, countersunk, 8–10 mm long, into the front cover's 1.35 mm pilot holes. AirGradient's own screws are pan-head; with those the heads stand 1–2 mm proud of the back.
 - **OLED:** the window and glass pocket are AirGradient's, made for the DIY PRO's 1.3" OLED. Check that your module's PCB size matches the clips.
 - **Not yet printed or fitted.**
 
@@ -66,11 +69,11 @@ From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip 
 
 ```
 python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
-python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/assembly.png, docs/layout.png
+python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/assembly.png, layout.png, back-case.png
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
 ```
 
-Positions, clearances, opening sizes and which keyhole to keep are named constants at the top of `build_indoor.py`.
+Positions, clearances, opening sizes, the back's height and thickness, and the keyhole are named constants at the top of `build_indoor.py`.
 
 ## `base/` — AirGradient DIY PRO enclosure, unmodified
 

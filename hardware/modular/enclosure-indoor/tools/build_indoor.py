@@ -10,9 +10,9 @@ hardware/modular/enclosure-indoor/:
 
     stl/front-cover.stl     AirGradient's Upper Case with a USB opening and
                             clips for every module on its inside face
-    stl/back-case.stl       AirGradient's Lower Case with the cable box hole
-                            closed, only the top keyhole and only the
-                            bottom half of the cable groove
+    stl/back-case.stl       slim back case: AirGradient's Lower Case cut just
+                            above the seam and closed with a flat 2.5 mm back
+                            that runs out to the outer edges; one keyhole
     stl/assembly.stl        both parts with module outlines
     stl/assembly-open.stl   the front cover with module outlines
 
@@ -20,7 +20,7 @@ There are two parts: no carrier plate and no cable box.
 
 Coordinates are the base STLs' own axes, in which the parts are assembled.
 The front cover's outer face is z = -15.6 and its inner face z = -13.0; the
-back case's outer face is z = +20.6. Hanging on the wall, -x points up and
+two parts meet at z = 0, and the slim back case's outer face is z = +5.5. Hanging on the wall, -x points up and
 +x down (the keyhole opens toward -x), and -z faces the room.
 
 Layout (x down / y across, as seen from the back with the back case off):
@@ -51,12 +51,16 @@ BACK = "Lower Case 11AUG22.stl"
 FACE = -13.0                                          # front cover's inside face: modules sit on it
 STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, kept
 WINDOW_POCKET = dict(x0=23.5, x1=47.5, y0=-119.0, y1=-81.5)     # display glass recess in the front
-BACK_OUTER = 20.6                                     # back case outer face
-KEYHOLES = {"top": (-39.2, -82.5), "bottom": (43.8, -82.5), "side 1": (2.3, -52.5), "side 2": (2.3, -112.5)}
-KEEP_KEYHOLE = "top"
-CABLE_HOLE = dict(x0=-31.0, x1=13.5, y0=-104.6, y1=-60.4)     # opening for the cable box, closed here
-GROOVE_TOP_X = -37.0          # cable groove: filled where x < this (the branch to the top edge)
-GROOVE_EDGE_X = -56.0         # ... and x > this, short of the case screw hole at the edge
+CASE_SCREWS = [(-59.51, -52.5), (59.49, -52.5), (-59.51, -112.5), (59.49, -112.5)]   # front cover posts, 1.35 mm pilots
+
+# ---------------------------------------------------------------- slim back case
+BACK_CUT = 3.0                # keep AirGradient's Lower Case below this: the seam, its vents and screw bosses
+BACK_T = 2.5                  # flat back plate on top, out to the outer edges: outer face at z = 5.5
+SCREW_R = 1.2                 # M2 clearance (AirGradient's case screws), countersunk from the back
+SCREW_HEAD_R = 2.1
+KEYHOLE = dict(x=-35.5, y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)  # slot runs up (toward -x)
+KEYHOLE_POCKET = dict(x0=-50.0, x1=-29.5, y0=-88.0, y1=-77.0, z0=-0.5)   # room for the screw head inside
+KEYHOLE_WALL = 1.6
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 
@@ -155,23 +159,32 @@ def front_cover():
 
 
 def back_case():
-    """AirGradient's Lower Case with three keyholes, the cable box hole and the top groove filled."""
-    case = to_manifold(load_stl(BASE / BACK))
-    hull = case.hull()
-    recess = hull.slice(BACK_OUTER - 1.2) - case.slice(BACK_OUTER - 1.2)   # pockets in the outer face
-    fills = []
-    for name, (kx, ky) in KEYHOLES.items():
-        if name == KEEP_KEYHOLE:
-            continue
-        sel = m3.CrossSection.square([20.0, 20.0]).translate([kx - 10.0, ky - 10.0])
-        fills.append((recess ^ sel).offset(0.4, m3.JoinType.Miter).extrude(BACK_OUTER - 14.3).translate([0, 0, 14.3]))
-    h = CABLE_HOLE
-    sel = m3.CrossSection.square([h["x1"] - h["x0"], h["y1"] - h["y0"]]).translate([h["x0"], h["y0"]])
-    fills.append((recess ^ sel).offset(0.4, m3.JoinType.Miter).extrude(BACK_OUTER - 17.8).translate([0, 0, 17.8]))
-    sel = m3.CrossSection.square([GROOVE_TOP_X - GROOVE_EDGE_X, 30.0]).translate([GROOVE_EDGE_X, -125.0])
-    fills.append((recess ^ sel).offset(0.4, m3.JoinType.Miter).extrude(BACK_OUTER - 15.3).translate([0, 0, 15.3]))
-    fill = m3.Manifold.batch_boolean(fills, m3.OpType.Add) ^ hull
-    return case + fill
+    """Slim back case: AirGradient's Lower Case below z = BACK_CUT, closed by a flat back plate.
+
+    The seam with the front cover, its vents and the screw bosses are AirGradient's. The plate covers
+    the whole outline at the seam, so the back is flat out to straight outer edges. One keyhole at the
+    top, with a closed pocket inside for the screw head; four countersunk M2 holes for the case screws.
+    """
+    lower = to_manifold(load_stl(BASE / BACK))
+    keep = lower ^ box(-80, 80, -170, 10, -5, BACK_CUT)
+    outline = lower.slice(BACK_CUT - 0.5)
+    outline = m3.CrossSection.hull(outline)                      # outer outline at the seam, no holes
+    top = BACK_CUT + BACK_T
+    plate = outline.extrude(BACK_T + 0.2).translate([0, 0, BACK_CUT - 0.2])
+    p, w = KEYHOLE_POCKET, KEYHOLE_WALL
+    boss = box(p["x0"] - w, p["x1"] + w, p["y0"] - w, p["y1"] + w, p["z0"] - w, BACK_CUT)
+    case = m3.Manifold.batch_boolean([keep, plate, boss], m3.OpType.Add)
+    k = KEYHOLE
+    key = (m3.CrossSection.circle(k["head_r"], 64).translate([k["x"], k["y"]])
+           + m3.CrossSection.square([k["slot_l"], k["slot_w"]]).translate([k["x"] - k["slot_l"], k["y"] - k["slot_w"] / 2])
+           + m3.CrossSection.circle(k["slot_w"] / 2, 32).translate([k["x"] - k["slot_l"], k["y"]]))
+    cuts = [key.extrude(BACK_T + 1).translate([0, 0, BACK_CUT - 0.5]),
+            box(p["x0"], p["x1"], p["y0"], p["y1"], p["z0"], BACK_CUT + 0.01)]
+    for sx, sy in CASE_SCREWS:
+        cuts.append(m3.Manifold.cylinder(top + 5, SCREW_R, SCREW_R, 32).translate([sx, sy, -5]))
+        cuts.append(m3.Manifold.cylinder(SCREW_HEAD_R - SCREW_R + 0.01, SCREW_R, SCREW_HEAD_R + 0.01, 48)
+                    .translate([sx, sy, top - (SCREW_HEAD_R - SCREW_R)]))
+    return case - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
 
 
 def module_outlines():

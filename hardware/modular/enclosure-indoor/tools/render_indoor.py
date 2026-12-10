@@ -85,7 +85,7 @@ def main():
          "Back case removed: modules on the front cover")
     ex = {"Back case": (0, 45, 0)}
     draw(fig.add_subplot(2, 3, 5), case + inner, 14, 150, "Exploded, from behind", offset=ex)
-    draw(fig.add_subplot(2, 3, 6), [("Back case", hang(r["back"]))], 0, 89.999, "Back case, outside: top keyhole only, hole closed")
+    draw(fig.add_subplot(2, 3, 6), [("Back case", hang(r["back"]))], 0, 89.999, "Slim back case, outside: flat back, one keyhole")
     fig.legend(legend, [NAMES.get(k, k) for k in keys], loc="lower center", ncol=8, fontsize=9, frameon=False)
     fig.suptitle("Modular indoor monitor: two-part enclosure from AirGradient's DIY PRO, modules on the front cover", fontsize=14)
     fig.tight_layout(rect=(0, 0.04, 1, 0.95))
@@ -115,7 +115,52 @@ def main():
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
                  "mirrored left-right against the front", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "layout.png", facecolor="white"); plt.close(fig)
-    print("wrote", DOCS / "assembly.png", DOCS / "layout.png")
+    # Back case drawing: outside (as you hang it) and a section through the keyhole
+    import manifold3d as m3
+    from matplotlib.patches import Polygon as Poly
+    back = bi.back_case()
+    top = bi.BACK_CUT + bi.BACK_T
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(17, 9), dpi=100, gridspec_kw=dict(width_ratios=[1.25, 1]))
+    def outline(sec, ax, tf, **kw):
+        for poly in sec.to_polygons():
+            q = np.asarray(poly)
+            ax.add_patch(Poly(tf(q), closed=True, **kw))
+    view = lambda q: np.c_[q[:, 1], -q[:, 0]]    # from behind: right = +y, up = -x
+    outline(back.slice(top - 0.05), ax, view, fc=COL["Back case"], ec="k", lw=0.8)
+    outline(back.slice(bi.BACK_CUT + 0.3), ax, view, fc="none", ec="#555", lw=0.6, ls=":")
+    k = bi.KEYHOLE
+    bb = back.bounding_box()
+    x0, y0, x1, y1 = bb[0], bb[1], bb[3], bb[4]
+    ax.annotate("", (y0, -x0 + 4), (y1, -x0 + 4), arrowprops=dict(arrowstyle="<->"))
+    ax.text((y0 + y1) / 2, -x0 + 6, f"{y1 - y0:.1f}", ha="center")
+    ax.annotate("", (y0 - 4, -x0), (y0 - 4, -x1), arrowprops=dict(arrowstyle="<->"))
+    ax.text(y0 - 6, 0, f"{x1 - x0:.1f}", rotation=90, va="center", ha="right")
+    ax.annotate("", (k["y"] + 12, -x0), (k["y"] + 12, -k["x"]), arrowprops=dict(arrowstyle="<->", color="r"))
+    ax.text(k["y"] + 13, (-x0 - k["x"]) / 2, f"{k['x'] - x0:.1f}", color="r", va="center")
+    ax.text(k["y"], -k["x"] - 8, f"keyhole: head Ø{2 * k['head_r']:.0f}, slot {k['slot_w']:.1f} wide,\n"
+            f"{k['slot_l']:.1f} up; centred left-right", ha="center", va="top", color="r", fontsize=9)
+    for sx, sy in bi.CASE_SCREWS:
+        ax.add_patch(plt.Circle((sy, -sx), bi.SCREW_HEAD_R, fc="none", ec="b", lw=0.8))
+    ax.text(bi.CASE_SCREWS[1][1], -bi.CASE_SCREWS[1][0] + 5, "4× M2 countersunk\n(AirGradient's case screws)",
+            ha="center", va="bottom", color="b", fontsize=9)
+    ax.add_patch(FancyArrow(y0 + 8, 30, 0, 14, width=1.2, head_width=4, color="k"))
+    ax.text(y0 + 12, 36, "UP", weight="bold")
+    ax.set_aspect("equal"); ax.set_xlim(y0 - 14, y1 + 6); ax.set_ylim(-x1 - 6, -x0 + 12); ax.axis("off")
+    ax.set_title("Back case from behind (wall side): flat back, straight outer edges", fontsize=11)
+    # section at y = keyhole y, x across (up = -x to the left)
+    T = bi.tris_of(back ^ bi.box(-80, 80, k["y"] - 0.05, k["y"] + 0.05, -10, 10))
+    ax2.add_collection(PolyCollection(np.stack([T[..., 0], T[..., 2]], -1), fc=COL["Back case"], ec=COL["Back case"]))
+    Tf = bi.tris_of(bi.front_cover() ^ bi.box(-80, 80, k["y"] - 0.05, k["y"] + 0.05, -20, 10))
+    ax2.add_collection(PolyCollection(np.stack([Tf[..., 0], Tf[..., 2]], -1), fc=COL["Front cover"], ec=COL["Front cover"]))
+    ax2.text(0, -14.8, "front cover", ha="center", fontsize=8)
+    ax2.set_xlim(-70, 70); ax2.set_ylim(-16.5, 9); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
+    ax2.axhline(0, color="k", lw=0.6, ls="--"); ax2.text(-69, 0.3, "seam with the front cover", fontsize=8)
+    ax2.axhline(top, color="k", lw=0.6); ax2.text(-69, top + 0.3, f"back, z = {top:.1f} (on the wall)", fontsize=8)
+    ax2.set_xlabel("mm (left = top of the monitor)"); ax2.set_ylabel("mm")
+    ax2.set_title(f"Section through the keyhole: back case {top:.1f} mm from the seam, back wall {bi.BACK_T} mm;\n"
+                  f"whole enclosure {top + 15.6:.1f} mm deep", fontsize=11)
+    fig.tight_layout(); fig.savefig(DOCS / "back-case.png", facecolor="white"); plt.close(fig)
+    print("wrote", DOCS / "assembly.png", DOCS / "layout.png", DOCS / "back-case.png")
 
 
 if __name__ == "__main__":
