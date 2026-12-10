@@ -520,6 +520,71 @@ def back_case():
     return m3.Manifold.batch_boolean([keep, pocket, lip], m3.OpType.Add)
 
 
+SPS30_COLORS = dict(lid="#7ab929", base="#2b2d31", metal="#c2c6cb", label="#f3f3ef", dark="#1b1c1f",
+                    connector="#ebe6d8", screw="#9aa0a6")
+
+
+def sps30_model():
+    """A detailed SPS30 after Sensirion's datasheet (fig. 7): 40.6 x 40.6 x 12.2 body, green lid and black base,
+    metal opening face with the inlet and outlet slits, the fixation clip, latch windows, the label with a QR
+    pattern, the lid screw, the logo plate, and the JST ZHR-5 socket in the opposite face. Built in its own
+    frame (w from the opening face, a from the inlet end, h from the lid) and placed at MODULES["SPS30"].
+    Returns {colour key: Manifold} in model coordinates."""
+    L, T = 40.6, 12.2
+    lb = box
+    body = rounded_rect(0, L, 0, L, 1.0).extrude(T)
+    H_SPLIT, M_TOP = 7.4, 2.6
+    metal = body ^ lb(0, 0.5, 0, L, M_TOP, T)
+    lid = (body ^ lb(-1, L + 1, -1, L + 1, 0, H_SPLIT)) - metal
+    base = (body ^ lb(-1, L + 1, -1, L + 1, H_SPLIT, T)) - metal
+    dark, label, conn, screw, cuts = [], [], [], [], []
+    slits = [(*SPS30_PORTS["outlet"], 4.8, 6.4), (*SPS30_PORTS["outlet"], 7.95, 9.55),
+             (*SPS30_PORTS["inlet"], 7.2, 8.5), (*SPS30_PORTS["inlet"], 9.4, 10.7)]
+    for a0, a1, h0, h1 in slits:                       # recessed slits, dark at the bottom
+        cuts.append(lb(-0.1, 3.0, a0, a1, h0, h1))
+        dark.append(lb(2.6, 3.0, a0, a1, h0, h1))
+    for a in (2.2, 17.3, 25.0, 35.3):                  # latch windows, both faces
+        cuts.append(lb(-0.1, 0.6, a - 0.65, a + 0.65, 1.0, 2.3))
+        cuts.append(lb(L - 0.6, L + 0.1, a - 0.65, a + 0.65, 1.0, 2.3))
+    c0, c1, ch0, ch1 = 27.4, 38.2, 4.6, 8.6            # JST ZHR-5 socket opening in the far face
+    cuts.append(lb(L - 4.0, L + 0.1, c0, c1, ch0, ch1))
+    housing = lb(L - 4.0, L - 0.3, c0 + 0.2, c1 - 0.2, ch0 + 0.2, ch1 - 0.2)
+    cavity = lb(L - 2.6, L, c0 + 0.9, c1 - 0.9, ch0 + 0.8, ch1 - 0.8)
+    conn.append(housing - cavity)
+    dark.append(lb(L - 2.65, L - 2.55, c0 + 0.9, c1 - 0.9, ch0 + 0.8, ch1 - 0.8))
+    screw += [lb(L - 2.55, L - 1.2, 32.8 + (i - 2) * 1.5 - 0.25, 32.8 + (i - 2) * 1.5 + 0.25, 6.35, 6.85) for i in range(5)]
+    # lid face (h = 0): dark panel under the label, the label with a QR pattern and text lines, screw, logo plate
+    cuts += [lb(0.8, 19.0, 26.0, 39.8, -0.1, 0.3), lb(0.8, 14.0, 20.0, 26.0, -0.1, 0.3)]
+    dark += [lb(0.8, 19.0, 26.0, 39.8, -0.02, 0.3), lb(0.8, 14.0, 20.0, 26.0, -0.02, 0.3)]
+    label.append(lb(1.4, 14.6, 21.0, 39.2, -0.12, -0.01))
+    rng = np.random.default_rng(30)
+    cell = 0.75
+    for i in range(8):
+        for j in range(8):
+            finder = (i < 2 and j < 2) or (i < 2 and j > 5) or (i > 5 and j < 2)
+            if finder or rng.random() < 0.45:
+                dark.append(lb(7.4 + i * cell, 7.4 + (i + 1) * cell, 21.6 + j * cell, 21.6 + (j + 1) * cell, -0.17, -0.11))
+    for w0, a1 in ((2.2, 35.0), (3.8, 34.0), (5.4, 35.2), (7.4, 38.6), (9.2, 38.0)):
+        dark.append(lb(w0, w0 + 0.9, 30.0 if w0 < 7 else 31.0, a1, -0.17, -0.11))
+    screw.append(m3.Manifold.cylinder(0.25, 1.5, 1.5, 32).translate([20.3, 21.1, -0.2]))
+    dark.append(lb(20.2, 20.4, 20.0, 22.2, -0.25, -0.18))
+    logo = rounded_rect(31.7, 36.4, 6.2, 30.1, 1.2).extrude(0.1).translate([0, 0, -0.1])
+    inner = rounded_rect(32.2, 35.9, 6.7, 29.6, 0.9)
+    dark.append(logo - inner.extrude(0.3).translate([0, 0, -0.2]))
+    label.append(inner.extrude(0.06).translate([0, 0, -0.06]))
+    f = SPS30_FIX_CLIP                                  # fixation clip on the opening face, at the lid edge
+    clip = lb(-f["proud"], 0.01, f["d"][0], f["d"][1], 0, f["depth"])
+    cut = m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
+    darkm = m3.Manifold.batch_boolean(dark, m3.OpType.Add)
+    parts = dict(lid=(lid - cut) + clip, base=base - cut, metal=metal - cut, dark=darkm,
+                 label=m3.Manifold.batch_boolean(label, m3.OpType.Add) - darkm,
+                 connector=m3.Manifold.batch_boolean(conn, m3.OpType.Add),
+                 screw=m3.Manifold.batch_boolean(screw, m3.OpType.Add) - darkm)
+    v = MODULES["SPS30"]
+    place = lambda m: m.mirror([1, 0, 0]).translate([v["x1"], v["y0"], FACE + v["shelf"]])
+    return {k: place(m) for k, m in parts.items() if not m.is_empty()}
+
+
 def module_outlines():
     """Simple solids standing in for the modules (not models of the real boards)."""
     out = []
@@ -533,8 +598,7 @@ def module_outlines():
             body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - 0.6, v["y0"] + 5.0,
                             z + 1.6, z + 1.6 + u["h"]))                                          # micro-USB
         if name == "SPS30":
-            f = SPS30_FIX_CLIP
-            body.append(box(v["x1"] - 0.01, v["x1"] + f["proud"], v["y0"] + f["d"][0], v["y0"] + f["d"][1], z, z + f["depth"]))
+            body = list(sps30_model().values())
         if name == "OLED":
             p = WINDOW_POCKET
             yc = (p["y0"] + p["y1"]) / 2
@@ -573,6 +637,8 @@ def main():
     bk = np.stack([bk[..., 0], -bk[..., 1], -bk[..., 2]], -1)       # 180 deg about x: outer face down
     bk[..., 2] -= bk[..., 2].min()
     save_stl(OUT / "back-case.stl", bk, "Indoor back case, from AirGradient DIY PRO Lower Case")
+    sps = np.vstack([tris_of(m) for m in sps30_model().values()])
+    save_stl(OUT / "sps30.stl", sps, "Sensirion SPS30 after the datasheet outline, in its place in the enclosure")
     save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t] + [t for _, t in mods]), "Modular indoor assembly")
     save_stl(OUT / "assembly-open.stl", np.vstack([cover_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")

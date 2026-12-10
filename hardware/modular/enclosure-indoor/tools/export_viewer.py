@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_indoor as bi  # noqa: E402
 
 OUT = bi.ENC / "viewer"
-COLORS = {"front": "#d8d2c4", "back": "#b8bec8", "sps30": "#2e9e99",
+COLORS = {"front": "#d8d2c4", "back": "#b8bec8", "sps30": "#7ab929",
           "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247"}
 
 
@@ -42,7 +42,7 @@ def pack(t, centre):
 
 def main():
     r = bi.main()
-    keys = {"SPS30": ("sps30", "SPS30 particle sensor, inlet/outlet toward the bottom vents"),
+    keys = {"SPS30": ("sps30", "SPS30 particle sensor (datasheet model), inlet and outlet facing the bottom-wall chambers"),
             "SHT45": ("sht45", "SHT45 temperature / humidity"), "SGP41": ("sgp41", "SGP41 VOC / NOx"),
             "SCD41": ("scd41", "SCD41 CO2"), "MCU": ("mcu", "LOLIN32, USB at the bottom (outline)"),
             "OLED": ("oled", "Optional 1.3\" OLED in the front window (outline)")}
@@ -50,13 +50,18 @@ def main():
              ("back", "Back case: AirGradient DIY PRO, hole closed, top keyhole only", "back", r["back"])]
     for name, t in r["mods"]:
         k, label = keys[name]
+        if name == "SPS30":                    # the detailed model, one mesh per colour
+            for part, man in bi.sps30_model().items():
+                items.append((k, label, "mods", bi.tris_of(man), bi.SPS30_COLORS[part], 0.55 if part == "metal" else 0.0))
+            continue
         items.append((k, label, "mods", t))
-    allv = np.concatenate([to_three(t).reshape(-1, 3) for *_, t in items])
+    items = [it if len(it) == 6 else (*it, COLORS[it[0]], 0.0) for it in items]
+    allv = np.concatenate([to_three(it[3]).reshape(-1, 3) for it in items])
     centre = (allv.min(0) + allv.max(0)) / 2
     parts = []
-    for key, label, group, t in items:
+    for key, label, group, t, color, metal in items:
         p = pack(to_three(t), centre)
-        p.update(key=key, label=label, group=group, color=COLORS[key], opacity=1.0, metal=0.0)
+        p.update(key=key, label=label, group=group, color=color, opacity=1.0, metal=metal)
         parts.append(p)
         print(f"{key:7s} {p['tris']:7d} tris")
     lo, hi = allv.min(0) - centre, allv.max(0) - centre
