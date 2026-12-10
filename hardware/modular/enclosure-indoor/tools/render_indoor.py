@@ -5,8 +5,9 @@ Run from the repository root (it rebuilds the parts):
 
     python3 hardware/modular/enclosure-indoor/tools/render_indoor.py
 
-Writes docs/assembly.png (3D views) and docs/layout.png (plan of the carrier
-plate with the modules). Views are as the monitor hangs on the wall.
+Writes docs/layout.png (plan of the modules on the front cover),
+docs/back-case.png (back case, outside and section) and docs/vents.png. The
+3D sheet docs/assembly.png comes from render_3d.py. Views are as the monitor hangs on the wall.
 """
 from __future__ import annotations
 
@@ -25,8 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_indoor as bi  # noqa: E402
 
 DOCS = bi.ENC / "docs"
-COL = {"Front cover": (0.85, 0.82, 0.77), "Back case": (0.79, 0.78, 0.74), "Cable box": (0.73, 0.71, 0.67),
-       "Carrier plate": (0.60, 0.64, 0.68), "SPS30": (0.18, 0.62, 0.60), "SHT45": (0.20, 0.45, 0.85),
+COL = {"Front cover": (0.80, 0.78, 0.74), "Back case": (0.72, 0.74, 0.78), "SPS30": (0.18, 0.62, 0.60), "SHT45": (0.20, 0.45, 0.85),
        "SGP41": (0.55, 0.35, 0.80), "SCD41": (0.20, 0.65, 0.30), "MCU": (0.85, 0.35, 0.25), "OLED": (0.25, 0.25, 0.27)}
 NAMES = {"MCU": "LOLIN32", "OLED": "OLED (optional)"}
 
@@ -72,27 +72,9 @@ def draw(ax, objs, elev, azim, title, alpha=None, offset=None):
 def main():
     DOCS.mkdir(parents=True, exist_ok=True)
     r = bi.main()
-    case = [("Front cover", hang(r["cover"])), ("Back case", hang(r["back"])), ("Cable box", hang(r["cable"]))]
-    inner = [("Carrier plate", hang(r["plate"]))] + [(n, hang(t)) for n, t in r["mods"]]
-    keys = ["SPS30", "SHT45", "SGP41", "SCD41", "MCU", "OLED", "Carrier plate", "Front cover", "Back case"]
-    legend = [Rectangle((0, 0), 1, 1, fc=COL[k]) for k in keys]
+    inner = [(n, hang(t)) for n, t in r["mods"]]
 
-    fig = plt.figure(figsize=(18, 11), dpi=100)
-    draw(fig.add_subplot(2, 3, 1), case, 18, -62, "Closed, front")
-    draw(fig.add_subplot(2, 3, 2), case, -80, -100, "From below: USB opening in the bottom seam vents")
-    draw(fig.add_subplot(2, 3, 3), [("Front cover", hang(r["cover"]))] + inner, 0, -90,
-         "Front, cover see-through", alpha={"Front cover": 0.22})
-    draw(fig.add_subplot(2, 3, 4), [("Front cover", hang(r["cover"]))] + inner, 22, 118,
-         "Back case removed: modules on the carrier plate")
-    ex = {"Front cover": (0, -45, 0), "OLED": (0, -25, 0), "Carrier plate": (0, -8, 0),
-          "Back case": (0, 40, 0), "Cable box": (0, 40, 0)}
-    draw(fig.add_subplot(2, 3, (5, 6)), case + inner, 12, -28, "Exploded", offset=ex)
-    fig.legend(legend, [NAMES.get(k, k) for k in keys], loc="lower center", ncol=9, fontsize=9, frameon=False)
-    fig.suptitle("Modular indoor monitor: AirGradient DIY PRO enclosure with a carrier plate", fontsize=14)
-    fig.tight_layout(rect=(0, 0.04, 1, 0.95))
-    fig.savefig(DOCS / "assembly.png", facecolor="white"); plt.close(fig)
-
-    # Plan, looking at the back of the carrier plate (back case off). In this view right = +y, up = -x.
+    # Plan, looking at the inside of the front cover (back case off). In this view right = +y, up = -x.
     fig, ax = plt.subplots(figsize=(13, 13), dpi=100)
     draw(ax, [("Front cover", hang(r["cover"]))] + inner, 0, 89.999, "")
     ax.axis("on"); ax.grid(True, lw=0.3); ax.set_xlabel("mm"); ax.set_ylabel("mm")
@@ -103,8 +85,7 @@ def main():
                 color="white", weight="bold")
     p = bi.WINDOW_POCKET
     ax.add_patch(Rectangle((p["y0"], -p["x1"]), p["y1"] - p["y0"], p["x1"] - p["x0"], fc="none", ec="k", ls="--"))
-    ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "front window (OLED, optional,\nbetween plate and front)",
-            ha="center", va="top", fontsize=8)
+    ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "front window", ha="center", va="top", fontsize=8)
     u = bi.USB_CUT
     ax.add_patch(Rectangle((u["y0"], -64.5), u["y1"] - u["y0"], 2.0, fc="red", ec="red"))
     ax.text((u["y0"] + u["y1"]) / 2, -66.5, "new USB opening", ha="center", va="top", color="red", fontsize=9)
@@ -114,10 +95,85 @@ def main():
     ax.text(-131, 47, "UP", fontsize=11, weight="bold")
     for sx, sy in bi.STANDOFFS:
         ax.plot(sy, -sx, "o", ms=6, mfc="none", mec="k")
-    ax.set_title("Back of the carrier plate (back case removed), as it hangs; the view is mirrored "
-                 "left-right against the front", fontsize=11)
+    ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
+                 "mirrored left-right against the front", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "layout.png", facecolor="white"); plt.close(fig)
-    print("wrote", DOCS / "assembly.png", DOCS / "layout.png")
+    # Back case drawing: outside (as you hang it) and a section through the keyhole
+    import manifold3d as m3
+    from matplotlib.patches import Polygon as Poly
+    back = bi.back_case()
+    top = bi.BACK_CUT + bi.BACK_T
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(17, 9), dpi=100, gridspec_kw=dict(width_ratios=[1.25, 1]))
+    def outline(sec, ax, tf, **kw):
+        for poly in sec.to_polygons():
+            q = np.asarray(poly)
+            ax.add_patch(Poly(tf(q), closed=True, **kw))
+    view = lambda q: np.c_[q[:, 1], -q[:, 0]]    # from behind: right = +y, up = -x
+    outline(back.slice(top - 0.05), ax, view, fc=COL["Back case"], ec="k", lw=0.8)
+    outline(back.slice(bi.BACK_CUT + 0.3), ax, view, fc="none", ec="#555", lw=0.6, ls=":")
+    k = bi.KEYHOLE
+    bb = back.bounding_box()
+    x0, y0, x1, y1 = bb[0], bb[1], bb[3], bb[4]
+    ax.annotate("", (y0, -x0 + 4), (y1, -x0 + 4), arrowprops=dict(arrowstyle="<->"))
+    ax.text((y0 + y1) / 2, -x0 + 6, f"{y1 - y0:.1f}", ha="center")
+    ax.annotate("", (y0 - 4, -x0), (y0 - 4, -x1), arrowprops=dict(arrowstyle="<->"))
+    ax.text(y0 - 6, 0, f"{x1 - x0:.1f}", rotation=90, va="center", ha="right")
+    ax.annotate("", (k["y"] + 12, -x0), (k["y"] + 12, -k["x"]), arrowprops=dict(arrowstyle="<->", color="r"))
+    ax.text(k["y"] + 13, (-x0 - k["x"]) / 2, f"{k['x'] - x0:.1f}", color="r", va="center")
+    ax.text(k["y"], -k["x"] - 8, f"keyhole: head Ø{2 * k['head_r']:.0f}, slot {k['slot_w']:.1f} wide,\n"
+            f"{k['slot_l']:.1f} up; centred left-right", ha="center", va="top", color="r", fontsize=9)
+    for sx, sy in bi.CASE_SCREWS:
+        ax.add_patch(plt.Circle((sy, -sx), bi.SCREW_HEAD_R, fc="none", ec="b", lw=0.8))
+    ax.text(bi.CASE_SCREWS[1][1], -bi.CASE_SCREWS[1][0] + 5, "4× M2 countersunk\n(AirGradient's case screws)",
+            ha="center", va="bottom", color="b", fontsize=9)
+    ax.add_patch(FancyArrow(y0 + 8, 30, 0, 14, width=1.2, head_width=4, color="k"))
+    ax.text(y0 + 12, 36, "UP", weight="bold")
+    ax.set_aspect("equal"); ax.set_xlim(y0 - 14, y1 + 6); ax.set_ylim(-x1 - 6, -x0 + 12); ax.axis("off")
+    ax.set_title("Back case from behind (wall side): flat back, straight outer edges", fontsize=11)
+    # section at y = keyhole y, x across (up = -x to the left)
+    T = bi.tris_of(back ^ bi.box(-80, 80, k["y"] - 0.05, k["y"] + 0.05, -10, 10))
+    ax2.add_collection(PolyCollection(np.stack([T[..., 0], T[..., 2]], -1), fc=COL["Back case"], ec=COL["Back case"]))
+    Tf = bi.tris_of(bi.front_cover() ^ bi.box(-80, 80, k["y"] - 0.05, k["y"] + 0.05, -20, 10))
+    ax2.add_collection(PolyCollection(np.stack([Tf[..., 0], Tf[..., 2]], -1), fc=COL["Front cover"], ec=COL["Front cover"]))
+    ax2.text(0, -14.8, "front cover", ha="center", fontsize=8)
+    ax2.set_xlim(-70, 70); ax2.set_ylim(-16.5, 9); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
+    ax2.axhline(0, color="k", lw=0.6, ls="--"); ax2.text(-69, 0.3, "seam with the front cover", fontsize=8)
+    ax2.axhline(top, color="k", lw=0.6); ax2.text(-69, top + 0.3, f"back, z = {top:.1f} (on the wall)", fontsize=8)
+    ax2.set_xlabel("mm (left = top of the monitor)"); ax2.set_ylabel("mm")
+    ax2.set_title(f"Section through the keyhole: back case {top:.1f} mm from the seam, back wall {bi.BACK_T} mm;\n"
+                  f"whole enclosure {top + 15.6:.1f} mm deep", fontsize=11)
+    fig.tight_layout(); fig.savefig(DOCS / "back-case.png", facecolor="white"); plt.close(fig)
+    # Vents: the top and bottom walls, seen from outside, with the seam vents, the new vents and the USB opening
+    from matplotlib.patches import FancyBboxPatch
+    fig, axs = plt.subplots(2, 1, figsize=(15, 7.5), dpi=100)
+    r = bi.VENT_H / 2
+    for ax, wall, name in ((axs[0], -1, "Top wall, seen from above"), (axs[1], 1, "Bottom wall, seen from below")):
+        sgn = 1 if wall > 0 else -1
+        ax.add_patch(Rectangle((-148.1, -15.6), 131.2, 15.6, fc=COL["Front cover"], ec="k", lw=0.8))
+        ax.add_patch(Rectangle((-148.1, 0), 131.2, top, fc=COL["Back case"], ec="k", lw=0.8))
+        for i, (y0, y1) in enumerate(bi.SEAM_SLOTS):
+            ax.add_patch(FancyBboxPatch((y0 + r, -r), y1 - y0 - 2 * r, 2 * r, boxstyle=f"round,pad=0,rounding_size={r}",
+                                        mutation_aspect=1, fc="white", ec="k", lw=0.8))
+            if (wall, i) not in bi.VENT_SKIP:
+                ax.add_patch(FancyBboxPatch((y0 + r, bi.VENT_Z - r), y1 - y0 - 2 * r, 2 * r,
+                                            boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
+        if wall > 0:
+            u = bi.USB_CUT
+            ax.add_patch(Rectangle((u["y0"], u["z0"]), u["y1"] - u["y0"], u["z1"] - u["z0"], fc="white", ec="b", lw=1.2))
+            ax.text((u["y0"] + u["y1"]) / 2, u["z0"] - 1.2, "USB opening", color="b", ha="center", va="top", fontsize=9)
+        y0, y1 = bi.SEAM_SLOTS[1]
+        ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
+        ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
+        ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
+        ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
+        ax.axhline(0, color="k", lw=0.6, ls="--")
+        ax.text(-147, 0.4, "seam", fontsize=8)
+        ax.text(-147, -15.1, "front face", fontsize=8)
+        ax.text(-147, top - 1.6, "back", fontsize=8)
+        ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
+        ax.set_title(f"{name}: seam vents (black, half in each part) and new vents in the front cover (red)", fontsize=11)
+    fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
+    print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png")
 
 
 if __name__ == "__main__":

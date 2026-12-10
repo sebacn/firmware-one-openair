@@ -2,7 +2,7 @@
 
 **[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/)**
 
-The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. It is built into AirGradient's 3D-printable DIY PRO indoor enclosure. That enclosure's front cover gets a USB opening, and a new carrier plate holds the modules where the DIY PRO board was. The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
+The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41 and a LOLIN32), without the M8 connector: the LOLIN32 is powered from its own USB socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module clips onto the inside of the front cover, and the back case is a slim, flat lid that hangs on one keyhole. The whole enclosure is 131 × 131 × 21 mm (AirGradient's is 36 mm deep). The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
 
 **Status: concept for review.** Not printed or fitted yet.
 
@@ -11,65 +11,72 @@ The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT4
 | Folder | Contents |
 | --- | --- |
 | [`base/`](base/) | AirGradient's DIY PRO enclosure STLs, unmodified |
-| [`stl/`](stl/) | The new and changed parts, and assemblies |
+| [`stl/`](stl/) | The two parts to print, and assemblies |
 | [`viewer/`](viewer/) | Interactive 3D view (three.js page and its `assembly.json`) |
 | [`docs/`](docs/) | PNG views and the layout drawing |
 | [`tools/`](tools/) | Scripts that generate all of the above from `base/` |
 
 ## Parts
 
-| Part | File | Print |
-| --- | --- | --- |
-| Front cover | [`stl/front-cover-usb.stl`](stl/front-cover-usb.stl): AirGradient's Upper Case with a 12 × 6.7 mm USB opening | Front face on the bed, as exported |
-| Carrier plate (new) | [`stl/carrier-plate.stl`](stl/carrier-plate.stl): 2 mm plate with clips for every module | Front face on the bed, clips up, no supports |
-| Back case | [`base/Lower Case 11AUG22.stl`](base/), unchanged | As AirGradient's |
-| Cable box | [`base/Cable Area 11AUG22.stl`](base/), unchanged; it closes the opening in the back case | As AirGradient's |
-| Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (all parts with module outlines), [`stl/assembly-open.stl`](stl/assembly-open.stl) (without the back case) | View only |
+| Part | File | Size | Print |
+| --- | --- | --- | --- |
+| Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with corner clips for every module on its inside face, seven extra vent slots in its top and bottom walls, and a USB opening in line with them | 131.2 × 131.2 × 16.8 mm | Front face on the bed, clips up, no supports |
+| Back case | [`stl/back-case.stl`](stl/back-case.stl): slim lid. AirGradient's Lower Case is kept only up to 3 mm above the seam (the joint, its seam vents and the screw bosses) and closed with a flat 2.5 mm back that runs out to straight outer edges. One keyhole at the top, four countersunk M2 holes for the case screws | 131.2 × 131.2 × 7.6 mm | Outer (flat) face on the bed, as exported |
+| Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (both parts with module outlines), [`stl/assembly-open.stl`](stl/assembly-open.stl) (front cover with module outlines) | | View only |
+
+The carrier plate and the cable box of the first version are gone. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
+
+![Back case](docs/back-case.png)
 
 ## Layout
 
 ![Layout](docs/layout.png)
 
-The enclosure hangs on the wall on its keyholes. Air enters through the seam vents in the bottom wall and leaves through those in the top wall.
+The enclosure hangs on the wall on the top keyhole. Air enters through the seam vents in the bottom wall and leaves through those in the top wall. The vents AirGradient had higher up in the back case's top and bottom walls are gone with the slimmer back. The seam vents remain (four on each wall, rounded slots about 21 × 4 mm, half in each part). The front cover adds a second row of the same slots in line with them, centred 7.5 mm in front of the seam: four on the top wall and three on the bottom. The bottom wall's fourth place on that row is the USB opening, a 12 × 8 mm rounded rectangle centred on the same line; the seam vent next to it is AirGradient's, unchanged.
+
+![Vents](docs/vents.png) All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |
 | --- | --- | --- |
-| LOLIN32 | Flat, on four corner clips 2.6 mm above the plate. Its USB end is at the bottom wall, and the plug passes through the new opening in the front cover's seam vent. | Bottom corner, beside the SGP41 |
-| SPS30 | Flat, inlet and outlet facing the bottom vents. Corner guides 6.5 mm tall, plus a zip tie over its back through two slot pairs in the plate. | Bottom corner, opposite the LOLIN32 |
-| SHT45, SGP41 | Flat, sensor toward the back case, on corner clips with snap lips. Near the bottom vents, below the ESP32, so they read incoming room air. | Bottom middle |
+| LOLIN32 | Flat, on four corner clips 2.65 mm high, so its USB socket lines up with the USB opening in the bottom wall's vent row. Snap lips at the USB end, end stops at the antenna end. | Bottom corner |
+| SPS30 | Flat, inlet and outlet facing the bottom vents, on four corner clips with snap lips. | Opposite bottom corner |
+| SHT45, SGP41 | Flat, sensor toward the back case, on corner clips with snap lips. In the middle, above the SPS30 and away from the ESP32. | Middle |
 | SCD41 | Flat, sensor can toward the back case, on corner clips. | Top corner |
-| OLED (optional) | A 1.3" module can sit between the plate and the front window, pressed against it by the plate. The plate has a slot for its 4-pin header. The modular firmware does not drive a display yet. | Behind the front window |
+| OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips. The two under the LOLIN32 have no snap lip, so they stay below its board. The modular firmware does not drive a display yet. | Front window |
 
-The plate screws to the four standoffs that held the DIY PRO board (M2.5 self-tapping, through Ø2.8 holes). It clears the case's four corner screw posts.
+SHT45 and SGP41 moved up from the bottom middle: the OLED holder now uses that part of the front face. The DIY PRO board's four standoffs stay on the front cover, but nothing uses them; the one under the LOLIN32's corner is trimmed 1 mm below its board.
 
 ## Checks
 
-- **Fit:** all parts and module outlines were voxelized at 0.4 mm in their assembled positions. Nothing overlaps. The closest gap is the SPS30, under 1 mm from a screw boss in the back case.
-- **Mesh:** the front cover and the carrier plate are each one closed manifold mesh, built with [manifold3d](https://github.com/elalish/manifold).
+- **Fit:** both parts and the module outlines were voxelized at 0.4 mm in their assembled positions. Nothing overlaps. The clips were also checked exactly against each module: they don't intrude into any board. The closest gap to the back case is the SPS30, about 1.2 mm.
+- **Back case:** the modules' highest point (the SPS30 clips) is 1.8 mm below the inside of the flat back. The keyhole has a closed pocket inside for the screw head, so the screw doesn't reach into the case.
+- **Mesh:** each part is one closed manifold mesh, built with [manifold3d](https://github.com/elalish/manifold).
 
 ## Before you print
 
-- **USB plug:** the opening is 12 mm wide and 8.6 mm tall in total. It extends the bottom seam vent, 6.6 mm into the front cover. Micro-USB plugs with an overmould up to about 11 × 8 mm fit. Check that your LOLIN32's USB socket is centred on the board's end, as drawn; if it isn't, change `MCU_USB` and `USB_CUT` in [`tools/build_indoor.py`](tools/build_indoor.py).
+- **USB plug:** the opening is 12 × 8 mm (R1.5 corners), in the bottom wall on the vent row, 7.5 mm in front of the seam. Micro-USB plugs with an overmould up to about 11 × 7.5 mm fit. Check that your LOLIN32's USB socket is centred on the board's end, as drawn; if it isn't, change `MCU_USB` and `USB_CUT` in [`tools/build_indoor.py`](tools/build_indoor.py).
 - **Board sizes:** the clips allow 0.3 mm around each board. Measure your modules and change `MODULES` if they differ.
-- **OLED:** the window and the glass pocket are AirGradient's, made for the DIY PRO's 1.3" OLED. Check the module's thickness: the glass, PCB and parts must fit in the 4.9 mm between the front cover's glass pocket and the plate.
-- **Back opening:** without the DIY PRO's back cable, the cable box only closes the opening in the back case. Print it, or the back case stays open there.
+- **Keyhole:** for a pan-head wall screw with a head up to 8.5 mm and a shank up to 4 mm; the pocket behind it is 3.5 mm deep. With one keyhole the monitor can swing a little on its screw: a small foam pad at the bottom of the back stops it.
+- **Case screws:** M2, countersunk, 8–10 mm long, into the front cover's 1.35 mm pilot holes. AirGradient's own screws are pan-head; with those the heads stand 1–2 mm proud of the back.
+- **OLED:** the window and glass pocket are AirGradient's, made for the DIY PRO's 1.3" OLED. Check that your module's PCB size matches the clips.
 - **Not yet printed or fitted.**
 
 ## 3D viewer
 
-[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/) shows the assembly as it hangs. You can rotate, zoom and tap parts, make the front cover and back case see-through, cut a section or explode the parts (front to back), and hide any part. To open it locally, run `python3 -m http.server -d hardware/modular/enclosure-indoor/viewer` and open http://localhost:8000.
+[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/) shows the assembly as it hangs. You can rotate, zoom and tap parts, make the front cover and back case see-through, cut a section, pull the back case away, and hide any part. To open it locally, run `python3 -m http.server -d hardware/modular/enclosure-indoor/viewer` and open http://localhost:8000.
 
 ## Regenerating
 
-From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip install manifold3d`):
+From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip install manifold3d`). `render_3d.py` also needs Pillow and Playwright with Chromium (`pip install playwright`, then `playwright install chromium`), and network access to load three.js:
 
 ```
-python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/
-python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/assembly.png, docs/layout.png
+python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
+python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
+python3 hardware/modular/enclosure-indoor/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
 ```
 
-Positions, clearances and opening sizes are named constants at the top of `build_indoor.py`.
+Positions, clearances, opening sizes, the back's height and thickness, and the keyhole are named constants at the top of `build_indoor.py`.
 
 ## `base/` — AirGradient DIY PRO enclosure, unmodified
 
@@ -79,7 +86,7 @@ From https://www.airgradient.com/documents/diy-pro/diy_pro_3d.zip (files dated 1
 | --- | --- | --- | --- |
 | `Upper Case 11AUG22.stl` (front cover) | 10292 | 131.2 × 131.2 × 15.6 | `8d35d606c9a3a4728e1fe67a5509a36915318a972622ce66aa84e2d14b01d9b3` |
 | `Lower Case 11AUG22.stl` (back case) | 56502 | 131.2 × 131.2 × 21.7 | `c3107b51a8bc11d10c9ff8ee985618049b57663ed9f9a56bdf1532b0aacc29b7` |
-| `Cable Area 11AUG22.stl` (cable box) | 4950 | 42.1 × 44.0 × 20.0 | `7373630703314e6f349981c0e8a8dcfa25390e2316b3d0ac3d136efcc556f2f7` |
+| `Cable Area 11AUG22.stl` (cable box, not used) | 4950 | 42.1 × 44.0 × 20.0 | `7373630703314e6f349981c0e8a8dcfa25390e2316b3d0ac3d136efcc556f2f7` |
 
 The three are positioned as assembled. Keep `base/` unchanged so later changes can be compared against it.
 

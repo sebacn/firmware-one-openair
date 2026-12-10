@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_indoor as bi  # noqa: E402
 
 OUT = bi.ENC / "viewer"
-COLORS = {"front": "#d8d2c4", "back": "#c9c6bd", "cable": "#b9b5aa", "plate": "#9aa3ad", "sps30": "#2e9e99",
+COLORS = {"front": "#d8d2c4", "back": "#b8bec8", "sps30": "#2e9e99",
           "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247"}
 
 
@@ -45,14 +45,12 @@ def main():
     keys = {"SPS30": ("sps30", "SPS30 particle sensor, inlet/outlet toward the bottom vents"),
             "SHT45": ("sht45", "SHT45 temperature / humidity"), "SGP41": ("sgp41", "SGP41 VOC / NOx"),
             "SCD41": ("scd41", "SCD41 CO2"), "MCU": ("mcu", "LOLIN32, USB at the bottom (outline)"),
-            "OLED": ("oled", "Optional 1.3\" OLED behind the front window (outline)")}
-    items = [("front", "Front cover (AirGradient DIY PRO, with USB opening)", "front", r["cover"]),
-             ("plate", "Carrier plate (new)", "plate", r["plate"]),
-             ("back", "Back case (AirGradient DIY PRO, unchanged)", "back", r["back"]),
-             ("cable", "Cable box (AirGradient DIY PRO, unchanged)", "back", r["cable"])]
+            "OLED": ("oled", "Optional 1.3\" OLED in the front window (outline)")}
+    items = [("front", "Front cover: AirGradient DIY PRO, with module clips and a USB opening", "front", r["cover"]),
+             ("back", "Back case: AirGradient DIY PRO, hole closed, top keyhole only", "back", r["back"])]
     for name, t in r["mods"]:
         k, label = keys[name]
-        items.append((k, label, "oled" if k == "oled" else "mods", t))
+        items.append((k, label, "mods", t))
     allv = np.concatenate([to_three(t).reshape(-1, 3) for *_, t in items])
     centre = (allv.min(0) + allv.max(0)) / 2
     parts = []
