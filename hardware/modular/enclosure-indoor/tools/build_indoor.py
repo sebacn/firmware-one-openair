@@ -132,9 +132,12 @@ WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face towar
 # wall, its 21.6 mm length along the wall and 13.4 mm up from the front face; held in U-channel posts
 SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1, h=13.4,
                   sensor=10.1, sensor_h=6.5, wall=-19.64)    # y0: the board's back face (toward the SPS30)
-# Vents for the SCD41: eight round-ended slits through the side wall in front of its sensor, between its
-# two U-channel posts; long side front-to-back, from 1.5 mm above the front face to 3 mm below the seam
-SCD41_VENTS = dict(n=8, w=1.2, pitch=2.3, z0=-11.5, z1=1.5)
+# Vents for the SCD41: seven round-ended slits through the side wall, between its two U-channel posts;
+# long side front-to-back, from 2.6 mm behind the front face's inside to 3 mm in front of the seam. They
+# slope down 45 deg from the inside to the outside (1.2 mm passage, about 1.7 mm tall openings on the
+# faces), the inner openings in front of its sensor, the outer ones 2.7 mm lower.
+SCD41_VENTS = dict(n=7, w=1.2, pitch=2.6, z0=-11.5, z1=1.5, slope=45.0)
+SIDE_WALL_OUT = -16.9          # outside face of that side wall (y)
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
@@ -281,15 +284,19 @@ def side_board_holders():
 
 
 def scd41_vent_cuts():
-    """Round-ended slits through the side wall beside the SCD41, centred on its sensor."""
+    """Round-ended slits through the side wall beside the SCD41, sloping down toward the outside."""
     v, b = SCD41_VENTS, SIDE_BOARD
     xc = (b["x0"] + b["x1"]) / 2
     r = v["w"] / 2
-    ya, yb = b["wall"] - 0.6, b["wall"] + 3.5                # through the wall (2.7 mm) with margin
+    t = np.tan(np.radians(v["slope"]))                      # down (+x) per mm outward (+y)
+    ya, yb = b["wall"] - 0.6, SIDE_WALL_OUT + 0.6
+    length = (yb - ya) * np.hypot(1.0, t)
+    tilt = -np.degrees(np.arctan2(t, 1.0))                  # turn the +y axis toward +x
     cuts = []
     for i in range(v["n"]):
-        x = xc + (i - (v["n"] - 1) / 2) * v["pitch"]
-        ends = [m3.Manifold.cylinder(yb - ya, r, r, 24).rotate([-90, 0, 0]).translate([x, ya, z])
+        x_in = xc + (i - (v["n"] - 1) / 2) * v["pitch"]       # slit centre on the inside face
+        x_a = x_in + (ya - b["wall"]) * t
+        ends = [m3.Manifold.cylinder(length, r, r, 24).rotate([-90, 0, 0]).rotate([0, 0, tilt]).translate([x_a, ya, z])
                 for z in (v["z0"] + r, v["z1"] - r)]
         cuts.append(m3.Manifold.batch_hull(ends))
     return m3.Manifold.batch_boolean(cuts, m3.OpType.Add)

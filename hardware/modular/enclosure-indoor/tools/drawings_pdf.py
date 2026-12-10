@@ -231,16 +231,17 @@ def main():
         pg.hdim(ft_, sb, ft_[1] - 6)
         pg.hdim(sb, bk, ft_[1] - 6)
         v, sbd = bi.SCD41_VENTS, bi.SIDE_BOARD
-        xc = (sbd["x0"] + sbd["x1"]) / 2
-        span = (v["n"] - 1) * v["pitch"] + v["w"]
+        tt = np.tan(np.radians(v["slope"]))
+        xc = (sbd["x0"] + sbd["x1"]) / 2 + (bi.SIDE_WALL_OUT - sbd["wall"]) * tt      # outer openings, lower
+        span = (v["n"] - 1) * v["pitch"] + v["w"] * np.hypot(1.0, tt)
         va, vb = P(xc - span / 2, Y0, v["z1"]), P(xc + span / 2, Y0, v["z0"])     # top-left, bottom-right on the page
         side = P(X0, Y0, Z0)[0] + 6
         pg.vdim((vb[0], va[1]), (vb[0], vb[1]), side)
         pg.vdim((vb[0], vb[1]), (vb[0], ft_[1]), side)
         pg.hdim((va[0], vb[1]), (vb[0], vb[1]), vb[1] - 5)
         pg.hdim((vb[0], vb[1]), (ft_[0], vb[1]), vb[1] - 5)
-        pg.note(side + 7, (va[1] + vb[1]) / 2 + 6, f"SCD41 vents:\n{v['n']} slits {v['w']} × {v['z1'] - v['z0']:.0f} mm,\n"
-                f"{v['pitch']} mm pitch, in\nfront of its sensor", ha="left")
+        pg.note(side + 7, (va[1] + vb[1]) / 2 + 6, f"SCD41 vents:\n{v['n']} slits, {v['pitch']} mm pitch,\n{v['z1'] - v['z0']:.0f} mm long, sloping\n"
+                f"down {v['slope']:.0f}° to the outside\n({v['w']} mm passage)", ha="left")
         P = place(pg, both, "right", 165, 55, "right side, USB opening")
         u = bi.USB_CUT
         sa, sb = P(X0, Y1, bi.SEAM), P(X1, Y1, bi.SEAM)
@@ -253,7 +254,7 @@ def main():
         pg.note(12, 36, f"Front cover {bi.SEAM - Z0:.1f} mm + back case {ZB - bi.SEAM:.1f} mm deep; dashed: the seam. "
                         f"Vents: 4 + 4 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} to 22 × 4 mm, "
                         "in the top and the bottom wall (the dust trays show through the top ones);\n"
-                        "8 slits for the SCD41 in the left side wall (seen from the room). "
+                        "7 sloping slits for the SCD41 in the left side wall (seen from the room). "
                         f"USB opening {u['x1'] - u['x0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}), in line with the "
                         "LOLIN32's micro-USB socket.", ha="left")
         pg.close()
