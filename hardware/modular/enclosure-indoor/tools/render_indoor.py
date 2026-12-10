@@ -193,7 +193,7 @@ def main():
         if wall > 0:                                   # the SPS30's two chambers: their own slots (blue)
             v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
             for port in bi.SPS30_PORTS:
-                s0, s1 = (v["y0"] + d for d in c["slots"][port])
+                s0, s1 = sorted(bi.sps30_y(d) for d in c["slots"][port])
                 for z0, z1 in c["rows"]:
                     rr = (z1 - z0) / 2
                     ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
@@ -241,24 +241,26 @@ def main():
             ha="right", va="bottom", fontsize=9)
     zl = bi.FACE + v["shelf"]                                  # its lid side
     f = bi.SPS30_FIX_CLIP
-    ax.add_patch(Rectangle((v["y0"] + f["d"][0], zl), f["d"][1] - f["d"][0], f["depth"], fc="none", ec="#0F6E56", hatch="////", lw=0.6))
-    ax.text(v["y0"] + (f["d"][0] + f["d"][1]) / 2, zl + f["depth"] + 0.3, "fixation clip", color="#0F6E56", ha="center",
+    yy = bi.sps30_y
+    sp = lambda a, b: (min(yy(a), yy(b)), abs(yy(b) - yy(a)))     # (start, length) on the drawing
+    ax.add_patch(Rectangle((sp(*f["d"])[0], zl), sp(*f["d"])[1], f["depth"], fc="none", ec="#0F6E56", hatch="////", lw=0.6))
+    ax.text(yy((f["d"][0] + f["d"][1]) / 2), zl + f["depth"] + 0.3, "fixation clip", color="#0F6E56", ha="center",
             va="bottom", fontsize=8)
-    yy = lambda d: v["y0"] + d
     for name, (pa, pb) in bi.SPS30_PORTS.items():
         qa, qb = bi.SPS30_PORTS_ACROSS[name]
-        ax.add_patch(Rectangle((yy(pa), zl + qa), pb - pa, qb - qa, fc=COL["SPS30"], alpha=0.45, ec="#0F6E56", lw=0.8))
+        ax.add_patch(Rectangle((sp(pa, pb)[0], zl + qa), pb - pa, qb - qa, fc=COL["SPS30"], alpha=0.45, ec="#0F6E56", lw=0.8))
         i0, i1 = c["inside"][name]
         for r0 in (i0 - c["rib"], i1):
-            ax.add_patch(Rectangle((yy(r0), bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
-        ax.add_patch(Rectangle((yy(i0 - c["rib"]), c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0], fc="#D85A30", ec="none"))
-        s0, s1 = (yy(d) for d in c["slots"][name])
+            ax.add_patch(Rectangle((sp(r0, r0 + c["rib"])[0], bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
+        ax.add_patch(Rectangle((sp(i0 - c["rib"], i1 + c["rib"])[0], c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0],
+                               fc="#D85A30", ec="none"))
+        s0, s1 = sorted(yy(d) for d in c["slots"][name])
         for z0, z1 in c["rows"]:
             rr = (z1 - z0) / 2
             ax.add_patch(FancyBboxPatch((s0 + rr, z0), s1 - s0 - 2 * rr, z1 - z0, boxstyle=f"round,pad=0,rounding_size={rr}",
                                         fc="white", ec="k", lw=0.9))
-        ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6, f"{name}: port {pb - pa:.1f}, slots {s1 - s0:.1f} long", ha="center", va="top", fontsize=9)
-    gap0, gap1 = yy(c["slots"]["inlet"][1]), yy(c["slots"]["outlet"][0])
+        ax.text((yy(pa) + yy(pb)) / 2, bi.FACE - 0.6, f"{name}{'s (two long slits)' if name == 'inlet' else ' (small opening)'}: {pb - pa:.1f}, slots {s1 - s0:.1f} long", ha="center", va="top", fontsize=9)
+    gap0, gap1 = sorted((yy(c["slots"]["outlet"][1]), yy(c["slots"]["inlet"][0])))
     ax.annotate("", (gap0, -9.2), (gap1, -9.2), arrowprops=dict(arrowstyle="<->", lw=0.6))
     ax.text((gap0 + gap1) / 2, -8.8, f"closed wall\n{gap1 - gap0:.1f}", ha="center", va="bottom", fontsize=8.5)
     ax.text(-79, bi.SEAM - 0.4, "SPS30 ports (green, datasheet fig. 7); ribs (coral) in the gap from the front face to its back edge;"

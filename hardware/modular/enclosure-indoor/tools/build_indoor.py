@@ -157,16 +157,19 @@ VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones
 # Under the SPS30 the bottom wall has two sealed chambers instead of the plain vents: rib frames standing
 # in the 1.4 mm gap against its face, one round its inlet and one round its outlet, each with its own
 # slots, and closed wall between them, so the air it blows out can't be drawn straight back in.
-# From the datasheet (fig. 7), on its opening face, in mm from its inlet end (its y0 end, toward the
-# middle) and across from its lid: inlet 2.2..8.8 by 7.2..10.7, outlet 20.4..35.2 by 4.8..9.55, and a
-# plastic fixation clip 5.2..15.2 along, 1.2 deep from the lid edge, standing 0.6 proud of the face.
-SPS30_PORTS = dict(inlet=(2.2, 8.8), outlet=(20.4, 35.2))
-SPS30_PORTS_ACROSS = dict(inlet=(7.2, 10.7), outlet=(4.8, 9.55))
+# From the datasheet (fig. 7), on its opening face, in mm from the end with the small opening and across
+# from its lid: the small opening (the outlet) 2.2..8.8 by 7.2..10.7, the two long slits (the inlets)
+# 20.4..35.2 by 4.8..9.55, and a plastic fixation clip 5.2..15.2 along, 1.2 deep from the lid edge,
+# standing 0.6 proud of the face. Sensirion's mechanical design guidelines: two air inlets and one outlet.
+# With its lid on the front face and that face toward the bottom wall, the small-opening end is its y1
+# end (toward the SCD41 corner): the sensor is not symmetric, so this follows from its shape.
+SPS30_PORTS = dict(outlet=(2.2, 8.8), inlet=(20.4, 35.2))
+SPS30_PORTS_ACROSS = dict(outlet=(7.2, 10.7), inlet=(4.8, 9.55))
 SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
-# chamber insides and slots in mm from its inlet end (the inlet chamber reaches past the fixation clip so
+# chamber insides and slots in mm from that end (the outlet chamber reaches past the fixation clip so
 # no rib crosses it); slots two rows 4 mm high, longer than the ports
-SPS30_CHAMBER = dict(rib=0.8, inside=dict(inlet=(0.8, 15.8), outlet=(18.6, 37.0)),
-                     slots=dict(inlet=(1.0, 10.0), outlet=(18.8, 36.8)),
+SPS30_CHAMBER = dict(rib=0.8, inside=dict(outlet=(0.8, 15.8), inlet=(18.6, 37.0)),
+                     slots=dict(outlet=(1.0, 10.0), inlet=(18.8, 36.8)),
                      rows=((-11.2, -7.2), (-5.4, -1.4)), top=(-0.6, 0.2))
 
 
@@ -341,19 +344,24 @@ def vent_cuts():
     return m3.Manifold.batch_boolean(out, m3.OpType.Add)
 
 
+def sps30_y(d):
+    """y of a point d mm along the SPS30's opening face from its small-opening (outlet) end."""
+    return MODULES["SPS30"]["y1"] - d
+
+
 def sps30_chambers():
     """Rib frames in the gap between the SPS30's face and the bottom wall, and the slots inside them.
     Returns (ribs to add, slots to cut)."""
     v, c = MODULES["SPS30"], SPS30_CHAMBER
     wx0, wx1 = v["x1"] + 0.05, 62.8 + 0.2                     # from just off its face into the wall
-    yy = lambda d: v["y0"] + d                                 # distance from the inlet end -> y
+    yy = sps30_y
     ribs, slots = [], []
     for port in SPS30_PORTS:
         i0, i1 = c["inside"][port]                            # chamber inside
         for r0 in (i0 - c["rib"], i1):                        # cross ribs, front face to its top
-            ribs.append(box(wx0, wx1, yy(r0), yy(r0 + c["rib"]), FACE - 0.4, c["top"][1]))
-        ribs.append(box(wx0, wx1, yy(i0 - c["rib"]), yy(i1 + c["rib"]), *c["top"]))   # top rib along its back edge
-        s0, s1 = (yy(d) for d in c["slots"][port])
+            ribs.append(box(wx0, wx1, *sorted((yy(r0), yy(r0 + c["rib"]))), FACE - 0.4, c["top"][1]))
+        ribs.append(box(wx0, wx1, *sorted((yy(i0 - c["rib"]), yy(i1 + c["rib"]))), *c["top"]))   # top rib along its back edge
+        s0, s1 = sorted(yy(d) for d in c["slots"][port])
         for z0, z1 in c["rows"]:
             r = (z1 - z0) / 2
             ends = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, (z0 + z1) / 2])
@@ -528,7 +536,8 @@ def sps30_model():
     """A detailed SPS30 after Sensirion's datasheet (fig. 7): 40.6 x 40.6 x 12.2 body, green lid and black base,
     metal opening face with the inlet and outlet slits, the fixation clip, latch windows, the label with a QR
     pattern, the lid screw, the logo plate, and the JST ZHR-5 socket in the opposite face. Built in its own
-    frame (w from the opening face, a from the inlet end, h from the lid) and placed at MODULES["SPS30"].
+    frame (w from the opening face, a from the small-opening end, h from the lid; right-handed, so the real
+    part, not its mirror image) and turned 180 degrees about z into place at MODULES["SPS30"].
     Returns {colour key: Manifold} in model coordinates."""
     L, T = 40.6, 12.2
     lb = box
@@ -538,8 +547,8 @@ def sps30_model():
     lid = (body ^ lb(-1, L + 1, -1, L + 1, 0, H_SPLIT)) - metal
     base = (body ^ lb(-1, L + 1, -1, L + 1, H_SPLIT, T)) - metal
     dark, label, conn, screw, cuts = [], [], [], [], []
-    slits = [(*SPS30_PORTS["outlet"], 4.8, 6.4), (*SPS30_PORTS["outlet"], 7.95, 9.55),
-             (*SPS30_PORTS["inlet"], 7.2, 8.5), (*SPS30_PORTS["inlet"], 9.4, 10.7)]
+    slits = [(*SPS30_PORTS["inlet"], 4.8, 6.4), (*SPS30_PORTS["inlet"], 7.95, 9.55),
+             (*SPS30_PORTS["outlet"], 7.2, 8.5), (*SPS30_PORTS["outlet"], 9.4, 10.7)]
     for a0, a1, h0, h1 in slits:                       # recessed slits, dark at the bottom
         cuts.append(lb(-0.1, 3.0, a0, a1, h0, h1))
         dark.append(lb(2.6, 3.0, a0, a1, h0, h1))
@@ -553,35 +562,37 @@ def sps30_model():
     conn.append(housing - cavity)
     dark.append(lb(L - 2.65, L - 2.55, c0 + 0.9, c1 - 0.9, ch0 + 0.8, ch1 - 0.8))
     screw += [lb(L - 2.55, L - 1.2, 32.8 + (i - 2) * 1.5 - 0.25, 32.8 + (i - 2) * 1.5 + 0.25, 6.35, 6.85) for i in range(5)]
-    # lid face (h = 0): dark panel under the label, the label with a QR pattern and text lines, screw, logo plate
-    cuts += [lb(0.8, 19.0, 26.0, 39.8, -0.1, 0.3), lb(0.8, 14.0, 20.0, 26.0, -0.1, 0.3)]
-    dark += [lb(0.8, 19.0, 26.0, 39.8, -0.02, 0.3), lb(0.8, 14.0, 20.0, 26.0, -0.02, 0.3)]
-    label.append(lb(1.4, 14.6, 21.0, 39.2, -0.12, -0.01))
+    # lid face (h = 0), after the datasheet drawing and a photo of a real one: the black panel round the
+    # label (stepped), the label with a QR pattern, three text lines and the serial number, the lid screw at
+    # the panel's corner, the embossed logo plate, and the filter window at the fixation clip
+    cuts += [lb(0.3, 18.8, 21.2, 40.3, -0.1, 0.3), lb(18.8, 28.7, 24.7, 40.3, -0.1, 0.3)]
+    dark += [lb(0.3, 18.8, 21.2, 40.3, -0.02, 0.3), lb(18.8, 28.7, 24.7, 40.3, -0.02, 0.3)]
+    label.append(lb(4.2, 17.6, 22.4, 34.6, -0.12, -0.01))
     rng = np.random.default_rng(30)
-    cell = 0.75
+    cell = 0.62
     for i in range(8):
         for j in range(8):
             finder = (i < 2 and j < 2) or (i < 2 and j > 5) or (i > 5 and j < 2)
             if finder or rng.random() < 0.45:
-                dark.append(lb(7.4 + i * cell, 7.4 + (i + 1) * cell, 21.6 + j * cell, 21.6 + (j + 1) * cell, -0.17, -0.11))
-    for w0, a1 in ((2.2, 35.0), (3.8, 34.0), (5.4, 35.2), (7.4, 38.6), (9.2, 38.0)):
-        dark.append(lb(w0, w0 + 0.9, 30.0 if w0 < 7 else 31.0, a1, -0.17, -0.11))
-    screw.append(m3.Manifold.cylinder(0.25, 1.5, 1.5, 32).translate([20.3, 21.1, -0.2]))
-    dark.append(lb(20.2, 20.4, 20.0, 22.2, -0.25, -0.18))
+                dark.append(lb(10.6 + i * cell, 10.6 + (i + 1) * cell, 23.2 + j * cell, 23.2 + (j + 1) * cell, -0.17, -0.11))
+    for w0, a1 in ((15.6, 32.0), (13.6, 32.6), (11.6, 32.6)):          # SPS30 / year / date
+        dark.append(lb(w0, w0 + 0.8, 29.4, a1, -0.17, -0.11))
+    dark.append(lb(5.2, 6.0, 23.2, 33.8, -0.17, -0.11))                # serial number
+    screw.append(m3.Manifold.cylinder(0.25, 1.5, 1.5, 32).translate([22.2, 21.9, -0.2]))
+    dark.append(lb(22.1, 22.3, 20.8, 23.0, -0.25, -0.18))
     logo = rounded_rect(31.7, 36.4, 6.2, 30.1, 1.2).extrude(0.1).translate([0, 0, -0.1])
-    inner = rounded_rect(32.2, 35.9, 6.7, 29.6, 0.9)
-    dark.append(logo - inner.extrude(0.3).translate([0, 0, -0.2]))
-    label.append(inner.extrude(0.06).translate([0, 0, -0.06]))
+    cuts.append(lb(-0.1, 3.0, 4.5, 15.5, -0.1, 0.8))                    # filter window over the fixation clip
+    label.append(lb(0.2, 3.0, 4.5, 15.5, 0.7, 0.8))
     f = SPS30_FIX_CLIP                                  # fixation clip on the opening face, at the lid edge
     clip = lb(-f["proud"], 0.01, f["d"][0], f["d"][1], 0, f["depth"])
     cut = m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
     darkm = m3.Manifold.batch_boolean(dark, m3.OpType.Add)
-    parts = dict(lid=(lid - cut) + clip, base=base - cut, metal=metal - cut, dark=darkm,
+    parts = dict(lid=(lid - cut) + clip + logo, base=base - cut, metal=metal - cut, dark=darkm,
                  label=m3.Manifold.batch_boolean(label, m3.OpType.Add) - darkm,
                  connector=m3.Manifold.batch_boolean(conn, m3.OpType.Add),
                  screw=m3.Manifold.batch_boolean(screw, m3.OpType.Add) - darkm)
     v = MODULES["SPS30"]
-    place = lambda m: m.mirror([1, 0, 0]).translate([v["x1"], v["y0"], FACE + v["shelf"]])
+    place = lambda m: m.rotate([0, 0, 180]).translate([v["x1"], v["y1"], FACE + v["shelf"]])
     return {k: place(m) for k, m in parts.items() if not m.is_empty()}
 
 

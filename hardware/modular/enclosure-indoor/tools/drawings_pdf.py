@@ -274,9 +274,9 @@ def bottom_holes():
         holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
     v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
     for port in bi.SPS30_PORTS:
-        s0, s1 = c["slots"][port]
+        s0, s1 = sorted(bi.sps30_y(d) for d in c["slots"][port])
         for z0, z1 in c["rows"]:
-            holes.append((k, v["y0"] + s0, v["y0"] + s1, z0, z1, f"SPS30 {port}")); k += 1
+            holes.append((k, s0, s1, z0, z1, f"SPS30 {port}")); k += 1
     holes.sort(key=lambda h: (-h[2], h[3]))                 # from the left end (y max), front row first
     return [(n + 1,) + h[1:] for n, h in enumerate(holes)]
 
@@ -332,7 +332,7 @@ def bottom_wall_pdf():
         pg.note(155, 62, "All holes are round-ended slots (end radius = half the height).\n"
                          "Left end: the side wall on the left seen from the room (SCD41 side).\n"
                          f"Wall {bi.WALL:.1f} mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
-                         "Holes 1 to 4 are the SPS30's outlet and inlet chambers: inside, 0.8 mm ribs\n"
+                         "Holes 1 to 4 are the SPS30's inlet and outlet chambers: inside, 0.8 mm ribs\n"
                          "stand round each pair in the 1 mm gap to the SPS30's face, with closed wall\n"
                          "between the two chambers.", ha="left")
         pg.close()
