@@ -57,12 +57,15 @@ WINDOW_AG = dict(x0=15.0, x1=52.0, y0=-119.2, y1=-81.0)        # AirGradient's w
 OLED_SHIFT = (3.5, -14.65)                                       # (x, y), mm
 WINDOW_POCKET = dict(x0=23.5 + OLED_SHIFT[0], x1=47.5 + OLED_SHIFT[0],
                      y0=-119.0 + OLED_SHIFT[1], y1=-81.5 + OLED_SHIFT[1])   # display glass recess in the front
-# The enclosure is made shorter: a 40 mm slab is taken out of both parts between x = -50 and x = -10,
-# where the walls are straight and plain, and the top piece moves down by 40 mm. The top wall then sits
-# 15 mm above the LOLIN32's antenna end. Everything below is in the shortened coordinates.
-SHRINK = dict(a=-50.0, d=40.0)
-TOP_IN = -62.8 + 40.0                                  # inside face of the top wall after shortening
-AG_SCREWS = [(-59.51 + 40.0, -52.5), (59.49, -52.5), (-59.51 + 40.0, -112.5), (59.49, -112.5)]   # case screw posts
+# The enclosure is made shorter: slabs are taken out of both parts where their cross-section is the
+# same on both sides of the cut, and the top piece moves down (+x) each time. First 40 mm between
+# x = -50 and x = -10, then 27 mm between x = -12 and x = 15 of the result (this one also takes out
+# AirGradient's shallow recess band in the middle of the side walls). The top wall's inside then sits
+# 11.8 mm above the highest clip. Everything below is in the shortened coordinates.
+SHRINK = [dict(a=-50.0, d=40.0), dict(a=-12.0, d=27.0)]
+SHRINK_D = sum(sl["d"] for sl in SHRINK)               # 67 mm in all
+TOP_IN = -62.8 + SHRINK_D                              # inside face of the top wall after shortening
+AG_SCREWS = [(-59.51 + SHRINK_D, -52.5), (59.49, -52.5), (-59.51 + SHRINK_D, -112.5), (59.49, -112.5)]   # case screw posts
 # the two bottom posts move out into the bottom corners, mirrored, each tucked into the corner's curve
 # (centre 3.3 mm from the inside face, with a web to the side wall)
 MOVED_SCREWS = {(59.49, -52.5): (56.7, -25.6),      # bottom right corner, beside the SPS30
@@ -78,8 +81,8 @@ BACK_T = 2.5                  # flat back plate, out to the outer edges: outer f
 BACK_WALL = 2.8               # side wall thickness of the band
 SCREW_R = 1.2                 # M2 clearance (AirGradient's case screws), countersunk from the back
 SCREW_HEAD_R = 2.1
-KEYHOLE = dict(x=-6.0, y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)   # slot runs up (toward -x)
-KEYHOLE_POCKET = dict(x0=-20.5, x1=0.0, y0=-88.0, y1=-77.0, z0=3.0)     # room for the screw head inside
+KEYHOLE = dict(x=-6.0 + 27.0, y=-82.5, head_r=4.5, slot_w=4.4, slot_l=9.5)   # slot runs up (toward -x)
+KEYHOLE_POCKET = dict(x0=-20.5 + 27.0, x1=0.0 + 27.0, y0=-88.0, y1=-77.0, z0=3.0)     # room for the screw head inside
 KEYHOLE_WALL = 1.6
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
@@ -199,11 +202,13 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False):
 
 
 def shorten(man):
-    """Take the SHRINK slab out along x and close the gap: the top piece moves down (+x)."""
-    a, d = SHRINK["a"], SHRINK["d"]
-    top = (man ^ box(-200, a + 0.01, -300, 100, -100, 100)).translate([d, 0, 0])
-    bottom = man ^ box(a + d, 200, -300, 100, -100, 100)
-    return top + bottom
+    """Take the SHRINK slabs out along x in turn and close each gap: the top piece moves down (+x)."""
+    for sl in SHRINK:
+        a, d = sl["a"], sl["d"]
+        top = (man ^ box(-200, a + 0.01, -300, 100, -100, 100)).translate([d, 0, 0])
+        bottom = man ^ box(a + d, 200, -300, 100, -100, 100)
+        man = top + bottom
+    return man
 
 
 def usb_cut():
@@ -253,7 +258,7 @@ def vent_cuts():
     r = VENT_H / 2
     out = []
     for wall in (-1, 1):
-        x0 = 62.3 if wall > 0 else -67.0 + SHRINK["d"]
+        x0 = 62.3 if wall > 0 else -67.0 + SHRINK_D
         for i, (y0, y1) in enumerate(SEAM_SLOTS):
             if (wall, i) in VENT_SKIP:
                 continue

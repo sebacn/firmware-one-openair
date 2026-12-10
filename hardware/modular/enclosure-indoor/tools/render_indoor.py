@@ -105,12 +105,12 @@ def main():
     ax.add_patch(Rectangle((s["y0"] + s["t"], -(s["x0"] + s["x1"]) / 2 - s["sensor"] / 2), s["sensor_h"], s["sensor"],
                            fc=COL["SCD41"], ec="k", lw=0.6, alpha=0.6))
     ax.annotate(f"SCD41: upright against the\nside wall, sensor to the wall,\n{s['x1'] - s['x0']:.1f} × {s['h']:.1f}",
-                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-40, -8), ha="center", va="center", fontsize=8.5,
+                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-37, -14), ha="center", va="center", fontsize=8.5,
                 color=COL["SCD41"], arrowprops=dict(arrowstyle="->", color=COL["SCD41"]))
     ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
     ax.text(-130, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
-    ax.add_patch(FancyArrow(-135, -bi.TOP_IN - 24, 0, 14, width=1.2, head_width=4, color="k"))
-    ax.text(-131, -bi.TOP_IN - 17, "UP", fontsize=11, weight="bold")
+    ax.add_patch(FancyArrow(-64, -bi.TOP_IN - 19, 0, 12, width=1.2, head_width=4, color="k"))
+    ax.text(-60, -bi.TOP_IN - 14, "UP", fontsize=11, weight="bold")
     for sx, sy in bi.CASE_SCREWS:
         ax.plot(sy, -sx, "o", ms=9, mfc="none", mec="b")
     for (ox, oy), (nx, ny) in bi.MOVED_SCREWS.items():
@@ -160,10 +160,10 @@ def main():
     ax2.add_collection(PolyCollection(np.stack([T[..., 0], T[..., 2]], -1), fc=COL["Back case"], ec=COL["Back case"]))
     Tf = bi.tris_of(bi.front_cover() ^ bi.box(-80, 80, k["y"] - 0.05, k["y"] + 0.05, -20, 10))
     ax2.add_collection(PolyCollection(np.stack([Tf[..., 0], Tf[..., 2]], -1), fc=COL["Front cover"], ec=COL["Front cover"]))
-    ax2.text(0, -14.8, "front cover", ha="center", fontsize=8)
-    ax2.set_xlim(-70, 70); ax2.set_ylim(-16.5, 12.5); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
-    ax2.axhline(0, color="k", lw=0.6, ls="--"); ax2.text(-69, 0.3, "seam with the front cover", fontsize=8)
-    ax2.axhline(top, color="k", lw=0.6); ax2.text(-69, top + 0.3, f"back, z = {top:.1f} (on the wall)", fontsize=8)
+    ax2.text(34, -12.0, "front cover", ha="center", fontsize=8)
+    ax2.set_xlim(-6, 96); ax2.set_ylim(-16.5, 12.5); ax2.set_aspect("equal"); ax2.grid(True, lw=0.3)
+    ax2.axhline(0, color="k", lw=0.6, ls="--"); ax2.text(68, 0.4, "seam with the front cover", fontsize=8)
+    ax2.axhline(top, color="k", lw=0.6); ax2.text(68, top + 0.4, f"back, z = {top:.1f} (on the wall)", fontsize=8)
     ax2.set_xlabel("mm (left = top of the monitor)"); ax2.set_ylabel("mm")
     ax2.set_title(f"Section through the keyhole: back case {top:.1f} mm from the seam, back wall {bi.BACK_T} mm;\n"
                   f"whole enclosure {top + 15.6:.1f} mm deep", fontsize=11)
