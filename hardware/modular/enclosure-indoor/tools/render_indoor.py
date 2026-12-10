@@ -104,10 +104,9 @@ def main():
     for (ox, oy), (nx, ny) in bi.MOVED_SCREWS.items():
         ax.annotate("case screw post\nmoved here", (ny, -nx), (ny + (14 if ny < -82 else -14), -nx + 12), color="b",
                     fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="b"))
-    u, m = bi.USB_CUT, bi.MODULES["MCU"]
-    xu = -(u["x0"] + u["x1"]) / 2
-    ax.plot([bi.MCU_USB["y"], bi.MCU_USB["y"], -110, -143.5], [-m["x1"] - 1, -55.5, -55.5, xu], "r--", lw=1.5)
-    ax.text(-112, -54.5, "USB cable", color="r", fontsize=9, ha="center", va="bottom")
+    m = bi.MODULES["MCU"]
+    ax.annotate("micro-USB plugs in\nstraight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (m["y0"] + 4, -bi.MCU_USB["x"] + 22),
+                color="r", fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="r"))
     ax.set_ylim(-78, ax.get_ylim()[1])
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
                  "mirrored left-right against the front", fontsize=11)

@@ -29,8 +29,8 @@ Layout (x down / y across, as seen from the back with the back case off):
     SHT45     flat against the bottom wall, sensor facing it (down), centred on a vent
     SGP41     the same, beside the SHT45
     SCD41     flat, above the SPS30
-    LOLIN32   flat, 4.5 mm up over the OLED's back, next to the SPS30; a short cable with a
-              right-angle plug runs to a panel-mount socket in the USB opening in the side wall
+    LOLIN32   flat, 4.1 mm up over the OLED's back, USB end at the side wall: the cable plugs in
+              straight through the USB opening
     OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
@@ -60,7 +60,8 @@ TOP_IN = -62.8 + 40.0                                  # inside face of the top 
 AG_SCREWS = [(-59.51 + 40.0, -52.5), (59.49, -52.5), (-59.51 + 40.0, -112.5), (59.49, -112.5)]   # case screw posts
 # the two bottom posts move up beside the SPS30's middle, each tucked against its side wall like the top
 # posts (centre 3.3 mm from the wall's inside, with a web to the wall)
-MOVED_SCREWS = {(59.49, -52.5): (41.3, -23.0), (59.49, -112.5): (41.3, -142.3)}
+MOVED_SCREWS = {(59.49, -52.5): (41.3, -23.0),      # bottom right: beside the SPS30, against the side wall
+                (59.49, -112.5): (56.0, -139.5)}    # bottom left: in the corner
 SIDE_WALLS = (-19.64, -145.36)    # inside faces of the side walls (y)
 CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
@@ -87,18 +88,20 @@ MODULES = {
     "SCD41": dict(x0=4.0, x1=17.4, y0=-63.3, y1=-41.7, shelf=1.5, t=1.6, lips=True),
     # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
     # linked to a socket in the USB opening by a short cable with a right-angle plug
-    "MCU": dict(x0=-6.0, x1=52.0, y0=-104.0, y1=-78.6, shelf=4.5, t=1.6, lips="usb-end"),
+    # LOLIN32 turned so its USB end faces the side wall (-y): the micro-USB plugs in straight through
+    # the USB opening. 4.1 mm up so it clears the OLED clips under it; antenna end toward the SPS30.
+    "MCU": dict(x0=25.0, x1=50.4, y0=-137.0, y1=-79.0, shelf=4.1, t=1.6, lips="y0-end"),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
     # (wired without header pins: the LOLIN32 lies over its back, 2.85 mm above the PCB)
     "OLED": dict(x0=14.0, x1=47.5, y0=-117.95, y1=-82.55, shelf=0.05, t=1.6, lips=True),
 }
-MCU_USB = dict(y=-91.3, w=7.6, h=2.6)                    # micro-USB, centred on the board's end
+MCU_USB = dict(x=37.7, w=7.6, h=2.6)                     # micro-USB, centred on the board's end (y0)
 # USB opening in the side wall next to the LOLIN32 (y = -145.4 inside), on the vent row's height
-USB_CUT = dict(x0=42.6, x1=54.6, y0=-149.0, y1=-144.0, z0=-11.5, z1=-3.5, r=1.5)
+USB_CUT = dict(x0=31.7, x1=43.7, y0=-149.0, y1=-144.0, z0=-10.05, z1=-2.05, r=1.5)   # centred on the micro-USB
 
 # SHT45 and SGP41 flat against the bottom wall, sensor facing it (down), 3 mm from it, each centred on a
 # vent; the boards slide into U-channels standing on the front face and rest on it
-WALL_BOARDS = {"SHT45": dict(y0=-137.7, y1=-112.3), "SGP41": dict(y0=-109.8, y1=-84.4)}
+WALL_BOARDS = {"SHT45": dict(y0=-132.7, y1=-107.3), "SGP41": dict(y0=-104.8, y1=-79.4)}
 WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face toward the room at x0, 17.8 high
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
 
@@ -166,7 +169,8 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE):
         for sy, yc in ((-1, y0), (1, y1)):
             if lips == "x0-end" and sx == 1:
                 continue                      # this side rests against the case wall: no clip
-            lip = lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1)
+            lip = lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1) \
+                or (lips == "y0-end" and sy == -1)
             ht = top if lip else shelf + t
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
@@ -297,9 +301,9 @@ def module_outlines():
         z = FACE + v["shelf"]
         body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z, z + v["t"])]
         if name == "MCU":
-            body.append(box(v["x0"], v["x0"] + 18.0, v["y0"], v["y1"], z + 1.6, z + 4.7))          # ESP32 module, antenna end
+            body.append(box(v["x0"], v["x1"], v["y1"] - 18.0, v["y1"], z + 1.6, z + 4.7))          # ESP32 module, antenna end
             u = MCU_USB
-            body.append(box(v["x1"] - 5.0, v["x1"] + 0.6, u["y"] - u["w"] / 2, u["y"] + u["w"] / 2,
+            body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - 0.6, v["y0"] + 5.0,
                             z + 1.6, z + 1.6 + u["h"]))                                          # micro-USB
         if name == "SCD41":
             c = ((v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2)
