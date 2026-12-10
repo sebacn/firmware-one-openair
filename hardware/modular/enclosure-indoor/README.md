@@ -39,6 +39,8 @@ The enclosure hangs on the wall on the top keyhole. Air enters through the vents
 Under the top wall, a dust tray sits under each pair of top vents: a 1.6 mm shelf standing on the front face, 2.5 mm below the top wall's inside, 1 mm wider than the slots at each end and reaching 1 mm past the back row of slots. Dust that falls straight in through a top vent lands on the tray instead of on the boards; air goes round the tray's ends and over its back edge. The two middle trays are cut short around the back case's keyhole pocket, which shields those slot ends itself (it leaves a 0.25 mm strip). The trays print with the front cover, face down, as upright fins.
 
 ![Dust tray](docs/dust-tray.png)
+
+Printable drawings: [`docs/drawings-A4.pdf`](docs/drawings-A4.pdf), three black-and-white A4 pages at 1:1: the front cover and the back case from both sides, with the main dimensions, and the closed enclosure from above, below and both sides. Print at 100 % (actual size) and check the 100 mm scale bar.
  All modules sit on the inside of the front cover, with their sensors facing the back case.
 
 | Module | Mounting | Position |
@@ -46,7 +48,7 @@ Under the top wall, a dust tray sits under each pair of top vents: a 1.6 mm shel
 | LOLIN32 | Flat, 4.1 mm up, its USB end 1.5 mm from the side wall so a micro-USB cable plugs straight in through the USB opening. Clips with snap lips at the USB-end corners and at both sides near the antenna end; its middle lies over the back of the OLED. | Bottom half, at the side wall, just above the corner screw post |
 | SPS30 | Flat, against the bottom wall (1 mm gap) with its inlet and outlet facing the bottom vents, centred between two of them. Two corner clips with snap lips on the inner side; the wall holds the other side. | Bottom, opposite the LOLIN32 |
 | SHT45, SGP41 | Flat against the bottom wall, sensor facing it (down), 3 mm from the wall, each over a vent. Each board slides into two U-channels standing on the front face and rests on the face. They are 17.8 mm tall, which is why the back case got 3.5 mm deeper. | Bottom wall, beside each other |
-| SCD41 | Upright against the side wall, between the SPS30 and the wall: its 21.6 mm length runs along the wall, 13.4 mm up from the front face, sensor can toward the wall (about 0.5 mm gap). Held at both ends in U-channel posts, like the SHT45 and SGP41. | Beside the SPS30, at the side wall |
+| SCD41 | Upright against the side wall, between the SPS30 and the wall: its 21.6 mm length runs along the wall, 13.4 mm up from the front face, sensor can toward the wall (about 0.5 mm gap). Held at both ends in U-channel posts, like the SHT45 and SGP41. Seven 13 mm slits through the side wall (2.6 mm pitch) let room air reach its sensor directly; they slope down 45° from the inside to the outside (1.2 mm passage, about 1.7 mm openings), the inner openings in front of the sensor, so dust can't fall in. Six Ø2 mm holes run up through its top U-channel post, in the gap between the board and the wall, so that air can rise past the sensor and out at the top. | Beside the SPS30, at the side wall |
 | OLED (optional) | A 1.3" module lies on the front face, its glass in the window pocket, held by four corner clips with snap lips. Solder its wires directly, without header pins: the LOLIN32 lies 2.85 mm above its PCB. The modular firmware does not drive a display yet. | Under the LOLIN32: centred on it along its length, bottom edges in line |
 
 The DIY PRO board's four standoffs are removed from the front cover. All four case screw posts are moved into the corners, symmetric top-bottom and left-right, each tucked into the corner's curve (centre 3.3 mm from the inside face, with a web to the side wall); the bottom-left one is just below the LOLIN32's USB end. The old posts' places in the inside face are filled. The posts run up to the seam (1.35 mm pilot), and the back case has short bosses on the inside of the back over them, with countersunk holes.
@@ -77,6 +79,7 @@ From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip 
 ```
 python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
 python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png
+python3 hardware/modular/enclosure-indoor/tools/drawings_pdf.py    # docs/drawings-A4.pdf (1:1, A4)
 python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
 python3 hardware/modular/enclosure-indoor/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
 ```

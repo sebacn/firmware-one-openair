@@ -132,6 +132,15 @@ WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face towar
 # wall, its 21.6 mm length along the wall and 13.4 mm up from the front face; held in U-channel posts
 SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1, h=13.4,
                   sensor=10.1, sensor_h=6.5, wall=-19.64)    # y0: the board's back face (toward the SPS30)
+# Vents for the SCD41: seven round-ended slits through the side wall, between its two U-channel posts;
+# long side front-to-back, from 2.6 mm behind the front face's inside to 3 mm in front of the seam. They
+# slope down 45 deg from the inside to the outside (1.2 mm passage, about 1.7 mm tall openings on the
+# faces), the inner openings in front of its sensor, the outer ones 2.7 mm lower.
+SCD41_VENTS = dict(n=7, w=1.2, pitch=2.6, z0=-11.5, z1=1.5, slope=45.0)
+SIDE_WALL_OUT = -16.9          # outside face of that side wall (y)
+# Small round vents through the SCD41's top U-channel post, in the gap between the board and the side
+# wall, so air coming in through the wall slits can rise past the sensor and out at the top
+SCD41_POST_VENTS = dict(d=2.0, y=(-24.6, -21.9), z=(-10.0, -6.5, -3.0))
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
@@ -273,8 +282,32 @@ def side_board_holders():
         post = box(xa, xb, ya, yb, FACE - 0.4, c["top"])
         slot = box(*sorted((edge + sgn * 0.3, edge - sgn * (c["depth"] + 0.1))),
                    b["y0"] - c["slot"], b["y0"] + b["t"] + c["slot"], FACE + 0.05, c["top"] + 1)
+        if sgn < 0:                                    # top post: vent holes through it, up-down (x)
+            pv = SCD41_POST_VENTS
+            holes = [m3.Manifold.cylinder(c["side"] + c["depth"] + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([0, 90, 0])
+                     .translate([xa - 1, y, z]) for y in pv["y"] for z in pv["z"]]
+            post = post - m3.Manifold.batch_boolean(holes, m3.OpType.Add)
         out.append(post - slot)
     return out
+
+
+def scd41_vent_cuts():
+    """Round-ended slits through the side wall beside the SCD41, sloping down toward the outside."""
+    v, b = SCD41_VENTS, SIDE_BOARD
+    xc = (b["x0"] + b["x1"]) / 2
+    r = v["w"] / 2
+    t = np.tan(np.radians(v["slope"]))                      # down (+x) per mm outward (+y)
+    ya, yb = b["wall"] - 0.6, SIDE_WALL_OUT + 0.6
+    length = (yb - ya) * np.hypot(1.0, t)
+    tilt = -np.degrees(np.arctan2(t, 1.0))                  # turn the +y axis toward +x
+    cuts = []
+    for i in range(v["n"]):
+        x_in = xc + (i - (v["n"] - 1) / 2) * v["pitch"]       # slit centre on the inside face
+        x_a = x_in + (ya - b["wall"]) * t
+        ends = [m3.Manifold.cylinder(length, r, r, 24).rotate([-90, 0, 0]).rotate([0, 0, tilt]).translate([x_a, ya, z])
+                for z in (v["z0"] + r, v["z1"] - r)]
+        cuts.append(m3.Manifold.batch_hull(ends))
+    return m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
 
 
 def vent_cuts():
@@ -421,7 +454,7 @@ def front_cover():
     for y0, y1 in SEAM_SLOTS:
         x0 = TOP_IN + tr["gap"]
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
-    cuts = seam_slot_cuts() + pilots + [usb_cut(), vent_cuts()]
+    cuts = seam_slot_cuts() + pilots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
 
 
