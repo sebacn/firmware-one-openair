@@ -133,7 +133,9 @@ def main():
     import manifold3d as m3
     from matplotlib.patches import Polygon as Poly
     back = bi.back_case()
-    top = bi.BACK_IN + bi.BACK_T
+    top = bi.OUTER["back_z"] - bi.OUTER["back"]                  # outer face of the back
+    FZ = bi.OUTER["front_z"] + bi.OUTER["front"]                  # outer front face
+    YL, YW = -148.1 + bi.OUTER["side"], 131.2 - 2 * bi.OUTER["side"]
     fig, (ax, ax2) = plt.subplots(1, 2, figsize=(17, 9), dpi=100, gridspec_kw=dict(width_ratios=[1.25, 1]))
     def outline(sec, ax, tf, **kw):
         for poly in sec.to_polygons():
@@ -171,8 +173,8 @@ def main():
     ax2.axhline(bi.SEAM, color="k", lw=0.6, ls="--"); ax2.text(68, bi.SEAM - 1.6, "seam with the front cover", fontsize=8)
     ax2.axhline(top, color="k", lw=0.6); ax2.text(68, top + 0.4, f"back, z = {top:.1f} (on the wall)", fontsize=8)
     ax2.set_xlabel("mm (left = top of the monitor)"); ax2.set_ylabel("mm")
-    ax2.set_title(f"Section through the keyhole: back case {top - bi.SEAM:.1f} mm deep (2 mm rim + {bi.BACK_T} mm back), lip {bi.SEAM_LIP['h']} mm;\n"
-                  f"whole enclosure {top + 15.6:.1f} mm deep", fontsize=11)
+    ax2.set_title(f"Section through the keyhole: back case {top - bi.SEAM:.1f} mm deep (2 mm rim + 2 mm back), lip {bi.SEAM_LIP['h']} mm;\n"
+                  f"whole enclosure {top - FZ:.1f} mm deep, walls 2 mm", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "back-case.png", facecolor="white"); plt.close(fig)
     # Vents: the top and bottom walls, seen from outside, with the seam vents, the new vents and the USB opening
     from matplotlib.patches import FancyBboxPatch
@@ -180,8 +182,8 @@ def main():
     r = bi.VENT_H / 2
     for ax, wall, name in ((axs[0], -1, "Top wall, seen from above"), (axs[1], 1, "Bottom wall, seen from below")):
         sgn = 1 if wall > 0 else -1
-        ax.add_patch(Rectangle((-148.1, -15.6), 131.2, 15.6 + bi.SEAM, fc=COL["Front cover"], ec="k", lw=0.8))
-        ax.add_patch(Rectangle((-148.1, bi.SEAM), 131.2, top - bi.SEAM, fc=COL["Back case"], ec="k", lw=0.8))
+        ax.add_patch(Rectangle((YL, FZ), YW, bi.SEAM - FZ, fc=COL["Front cover"], ec="k", lw=0.8))
+        ax.add_patch(Rectangle((YL, bi.SEAM), YW, top - bi.SEAM, fc=COL["Back case"], ec="k", lw=0.8))
         for i, (y0, y1) in enumerate(bi.SEAM_SLOTS):
             if (wall, i) in bi.VENT_SKIP:
                 continue

@@ -138,7 +138,7 @@ class Page:
 
 def window_hole(cover):
     """The display window's through-opening in the front face (x0, x1, y0, y1)."""
-    for poly in cover.slice(-15.2).to_polygons():
+    for poly in cover.slice(cover.bounding_box()[2] + 0.4).to_polygons():
         q = np.asarray(poly)
         if np.ptp(q[:, 0]) < 60 and q[:, 0].min() > 10:
             return q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()

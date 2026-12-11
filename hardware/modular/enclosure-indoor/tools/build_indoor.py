@@ -140,7 +140,10 @@ SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1
 # slope down 45 deg from the inside to the outside (1.2 mm passage, about 1.7 mm tall openings on the
 # faces), the inner openings in front of its sensor, the outer ones 2.7 mm lower.
 SCD41_VENTS = dict(n=7, w=1.2, pitch=2.6, z0=-11.5, z1=1.5, slope=45.0)
-SIDE_WALL_OUT = -16.9          # outside face of that side wall (y)
+# Outer walls are 2 mm: the outside is taken in, the inside stays. Side, top and bottom walls lose 0.8 mm
+# (AirGradient's are 2.8), the front face 0.6 mm (2.6) keeping its 1 mm edge round, the flat back 0.7 mm (2.7).
+OUTER = dict(side=0.8, front=0.6, back=0.7, round=1.0, front_z=-15.6, back_z=9.0)
+SIDE_WALL_OUT = -16.9 - OUTER["side"]          # outside face of that side wall (y)
 # Small round vents through the SCD41's top U-channel post, in the gap between the board and the side
 # wall, so air coming in through the wall slits can rise past the sensor and out at the top
 SCD41_POST_VENTS = dict(d=2.0, y=(-24.6, -21.9), z=(-10.0, -6.5, -3.0))
@@ -508,6 +511,22 @@ def seam_slot_cuts():
     return cuts
 
 
+def outer_skin():
+    """The new outside: the walls' outline taken in by OUTER["side"], from the front face (taken in by
+    OUTER["front"], with its edge rounded again, in 0.1 mm steps) to the flat back (taken in by OUTER["back"])."""
+    o, r = OUTER, OUTER["round"]
+    outline = seam_outline()
+    zf, zb = o["front_z"] + o["front"], o["back_z"] - o["back"]
+    layers = [outline.offset(-o["side"], m3.JoinType.Round).extrude(zb - (zf + r)).translate([0, 0, zf + r])]
+    n = 10
+    for k in range(n):                                   # the front edge's round, a step per 0.1 mm
+        z0 = zf + k * r / n
+        dz = (zf + r) - (z0 + r / n / 2)
+        inset = r - np.sqrt(max(r * r - dz * dz, 0.0))
+        layers.append(outline.offset(-o["side"] - inset, m3.JoinType.Round).extrude(r / n + 0.001).translate([0, 0, z0]))
+    return m3.Manifold.batch_boolean(layers, m3.OpType.Add)
+
+
 def front_cover():
     """Front cover with its walls run straight up to SEAM: all the vents are in it."""
     cover_ag = front_cover_ag()
@@ -529,7 +548,8 @@ def front_cover():
     ch_ribs, ch_slots = sps30_chambers()
     parts += ch_ribs
     cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
-    return m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
+    cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
+    return cover ^ outer_skin()
 
 
 def back_case():
@@ -550,7 +570,8 @@ def back_case():
         notches.append(m3.Manifold.cylinder(SEAM_LIP["h"] + 0.5, POST_R + 0.4, POST_R + 0.4, 48).translate([nx, ny, SEAM - SEAM_LIP["h"] - 0.5]))
         notches.append(box(nx - 1.2, nx + 1.2, *sorted((ny, wall + (1 if wall > ny else -1))), SEAM - SEAM_LIP["h"] - 0.5, SEAM))
     lip = lip - m3.Manifold.batch_boolean(notches, m3.OpType.Add)
-    return m3.Manifold.batch_boolean([keep, pocket, lip], m3.OpType.Add)
+    back = m3.Manifold.batch_boolean([keep, pocket, lip], m3.OpType.Add)
+    return back ^ outer_skin()
 
 
 SPS30_COLORS = dict(lid="#7ab929", base="#2b2d31", metal="#c2c6cb", label="#f3f3ef", dark="#1b1c1f",
