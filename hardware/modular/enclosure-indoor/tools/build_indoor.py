@@ -107,7 +107,7 @@ MODULES = {
     # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), base on the front face, lid (label side) toward the
     # back case (SPS30_LID); its opening face
     # rests against the chamber ribs on the bottom wall
-    "SPS30": dict(x0=20.8, x1=61.4, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end"),
+    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end"),
     # SHT45 and SGP41 stand flat against the bottom wall (see WALL_BOARDS), not on the front face
     # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
     # linked to a socket in the USB opening by a short cable with a right-angle plug
@@ -155,9 +155,9 @@ TRAY = dict(gap=2.5, t=1.6, over=1.0, z1=3.0)
 SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -27.93)]   # y ranges
 VENT_Z, VENT_H = -7.5, 4.0
 VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones under the SPS30 (its chambers)
-# Under the SPS30 the bottom wall has two sealed chambers instead of the plain vents: rib frames standing
-# in the 1.4 mm gap against its face, one round its inlet and one round its outlet, each with its own
-# slots, and closed wall between them, so the air it blows out can't be drawn straight back in.
+# Under the SPS30 the bottom wall has one hole for its outlet and one for its inlets instead of the plain
+# vents. It lies right on the wall, so its own face closes the wall between the two holes and the air it
+# blows out can't be drawn straight back in.
 # From the datasheet (fig. 7), on its opening face, in mm from the end with the small opening and across
 # from its lid: the small opening (the outlet) 2.2..8.8 by 7.2..10.7, the two long slits (the inlets)
 # 20.4..35.2 by 4.8..9.55, and a plastic fixation clip 5.2..15.2 along, 1.2 deep from the lid edge,
@@ -376,14 +376,17 @@ def sps30_chambers():
     """Rib frames in the gap between the SPS30's face and the bottom wall, and the slots inside them.
     Returns (ribs to add, slots to cut)."""
     v, c = MODULES["SPS30"], SPS30_CHAMBER
-    wx0, wx1 = v["x1"] + 0.05, 62.8 + 0.2                     # from just off its face into the wall
-    yy = sps30_y
     ribs, slots = [], []
-    for port in SPS30_PORTS:
-        i0, i1 = c["inside"][port]                            # chamber inside
-        for r0 in (i0 - c["rib"], i1):                        # cross ribs, front face to its top
-            ribs.append(box(wx0, wx1, *sorted((yy(r0), yy(r0 + c["rib"]))), FACE - 0.4, c["top"][1]))
-        ribs.append(box(wx0, wx1, *sorted((yy(i0 - c["rib"]), yy(i1 + c["rib"]))), *c["top"]))   # top rib along its back edge
+    # it lies right on the wall (0.05 mm off), so its face seals the holes: no ribs. A pocket in the wall
+    # takes its fixation clip, which stands 0.6 mm proud of the face.
+    f = SPS30_FIX_CLIP
+    cy0, cy1 = sorted((sps30_y(f["d"][0] - 0.3), sps30_y(f["d"][1] + 0.3)))
+    cz0, cz1 = sorted((sps30_z(-0.3), sps30_z(f["depth"] + 0.3)))
+    slots.append(box(v["x1"] - 0.1, v["x1"] + f["proud"] + 0.3, cy0, cy1, cz0, cz1))
+    # AirGradient's wall leans in slightly toward the front face (62.62 at the bottom, 62.8 higher up): a
+    # flat seat, 62.8 from the front face up past its back, so the whole face lies on the wall
+    z0 = FACE + v["shelf"]
+    slots.append(box(v["x1"] - 0.4, 62.8, v["y0"] - 0.3, v["y1"] + 0.3, z0 - 0.2, z0 + v["t"] + 0.3))
     for port, y0, y1, z0, z1 in sps30_holes():                 # one rounded-rectangle hole per port
         r = c["r"]
         corners = [m3.Manifold.cylinder(4.7, r, r, 32).rotate([0, 90, 0]).translate([62.3, y, z])

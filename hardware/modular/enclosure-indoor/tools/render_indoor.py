@@ -235,7 +235,7 @@ def main():
     ax.add_patch(Rectangle((-80, bi.FACE), 55, bi.SEAM - bi.FACE, fc=COL["Front cover"], ec="k", lw=0.6))
     ax.add_patch(Rectangle((v["y0"], bi.FACE + v["shelf"]), v["y1"] - v["y0"], v["t"], fc="none", ec=COL["SPS30"], lw=1.4, ls="--"))
     ax.text(v["y1"] - 0.5, bi.FACE + v["shelf"] + v["t"] + 0.4,
-            f"SPS30 opening face (dashed), {62.8 - v['x1']:.1f} mm in front of the wall; lid toward the {bi.SPS30_LID if bi.SPS30_LID == 'back' else 'front face'}", color="#0F6E56",
+            f"SPS30 opening face (dashed), right on the wall; lid toward the {bi.SPS30_LID if bi.SPS30_LID == 'back' else 'front face'}", color="#0F6E56",
             ha="right", va="bottom", fontsize=9)
     zl = bi.FACE + v["shelf"]                                  # its lid side
     f = bi.SPS30_FIX_CLIP
@@ -249,11 +249,6 @@ def main():
         qa, qb = bi.SPS30_PORTS_ACROSS[name]
         pz0, pz1 = sorted((bi.sps30_z(qa), bi.sps30_z(qb)))
         ax.add_patch(Rectangle((sp(pa, pb)[0], pz0), pb - pa, pz1 - pz0, fc=COL["SPS30"], alpha=0.45, ec="#0F6E56", lw=0.8))
-        i0, i1 = c["inside"][name]
-        for r0 in (i0 - c["rib"], i1):
-            ax.add_patch(Rectangle((sp(r0, r0 + c["rib"])[0], bi.FACE), c["rib"], c["top"][1] - bi.FACE, fc="#D85A30", ec="none"))
-        ax.add_patch(Rectangle((sp(i0 - c["rib"], i1 + c["rib"])[0], c["top"][0]), i1 - i0 + 2 * c["rib"], c["top"][1] - c["top"][0],
-                               fc="#D85A30", ec="none"))
         _, s0, s1, z0, z1 = next(h for h in bi.sps30_holes() if h[0] == name)
         rr = c["r"]
         ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
@@ -265,11 +260,11 @@ def main():
     gap0, gap1 = hs[0][2], hs[1][1]
     ax.annotate("", (gap0, -9.2), (gap1, -9.2), arrowprops=dict(arrowstyle="<->", lw=0.6))
     ax.text((gap0 + gap1) / 2, -8.8, f"closed wall\n{gap1 - gap0:.1f}", ha="center", va="bottom", fontsize=8.5)
-    ax.text(-79, bi.SEAM - 0.4, "SPS30 ports (green, datasheet fig. 7); ribs (coral) in the gap from the front face to its back edge;"
+    ax.text(-79, bi.SEAM - 0.4, "SPS30 ports (green, datasheet fig. 7), its face on the wall; the hatched pocket takes its fixation clip;"
             " one hole per port, 1 mm bigger than the port (outline)", fontsize=9, va="top")
     ax.set_xlim(-80, -25); ax.set_ylim(bi.FACE - 2.6, bi.SEAM + 0.4); ax.set_aspect("equal")
     ax.set_xlabel("mm along the bottom wall (seen from inside: left = toward the middle)"); ax.set_ylabel("mm, front face to seam")
-    ax.set_title("Bottom wall under the SPS30: two sealed chambers, one hole each matching its port", fontsize=11)
+    ax.set_title("Bottom wall under the SPS30: one hole per port, the sensor's face on the wall between them", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "sps30-chambers.png", facecolor="white"); plt.close(fig)
     print("wrote", DOCS / "layout.png", DOCS / "back-case.png", DOCS / "vents.png", DOCS / "dust-tray.png", DOCS / "sps30-chambers.png")
 
