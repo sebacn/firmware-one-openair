@@ -254,7 +254,7 @@ def main():
         side_vents(bi.SIDE_BOARD_SHT45, Y1, "SHT45")
         u = bi.USB_CUT
         pg.note(12, 36, f"Front cover {bi.SEAM - Z0:.1f} mm + back case {ZB - bi.SEAM:.1f} mm deep; dashed: the seam. "
-                        f"Vents: 5 + 5 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} × 4 mm, 6 mm apart, "
+                        f"Vents: 5 + 5 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} × 4 mm, round-end centres 6 mm apart (2 mm wall), "
                         "in the top wall (the dust trays show through them). Bottom wall: the SGP41 grille, the SPS30's\n"
                         "inlet and outlet holes (1 + 1, each 1 mm bigger than its port) and the USB-C opening; "
                         "7 sloping slits each for the SCD41 (left side wall seen from the room)\nand the SHT45 (right side wall). "
