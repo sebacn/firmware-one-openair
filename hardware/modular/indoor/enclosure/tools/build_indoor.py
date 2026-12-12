@@ -170,8 +170,8 @@ VENT_SKIP_LOWER = []          # lower-row slots only
 # an inner ring of four corner brackets and an outer ring of four corner brackets and four side slits.
 # Slits 1.2 mm wide with round ends, at least 1.2 mm of wall between neighbours in a ring.
 SGP41_GRILLE = dict(w=1.2, gap=1.2, centre=dict(s=1.6, arm=0.6),
-                    rings=[dict(a=6.0, b=3.8, r=2.5, gaps="sides"),
-                           dict(a=8.6, b=6.2, r=4.0, gaps="sides+corners")])
+                    rings=[dict(a=3.8, b=3.8, r=2.5, gaps="sides"),          # square: the sides match
+                           dict(a=6.2, b=6.2, r=4.0, gaps="sides+corners")])  # the top and bottom
 # Under the SPS30 the bottom wall has one hole for its outlet and one for its inlets instead of the plain
 # vents. It lies right on the wall, so its own face closes the wall between the two holes and the air it
 # blows out can't be drawn straight back in.
