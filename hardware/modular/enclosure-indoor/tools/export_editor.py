@@ -15,7 +15,7 @@ from export_viewer import to_three, pack, COLORS
 
 OUT = bi.ENC / "viewer"
 
-LABELS = {"SPS30": "SPS30 particle sensor", "SCD41": "SCD41 CO2 sensor", "MCU": "LOLIN32 (ESP32)",
+LABELS = {"SPS30": "SPS30 particle sensor", "SCD41": "SCD41 CO2 sensor", "MCU": "LOLIN S2 Mini (ESP32-S2)",
           "OLED": "OLED (optional)", "SHT45": "SHT45 temperature / humidity", "SGP41": "SGP41 VOC / NOx"}
 KEYS = {"SPS30": "sps30", "SCD41": "scd41", "MCU": "mcu", "OLED": "oled", "SHT45": "sht45", "SGP41": "sgp41"}
 

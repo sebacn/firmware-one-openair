@@ -29,8 +29,8 @@ Layout (x down / y across, as seen from the back with the back case off):
     SHT45     flat against the bottom wall, sensor facing it (down), centred on a vent
     SGP41     the same, beside the SHT45
     SCD41     upright against the side wall beside the SPS30, sensor toward the wall
-    LOLIN32   flat, 4.1 mm up, USB end 1.5 mm from the side wall (the cable plugs straight in), its
-              antenna end over the OLED's back
+    S2 Mini   WEMOS LOLIN S2 Mini (D1 mini size, 34.3 x 25.4), flat, 4.1 mm up, USB-C end 1.5 mm
+              from the side wall (the cable plugs straight in), its antenna end over the OLED's back
     OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
@@ -52,8 +52,8 @@ BACK = "Lower Case 11AUG22.stl"
 FACE = -13.0                                          # front cover's inside face: modules sit on it
 STANDOFFS = [(-22.0, -22.66), (22.0, -22.66), (-22.0, -143.06), (22.0, -143.06)]   # DIY PRO board posts, removed
 WINDOW_AG = dict(x0=15.0, x1=52.0, y0=-119.2, y1=-81.0)        # AirGradient's window, pocket and PCB recess (all inside this)
-# The OLED and its window move so the OLED is centred on the LOLIN32 along it and its bottom edge lines up
-# with the board's bottom edge: AirGradient's window is filled and cut again at this offset.
+# The OLED and its window move (bottom edge in line with the S2 Mini's; it was centred on the longer
+# LOLIN32 and stays where it was): AirGradient's window is filled and cut again at this offset.
 OLED_SHIFT = (3.5, -14.65)                                       # (x, y), mm
 WINDOW_POCKET = dict(x0=23.5 + OLED_SHIFT[0], x1=47.5 + OLED_SHIFT[0],
                      y0=-119.0 + OLED_SHIFT[1], y1=-81.5 + OLED_SHIFT[1])   # display glass recess in the front
@@ -109,23 +109,22 @@ MODULES = {
     # rests against the chamber ribs on the bottom wall
     "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end"),
     # SHT45 and SGP41 stand flat against the bottom wall (see WALL_BOARDS), not on the front face
-    # LOLIN32: next to the SPS30, over the back of the OLED, 4.5 mm up; USB end toward the bottom wall,
-    # linked to a socket in the USB opening by a short cable with a right-angle plug
-    # LOLIN32 turned so its USB end faces the side wall (-y): the micro-USB plugs in straight through
-    # the USB opening. 4.1 mm up so it clears the OLED clips under it; antenna end toward the SPS30.
-    # Its USB end is 1.5 mm from the side wall, so the micro-USB plugs straight in. It sits low, just
-    # above the bottom-left corner post; clips at the USB-end corners and at both sides near the antenna
-    # end (MCU_SIDE_CLIP_Y), clear of the OLED under its middle.
-    "MCU": dict(x0=25.6, x1=51.0, y0=-143.9, y1=-85.9, shelf=4.1, t=1.6, lips="y0-end", only_y0=True),
+    # WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini form factor): 34.3 x 25.4 mm, 1.0 mm PCB, USB-C on one short
+    # end, PCB antenna at the other. Its USB-C end faces the side wall (-y), 1.5 mm from it, so the cable
+    # plugs straight in through the USB opening; 4.1 mm up so it clears the OLED clips under it. It sits
+    # low, just above the bottom-left corner post, where the LOLIN32 was (same width, same USB end).
+    # Clips with snap lips at the USB-end corners and one side clip on the bottom edge near the antenna
+    # end (MCU_SIDE_CLIP); the top edge there lies over the OLED, so it has no clip.
+    "MCU": dict(x0=25.6, x1=51.0, y0=-143.9, y1=-109.6, shelf=4.1, t=1.0, lips="y0-end", only_y0=True),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
-    # (wired without header pins: the LOLIN32 lies over its back, 2.85 mm above the PCB)
-    # centred on the LOLIN32 (y), bottom edge in line with the LOLIN32's (x)
+    # (wired without header pins: the S2 Mini lies over its back, 2.85 mm above the PCB)
+    # bottom edge in line with the S2 Mini's (x); along y where it was (centred on the old LOLIN32)
     "OLED": dict(x0=17.5, x1=51.0, y0=-132.6, y1=-97.2, shelf=0.05, t=1.6, lips=True),
 }
-MCU_USB = dict(x=38.3, w=7.6, h=2.6)                     # micro-USB, centred on the board's end (y0)
-MCU_SIDE_CLIP_Y = (-94.5, -90.5)                         # side clips at the antenna end, clear of the OLED
-# USB opening in the side wall next to the LOLIN32 (y = -145.4 inside), on the vent row's height
-USB_CUT = dict(x0=32.3, x1=44.3, y0=-149.0, y1=-144.0, z0=-10.05, z1=-2.05, r=1.5)   # centred on the micro-USB
+MCU_USB = dict(x=38.3, w=9.0, h=3.3, over=0.6)           # USB-C receptacle on top, centred on the board's end (y0)
+MCU_SIDE_CLIP = dict(y=(-113.6, -110.1), sides=(1,))     # side clip near the antenna end, bottom edge (+x) only
+# USB opening in the side wall next to the S2 Mini (y = -145.4 inside), centred on its USB-C socket
+USB_CUT = dict(x0=31.8, x1=44.8, y0=-149.0, y1=-144.0, z0=-10.25, z1=-2.25, r=1.5)
 
 # SHT45 and SGP41 flat against the bottom wall, sensor facing it (down), 3 mm from it, each centred on a
 # vent; the boards slide into U-channels standing on the front face and rest on it
@@ -399,14 +398,21 @@ def sps30_chambers():
 
 
 def mcu_side_clips():
-    """Side clips for the LOLIN32 partway along it, with a shelf under each edge and a snap lip."""
+    """Side clips for the S2 Mini partway along it, with a shelf under the edge and a snap lip."""
     v, base = MODULES["MCU"], FACE
-    ya, yb = MCU_SIDE_CLIP_Y
+    ya, yb = MCU_SIDE_CLIP["y"]
     out = []
     for xc, sx in ((v["x0"] - CLR, -1), (v["x1"] + CLR, 1)):
+        if sx not in MCU_SIDE_CLIP["sides"]:
+            continue
         top = v["shelf"] + v["t"] + 1.0
         out.append(box(*sorted((xc, xc + sx * ARM_T)), ya, yb, base - 0.4, base + top))
-        out.append(box(*sorted((xc, xc - sx * 3.0)), ya, yb, base - 0.4, base + v["shelf"]))
+        # the OLED lies under this edge: a short ledge 1.5 mm wide, chamfered 45 degrees underneath
+        # (prints without support) and 0.35 mm clear of the OLED's PCB
+        o = MODULES["OLED"]
+        z0 = base + o["shelf"] + o["t"] + 0.35
+        out.append(m3.Manifold.batch_hull([box(*sorted((xc, xc - sx * 1.5)), ya, yb, base + v["shelf"] - 0.3, base + v["shelf"]),
+                                           box(*sorted((xc, xc - sx * 0.1)), ya, yb, z0, base + v["shelf"])]))
         out.append(box(*sorted((xc, xc - sx * LIP)), ya, yb, base + v["shelf"] + v["t"] + 0.15, base + top))
     return out
 
@@ -657,11 +663,13 @@ def module_outlines():
         z = FACE + v["shelf"]
         body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z, z + v["t"])]
         if name == "MCU":
-            xc = (v["x0"] + v["x1"]) / 2
-            body.append(box(xc - 9.0, xc + 9.0, v["y1"] - 25.5, v["y1"], z + 1.6, z + 4.7))     # ESP32-WROOM, 18 x 25.5, antenna end
+            xc, t = (v["x0"] + v["x1"]) / 2, v["t"]
+            body.append(box(xc - 3.5, xc + 3.5, v["y0"] + 14.0, v["y0"] + 21.0, z + t, z + t + 0.9))   # ESP32-S2 (7 x 7 QFN)
+            for dx in (-8.6, 8.6):                                                                  # buttons 0 and RST
+                body.append(box(xc + dx - 1.6, xc + dx + 1.6, v["y0"] + 1.5, v["y0"] + 5.5, z + t, z + t + 1.6))
             u = MCU_USB
-            body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - 0.6, v["y0"] + 5.0,
-                            z + 1.6, z + 1.6 + u["h"]))                                          # micro-USB
+            body.append(box(u["x"] - u["w"] / 2, u["x"] + u["w"] / 2, v["y0"] - u["over"], v["y0"] + 7.3,
+                            z + t, z + t + u["h"]))                                               # USB-C
         if name == "SPS30":
             body = list(sps30_model().values())
         if name == "OLED":

@@ -44,7 +44,7 @@ def main():
     r = bi.main()
     keys = {"SPS30": ("sps30", "SPS30 particle sensor (datasheet model), inlet and outlet facing the bottom-wall chambers"),
             "SHT45": ("sht45", "SHT45 temperature / humidity"), "SGP41": ("sgp41", "SGP41 VOC / NOx"),
-            "SCD41": ("scd41", "SCD41 CO2"), "MCU": ("mcu", "LOLIN32, USB at the bottom (outline)"),
+            "SCD41": ("scd41", "SCD41 CO2"), "MCU": ("mcu", "LOLIN S2 Mini, USB-C at the side (outline)"),
             "OLED": ("oled", "Optional 1.3\" OLED in the front window (outline)")}
     items = [("front", "Front cover: AirGradient DIY PRO, with module clips and a USB opening", "front", r["cover"]),
              ("back", "Back case: AirGradient DIY PRO, hole closed, top keyhole only", "back", r["back"])]
