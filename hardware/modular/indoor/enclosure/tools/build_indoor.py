@@ -142,18 +142,23 @@ MCU_PEG = dict(d=1.8, pad=3.6, above=0.8)
 # the place of the lower-row vent there (VENT_SKIP_LOWER)
 USB_CUT = dict(x0=61.8, x1=66.0, y0=-99.55, y1=-86.55, z0=-10.25, z1=-2.25, r=1.5)
 
-# SGP41 flat against the bottom wall, sensor facing it (down), 3 mm from it, over a vent; the board
+# SGP41 flat against the bottom wall, sensor facing it (down), 3.6 mm from it, over its grille; the board
 # slides into U-channels standing on the front face and rests on it
 WALL_BOARDS = {"SGP41": dict(y0=-135.9, y1=-110.5)}
-WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face toward the room at x0, 17.8 high
+WALL_BOARD = dict(x0=57.6, t=1.6, z0=FACE + 0.1, h=17.8)      # board face toward the room at x0, 17.8 high
+# STEMMA QT / JST SH sockets at both short ends of the SHT45 and SGP41 boards, on the sensor side (toward
+# the wall), centred on the end, flush with it: 6.3 wide, 3.8 deep, 3.3 tall. Both boards sit 3.6 mm from
+# their wall (sensor side), so a socket clears the wall by 0.3 mm; the holder posts are notched round them.
+# Wires are soldered to the pads, so no room is kept for plugs.
+BOARD_SOCKETS = dict(w=6.3, d=3.8, h=3.3, clr=0.3)
 # SCD41 stands flat against the side wall beside the SPS30 (between it and the wall), sensor toward the
 # wall, its 21.6 mm length along the wall and 13.4 mm up from the front face; held in U-channel posts
 SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1, h=13.4,
                   sensor=10.1, sensor_h=6.5, wall=-19.64, s=1)    # y0: the board's back face (toward the SPS30)
 # SHT45 the same way against the other side wall (s = -1: the wall is toward -y), 25.4 mm along the wall,
-# 17.8 mm up, its sensor 2 mm from the wall, with the same sloping slits and post holes as the SCD41
-SIDE_BOARD_SHT45 = dict(name="SHT45", x0=21.8, x1=47.2, y0=-140.76, t=1.6, z0=FACE + 0.1, h=17.8,
-                        sensor=3.0, sensor_h=1.0, wall=-145.36, s=-1)
+# 17.8 mm up, its sensor 2.6 mm from the wall, with the same sloping slits and post holes as the SCD41
+SIDE_BOARD_SHT45 = dict(name="SHT45", x0=21.8, x1=47.2, y0=-140.1, t=1.6, z0=FACE + 0.1, h=17.8,
+                        sensor=3.0, sensor_h=1.0, wall=-145.36, s=-1, sockets=True)
 SIDE_BOARDS = [SIDE_BOARD, SIDE_BOARD_SHT45]
 # Vents for the SCD41: seven round-ended slits through the side wall, between its two U-channel posts;
 # long side front-to-back, from 2.6 mm behind the front face's inside to 3 mm in front of the seam. They
@@ -167,12 +172,12 @@ SIDE_WALL_OUT = -16.9 - OUTER["side"]          # outside face of that side wall 
 # Small round vents through the SCD41's top U-channel post, in the gap between the board and the side
 # wall, so air coming in through the wall slits can rise past the sensor and out at the top
 SCD41_POST_VENTS = dict(d=2.0, y=(-24.6, -21.9), z=(-10.0, -6.5, -3.0))
-POST_VENTS = {"SCD41": SCD41_POST_VENTS, "SHT45": dict(d=2.0, y=(-143.86,), z=(-10.0, -6.5, -3.0))}   # SHT45: 1.5 mm from its wall
+POST_VENTS = {"SCD41": SCD41_POST_VENTS, "SHT45": dict(d=2.0, y=(-143.5,), z=(-10.0, -6.5, -3.0))}   # SHT45: mid-gap
 CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)
 # Vent holes through the SGP41's two posts (along y), in the 3 mm gap between its sensor side and the bottom
-# wall, so air reaches the sensor from the sides too: one column, x 61.3 (0.5 mm clear of the board and the
-# wall), three heights, like the SCD41's post holes
-WALL_POST_VENTS = dict(d=2.0, x=61.3, z=(-10.0, -6.5, -3.5))       # U-channel posts at the boards' side edges (below the back case's tongue)
+# wall, so air reaches the sensor from the sides too: one column, x 61.0 (mid-gap), three heights, like
+# the SCD41's post holes
+WALL_POST_VENTS = dict(d=2.0, x=61.0, z=(-10.0, -6.5, -3.5))       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
 # vents (AirGradient's, half in each part), in line with them, centred 7.5 mm in front of the seam.
@@ -349,7 +354,10 @@ def wall_board_holders():
             pv = WALL_POST_VENTS
             holes = [m3.Manifold.cylinder(yb - ya + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([-90, 0, 0])
                      .translate([pv["x"], ya - 1, z]) for z in pv["z"]]
-            out.append(post - slot - m3.Manifold.batch_boolean(holes, m3.OpType.Add))
+            sk, zc = BOARD_SOCKETS, b["z0"] + b["h"] / 2
+            notch = box(b["x0"] + b["t"] - 0.05, 62.75, *sorted((edge + sgn * sk["clr"], edge - sgn * (sk["d"] + sk["clr"]))),
+                        zc - sk["w"] / 2 - sk["clr"], zc + sk["w"] / 2 + sk["clr"])                 # room for the socket
+            out.append(post - slot - notch - m3.Manifold.batch_boolean(holes, m3.OpType.Add))
     return out
 
 
@@ -383,6 +391,11 @@ def _side_board_holder(b, pv, fy):
             holes = [m3.Manifold.cylinder(c["side"] + c["depth"] + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([0, 90, 0])
                      .translate([xa - 1, fy(y), z]) for y in pv["y"] for z in pv["z"]]
             post = post - m3.Manifold.batch_boolean(holes, m3.OpType.Add)
+        if b.get("sockets"):                           # room for the socket at this end, on the sensor side
+            sk, zc = BOARD_SOCKETS, b["z0"] + b["h"] / 2
+            post = post - box(*sorted((edge + sgn * sk["clr"], edge - sgn * (sk["d"] + sk["clr"]))),
+                              b["y0"] + b["t"] - 0.05, b["wall"] - 0.05,
+                              zc - sk["w"] / 2 - sk["clr"], zc + sk["w"] / 2 + sk["clr"])
         out.append(post - slot)
     return out
 
@@ -902,6 +915,9 @@ def module_outlines():
         yc, zc = (v["y0"] + v["y1"]) / 2, b["z0"] + b["h"] / 2
         body = [box(b["x0"], b["x0"] + b["t"], v["y0"], v["y1"], b["z0"], b["z0"] + b["h"]),
                 box(b["x0"] + b["t"], b["x0"] + b["t"] + 1.0, yc - 1.5, yc + 1.5, zc - 1.5, zc + 1.5)]   # sensor, facing the wall
+        sk = BOARD_SOCKETS
+        for ya, yb in ((v["y0"], v["y0"] + sk["d"]), (v["y1"] - sk["d"], v["y1"])):              # sockets at both ends
+            body.append(box(b["x0"] + b["t"], b["x0"] + b["t"] + sk["h"], ya, yb, zc - sk["w"] / 2, zc + sk["w"] / 2))
         out.append((name, tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
     for b in SIDE_BOARDS:
         s, back, _ = _local(b)
@@ -909,6 +925,10 @@ def module_outlines():
         y1 = s["y0"] + s["t"]
         body = [box(s["x0"], s["x1"], s["y0"], y1, s["z0"], s["z0"] + s["h"]),
                 box(xc - r, xc + r, y1, y1 + s["sensor_h"], zc - r, zc + r)]              # sensor, facing the wall
+        if s.get("sockets"):
+            sk = BOARD_SOCKETS
+            for xa, xb in ((s["x0"], s["x0"] + sk["d"]), (s["x1"] - sk["d"], s["x1"])):
+                body.append(box(xa, xb, y1, y1 + sk["h"], zc - sk["w"] / 2, zc + sk["w"] / 2))
         out.append((s["name"], tris_of(back(m3.Manifold.batch_boolean(body, m3.OpType.Add)))))
     return out
 
