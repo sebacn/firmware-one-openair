@@ -30,7 +30,7 @@ Layout (x down / y across, as seen from the back with the back case off):
     SCD41     upright against the side wall beside the SPS30, sensor toward the wall
     SHT45     upright against the other side wall, sensor toward it, held and vented like the SCD41
     S2 Mini   WEMOS LOLIN S2 Mini (D1 mini size, 34.3 x 25.4), flat, 4.1 mm up, upright with its
-              USB-C end 1.5 mm from the bottom wall (the cable plugs straight in from below)
+              USB-C socket right at the bottom wall (the cable plugs straight in from below)
     OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
@@ -115,13 +115,14 @@ MODULES = {
     # the SGP41 stands flat against the bottom wall (WALL_BOARDS), the SHT45 and SCD41 against the side walls
     # (SIDE_BOARDS), not on the front face
     # WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini form factor): 34.3 x 25.4 mm, 1.0 mm PCB, USB-C on one short
-    # end, PCB antenna at the other. Upright between the OLED and the SPS30, its USB-C end down (+x), 1.5 mm
-    # from the bottom wall, so the cable plugs straight in from below through the USB opening; 4.1 mm up
+    # end, PCB antenna at the other. Upright between the OLED and the SPS30, its USB-C end down (+x), the
+    # face of its USB-C socket 0.1 mm from the bottom wall's inside face (the socket stands 0.6 mm past the
+    # board's end, so the board ends 0.7 mm from the wall); the cable plugs straight in through the opening; 4.1 mm up
     # so it clears the OLED clip under its corner. The 0 and RST buttons sit at both USB-C-end corners and
     # stick out past the long edges, so there are no clips there: one snap clip on each long edge 6.5-10 mm
     # from the USB-C end (MCU_SIDE_CLIPS), a peg through the mounting hole on the SPS30 side (MCU_PEG) and
     # a snap clip at that top corner. The other top corner and its hole lie over the OLED.
-    "MCU": dict(x0=27.0, x1=61.3, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True,
+    "MCU": dict(x0=27.8, x1=62.1, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True,
                 skip=[(-1, -1), (1, -1), (1, 1)]),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
     # (wired without header pins: the S2 Mini lies over its back, 2.85 mm above the PCB)
