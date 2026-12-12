@@ -226,7 +226,7 @@ def main():
         ax.text(-147, -15.1, "front face", fontsize=8)
         ax.text(-147, top - 1.6, "back", fontsize=8)
         ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
-        ax.set_title(f"{name}: AirGradient's vents (black) and the added vents (red), all in the front cover now" if wall < 0 else
+        ax.set_title(f"{name}: five slots in each row, 6 mm apart (seam row black, second row red), all in the front cover" if wall < 0 else
                      f"{name}: the SGP41 grille, the USB-C opening with its slashes, and the SPS30's two holes", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
     # Dust tray: section through a top vent pair

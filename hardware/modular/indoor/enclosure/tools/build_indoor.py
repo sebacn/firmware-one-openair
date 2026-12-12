@@ -185,11 +185,16 @@ WALL_POST_VENTS = dict(d=2.0, x=61.0, z=(-10.0, -6.5, -3.5))       # U-channel p
 # parallel to the top wall with an air gap: dust falling straight in lands on it, air goes round its
 # ends and over its back edge. Cut short where the keyhole's screw-head pocket is (the pocket shields that).
 TRAY = dict(gap=2.5, t=1.6, over=1.0, z1=3.0)
-SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -27.93)]   # y ranges
+# Top-wall vents: five round-ended slots in each of the two rows, 6 mm of wall between them, over the
+# same span as AirGradient's four (y -137.06 to -27.93), so each is about 17.0 mm long
+SLOT_SPAN, SLOT_N, SLOT_GAP = (-137.06, -27.93), 5, 6.0
+_slot_len = (SLOT_SPAN[1] - SLOT_SPAN[0] - (SLOT_N - 1) * SLOT_GAP) / SLOT_N
+SEAM_SLOTS = [(round(SLOT_SPAN[0] + i * (_slot_len + SLOT_GAP), 2), round(SLOT_SPAN[0] + i * (_slot_len + SLOT_GAP) + _slot_len, 2))
+              for i in range(SLOT_N)]   # y ranges
 VENT_Z, VENT_H = -7.5, 4.0
 # (wall, slot) pairs to leave out: the bottom ones under the SGP41 (its grille), the S2 Mini (the USB-C
 # opening) and the SPS30 (its two holes)
-VENT_SKIP = [(1, 0), (1, 1), (1, 2), (1, 3)]
+VENT_SKIP = [(1, i) for i in range(SLOT_N)]
 VENT_SKIP_LOWER = []          # lower-row slots only
 # Grille in the bottom wall under the SGP41, centred on its sensor: four L-shaped slits round the centre,
 # an inner ring of four corner brackets and an outer ring of four corner brackets and four side slits.
