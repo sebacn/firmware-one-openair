@@ -30,7 +30,7 @@ Layout (x down / y across, as seen from the back with the back case off):
     SCD41     upright against the side wall beside the SPS30, sensor toward the wall
     SHT45     upright against the other side wall, sensor toward it, held and vented like the SCD41
     S2 Mini   WEMOS LOLIN S2 Mini (D1 mini size, 34.3 x 25.4), flat, 4.1 mm up, upright with its
-              USB-C end 1.5 mm from the bottom wall (the cable plugs straight in from below)
+              USB-C socket right at the bottom wall (the cable plugs straight in from below)
     OLED      optional 1.3" module in the front window, held by four clips
 """
 from __future__ import annotations
@@ -78,6 +78,10 @@ MOVED_SCREWS = {(59.49, -52.5): (56.7, -25.6),      # bottom right corner, besid
                 (-59.51 + SHRINK_D, -52.5): (10.3 + LIFT["d"], -25.6),     # top right corner, mirror of the bottom right
                 (-59.51 + SHRINK_D, -112.5): (10.3 + LIFT["d"], -139.4)}   # top left corner
 SIDE_WALLS = (-19.64, -145.36)    # inside faces of the side walls (y)
+# AirGradient's side walls lean (their inside face moves about 0.3 mm from the front face to z -3), while the
+# walls run straight up from there: that left a crease along each side wall. Both inside faces are made one
+# flat plane, in line with the straight part, over the straight length of the wall (between the corner curves).
+FLAT_SIDES = dict(y=(-19.70, -145.30), x=(19.5, 52.5))
 CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
 
@@ -111,33 +115,50 @@ MODULES = {
     # the SGP41 stands flat against the bottom wall (WALL_BOARDS), the SHT45 and SCD41 against the side walls
     # (SIDE_BOARDS), not on the front face
     # WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini form factor): 34.3 x 25.4 mm, 1.0 mm PCB, USB-C on one short
-    # end, PCB antenna at the other. Upright between the OLED and the SPS30, its USB-C end down (+x), 1.5 mm
-    # from the bottom wall, so the cable plugs straight in from below through the USB opening; 4.1 mm up
-    # so it clears the OLED clip under its corner. Clips with snap lips at three corners: the fourth
-    # (top, toward the OLED) lies over the OLED.
-    "MCU": dict(x0=27.0, x1=61.3, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True, skip=[(-1, -1)]),
+    # end, PCB antenna at the other. Upright between the OLED and the SPS30, its USB-C end down (+x), the
+    # face of its USB-C socket 0.1 mm from the bottom wall's inside face (the socket stands 0.6 mm past the
+    # board's end, so the board ends 0.7 mm from the wall); the cable plugs straight in through the opening; 4.1 mm up
+    # so it clears the OLED clip under its corner. The 0 and RST buttons sit at both USB-C-end corners and
+    # stick out past the long edges, so there are no clips there: one snap clip on each long edge 6.5-10 mm
+    # from the USB-C end (MCU_SIDE_CLIPS), a peg through the mounting hole on the SPS30 side (MCU_PEG) and
+    # a snap clip at that top corner. The other top corner and its hole lie over the OLED.
+    "MCU": dict(x0=27.8, x1=62.1, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True,
+                skip=[(-1, -1), (1, -1), (1, 1)]),
     # optional 1.3" OLED: PCB on the front face, glass in the window pocket
     # (wired without header pins: the S2 Mini lies over its back, 2.85 mm above the PCB)
     # bottom edge in line with the S2 Mini's (x); along y where it was (centred on the old LOLIN32)
     "OLED": dict(x0=17.5, x1=51.0, y0=-132.6, y1=-97.2, shelf=0.05, t=1.6, lips=True),
 }
 MCU_USB = dict(y=-93.05, w=9.0, h=3.3, over=0.6)         # USB-C receptacle on top, centred on the board's end (x1)
+# 0 and RST: side-actuated buttons on top at both USB-C-end corners, about 0.8-5.8 mm from that end,
+# body 2.6 mm in from the edge, actuator 1.6 mm out past it (from photos of the board)
+MCU_BUTTONS = dict(x=(0.8, 5.8), inset=2.6, out=1.6, h=1.8)
+MCU_SIDE_CLIPS = dict(from_end=(6.5, 10.0))              # one snap clip on each long edge, clear of the buttons
+# Mounting holes: two Ø2.0, 2.5 mm in from the long edges (20.4 mm apart), about 3 mm from the antenna end.
+# The one on the SPS30 side (y1) takes a locating peg on a standoff; the other is over the OLED.
+MCU_HOLES = dict(d=2.0, edge=2.5, end=3.0)
+MCU_PEG = dict(d=1.8, pad=3.6, above=0.8)
 # USB opening in the bottom wall under the S2 Mini (x = 62.8 inside), centred on its USB-C socket; it takes
 # the place of the lower-row vent there (VENT_SKIP_LOWER)
 USB_CUT = dict(x0=61.8, x1=66.0, y0=-99.55, y1=-86.55, z0=-10.25, z1=-2.25, r=1.5)
 
-# SGP41 flat against the bottom wall, sensor facing it (down), 3 mm from it, over a vent; the board
+# SGP41 flat against the bottom wall, sensor facing it (down), 3.6 mm from it, over its grille; the board
 # slides into U-channels standing on the front face and rests on it
 WALL_BOARDS = {"SGP41": dict(y0=-135.9, y1=-110.5)}
-WALL_BOARD = dict(x0=58.2, t=1.6, z0=FACE + 0.1, h=17.8)      # board face toward the room at x0, 17.8 high
+WALL_BOARD = dict(x0=57.6, t=1.6, z0=FACE + 0.1, h=17.8)      # board face toward the room at x0, 17.8 high
+# STEMMA QT / JST SH sockets at both short ends of the SHT45 and SGP41 boards, on the sensor side (toward
+# the wall), centred on the end, flush with it: 6.3 wide, 3.8 deep, 3.3 tall. Both boards sit 3.6 mm from
+# their wall (sensor side), so a socket clears the wall by 0.3 mm; the holder posts are notched round them.
+# Wires are soldered to the pads, so no room is kept for plugs.
+BOARD_SOCKETS = dict(w=6.3, d=3.8, h=3.3, clr=0.3)
 # SCD41 stands flat against the side wall beside the SPS30 (between it and the wall), sensor toward the
 # wall, its 21.6 mm length along the wall and 13.4 mm up from the front face; held in U-channel posts
 SIDE_BOARD = dict(name="SCD41", x0=27.0, x1=48.6, y0=-28.7, t=1.6, z0=FACE + 0.1, h=13.4,
                   sensor=10.1, sensor_h=6.5, wall=-19.64, s=1)    # y0: the board's back face (toward the SPS30)
 # SHT45 the same way against the other side wall (s = -1: the wall is toward -y), 25.4 mm along the wall,
-# 17.8 mm up, its sensor 2 mm from the wall, with the same sloping slits and post holes as the SCD41
-SIDE_BOARD_SHT45 = dict(name="SHT45", x0=21.8, x1=47.2, y0=-140.76, t=1.6, z0=FACE + 0.1, h=17.8,
-                        sensor=3.0, sensor_h=1.0, wall=-145.36, s=-1)
+# 17.8 mm up, its sensor 2.6 mm from the wall, with the same sloping slits and post holes as the SCD41
+SIDE_BOARD_SHT45 = dict(name="SHT45", x0=21.8, x1=47.2, y0=-140.1, t=1.6, z0=FACE + 0.1, h=17.8,
+                        sensor=3.0, sensor_h=1.0, wall=-145.36, s=-1, sockets=True)
 SIDE_BOARDS = [SIDE_BOARD, SIDE_BOARD_SHT45]
 # Vents for the SCD41: seven round-ended slits through the side wall, between its two U-channel posts;
 # long side front-to-back, from 2.6 mm behind the front face's inside to 3 mm in front of the seam. They
@@ -151,8 +172,12 @@ SIDE_WALL_OUT = -16.9 - OUTER["side"]          # outside face of that side wall 
 # Small round vents through the SCD41's top U-channel post, in the gap between the board and the side
 # wall, so air coming in through the wall slits can rise past the sensor and out at the top
 SCD41_POST_VENTS = dict(d=2.0, y=(-24.6, -21.9), z=(-10.0, -6.5, -3.0))
-POST_VENTS = {"SCD41": SCD41_POST_VENTS, "SHT45": dict(d=2.0, y=(-143.86,), z=(-10.0, -6.5, -3.0))}   # SHT45: 1.5 mm from its wall
-CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
+POST_VENTS = {"SCD41": SCD41_POST_VENTS, "SHT45": dict(d=2.0, y=(-143.5,), z=(-10.0, -6.5, -3.0))}   # SHT45: mid-gap
+CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)
+# Vent holes through the SGP41's two posts (along y), in the 3 mm gap between its sensor side and the bottom
+# wall, so air reaches the sensor from the sides too: one column, x 61.0 (mid-gap), three heights, like
+# the SCD41's post holes
+WALL_POST_VENTS = dict(d=2.0, x=61.0, z=(-10.0, -6.5, -3.5))       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
 # vents (AirGradient's, half in each part), in line with them, centred 7.5 mm in front of the seam.
@@ -160,18 +185,24 @@ CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts 
 # parallel to the top wall with an air gap: dust falling straight in lands on it, air goes round its
 # ends and over its back edge. Cut short where the keyhole's screw-head pocket is (the pocket shields that).
 TRAY = dict(gap=2.5, t=1.6, over=1.0, z1=3.0)
-SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -27.93)]   # y ranges
+# Top-wall vents: five round-ended slots (R2), 16 mm long, in each of the two rows, spread evenly over the
+# same span as AirGradient's four (y -137.06 to -27.93): about 7.3 mm of wall between slots
+SLOT_SPAN, SLOT_N, SLOT_LEN = (-137.06, -27.93), 5, 16.0
+_slot_len = SLOT_LEN
+SLOT_GAP = (SLOT_SPAN[1] - SLOT_SPAN[0] - SLOT_N * SLOT_LEN) / (SLOT_N - 1)
+SEAM_SLOTS = [(round(SLOT_SPAN[0] + i * (_slot_len + SLOT_GAP), 2), round(SLOT_SPAN[0] + i * (_slot_len + SLOT_GAP) + _slot_len, 2))
+              for i in range(SLOT_N)]   # y ranges
 VENT_Z, VENT_H = -7.5, 4.0
 # (wall, slot) pairs to leave out: the bottom ones under the SGP41 (its grille), the S2 Mini (the USB-C
 # opening) and the SPS30 (its two holes)
-VENT_SKIP = [(1, 0), (1, 1), (1, 2), (1, 3)]
+VENT_SKIP = [(1, i) for i in range(SLOT_N)]
 VENT_SKIP_LOWER = []          # lower-row slots only
 # Grille in the bottom wall under the SGP41, centred on its sensor: four L-shaped slits round the centre,
 # an inner ring of four corner brackets and an outer ring of four corner brackets and four side slits.
 # Slits 1.2 mm wide with round ends, at least 1.2 mm of wall between neighbours in a ring.
 SGP41_GRILLE = dict(w=1.2, gap=1.2, centre=dict(s=1.6, arm=0.6),
-                    rings=[dict(a=6.0, b=3.8, r=2.5, gaps="sides"),
-                           dict(a=8.6, b=6.2, r=4.0, gaps="sides+corners")])
+                    rings=[dict(a=3.8, b=3.8, r=2.5, gaps="sides"),          # square: the sides match
+                           dict(a=6.2, b=6.2, r=4.0, gaps="sides+corners")])  # the top and bottom
 # Under the SPS30 the bottom wall has one hole for its outlet and one for its inlets instead of the plain
 # vents. It lies right on the wall, so its own face closes the wall between the two holes and the air it
 # blows out can't be drawn straight back in.
@@ -284,6 +315,24 @@ def lift(man):
     return (man ^ box(-200, a + 0.01, -300, 100, -100, 100)).translate([d, 0, 0]) + (man ^ box(a + d, 200, -300, 100, -100, 100))
 
 
+def mcu_holders():
+    """S2 Mini: a snap clip on each long edge clear of the buttons, and a peg through its SPS30-side hole."""
+    v, base = MODULES["MCU"], FACE
+    xa, xb = v["x1"] - MCU_SIDE_CLIPS["from_end"][1], v["x1"] - MCU_SIDE_CLIPS["from_end"][0]
+    top = v["shelf"] + v["t"] + 1.0
+    out = []
+    for sy, yc in ((-1, v["y0"] - CLR), (1, v["y1"] + CLR)):
+        out.append(box(xa, xb, *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + top))         # arm
+        out.append(box(xa, xb, *sorted((yc, yc - sy * 3.0)), base - 0.4, base + v["shelf"]))     # shelf under the edge
+        out.append(box(xa, xb, *sorted((yc, yc - sy * LIP)), base + v["shelf"] + v["t"] + 0.15, base + top))   # snap lip
+    h, g = MCU_HOLES, MCU_PEG
+    px, py = v["x0"] + h["end"], v["y1"] - h["edge"]
+    out.append(m3.Manifold.cylinder(v["shelf"] + 0.4, g["pad"] / 2, g["pad"] / 2, 32).translate([px, py, base - 0.4]))
+    pin = v["t"] + g["above"]
+    out.append(m3.Manifold.cylinder(pin, g["d"] / 2, g["d"] / 2 - 0.35, 24).translate([px, py, base + v["shelf"]]))
+    return out
+
+
 def usb_cut():
     """Rounded rectangle (R in y-z) through the bottom wall for the S2 Mini's USB-C plug."""
     u = USB_CUT
@@ -308,7 +357,13 @@ def wall_board_holders():
             post = box(xa, xb, ya, yb, FACE - 0.4, c["top"])
             slot = box(b["x0"] - c["slot"], b["x0"] + b["t"] + c["slot"],
                        *sorted((edge + sgn * 0.3, edge - sgn * (c["depth"] + 0.1))), FACE + 0.05, c["top"] + 1)
-            out.append(post - slot)
+            pv = WALL_POST_VENTS
+            holes = [m3.Manifold.cylinder(yb - ya + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([-90, 0, 0])
+                     .translate([pv["x"], ya - 1, z]) for z in pv["z"]]
+            sk, zc = BOARD_SOCKETS, b["z0"] + b["h"] / 2
+            notch = box(b["x0"] + b["t"] - 0.05, 62.75, *sorted((edge + sgn * sk["clr"], edge - sgn * (sk["d"] + sk["clr"]))),
+                        zc - sk["w"] / 2 - sk["clr"], zc + sk["w"] / 2 + sk["clr"])                 # room for the socket
+            out.append(post - slot - notch - m3.Manifold.batch_boolean(holes, m3.OpType.Add))
     return out
 
 
@@ -342,6 +397,11 @@ def _side_board_holder(b, pv, fy):
             holes = [m3.Manifold.cylinder(c["side"] + c["depth"] + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([0, 90, 0])
                      .translate([xa - 1, fy(y), z]) for y in pv["y"] for z in pv["z"]]
             post = post - m3.Manifold.batch_boolean(holes, m3.OpType.Add)
+        if b.get("sockets"):                           # room for the socket at this end, on the sensor side
+            sk, zc = BOARD_SOCKETS, b["z0"] + b["h"] / 2
+            post = post - box(*sorted((edge + sgn * sk["clr"], edge - sgn * (sk["d"] + sk["clr"]))),
+                              b["y0"] + b["t"] - 0.05, b["wall"] - 0.05,
+                              zc - sk["w"] / 2 - sk["clr"], zc + sk["w"] / 2 + sk["clr"])
         out.append(post - slot)
     return out
 
@@ -453,6 +513,61 @@ def sgp41_grille_section():
     return sec.translate([yc, zc])
 
 
+# 45-degree slashes round the USB-C opening in the bottom wall (seen from below they rise toward the
+# back as they go toward the SPS30): a band above the opening and a field each side of it. Edges keep
+# 1.2 mm of wall to the opening, 0.6 mm under the seam lip, clear of the SGP41 holder post (left) and the
+# SPS30 (right). 2 mm wide, 4.5 mm apart along the wall (1.2 mm webs).
+USB_SLASHES = dict(w=2.0, pitch=4.5, phase=3.0, min_len=2.0,
+                   areas=[(-106.0, -74.3, -1.05, 2.8),          # (y0, y1, z0, z1) edges: band above the opening
+                          (-106.0, -100.75, -10.5, 2.8),        # left of it
+                          (-85.35, -74.3, -10.5, 2.8)])         # right of it
+
+
+def usb_slash_segments():
+    """Centre lines (y, z) of the slashes round the USB-C opening."""
+    g = USB_SLASHES
+    r = g["w"] / 2
+    areas = [(a + r, b - r, c + r, d - r) for a, b, c, d in g["areas"]]
+    z_lo, z_hi = min(a[2] for a in areas), max(a[3] for a in areas)
+    y_lo, y_hi = min(a[0] for a in areas), max(a[1] for a in areas)
+    zs = np.linspace(z_lo, z_hi, int((z_hi - z_lo) / 0.01) + 1)
+    segs = []
+    for c in np.arange(y_lo - z_hi + g["phase"], y_hi - z_lo, g["pitch"]):        # lines y = z + c
+        ys = zs + c
+        ok = np.zeros(len(zs), bool)
+        for a, b, lo, hi in areas:
+            ok |= (ys >= a) & (ys <= b) & (zs >= lo) & (zs <= hi)
+        runs, i = [], 0
+        while i < len(ok):
+            if ok[i]:
+                j = i
+                while j + 1 < len(ok) and ok[j + 1]:
+                    j += 1
+                runs.append((np.hypot(ys[j] - ys[i], zs[j] - zs[i]), ((ys[i], zs[i]), (ys[j], zs[j]))))
+                i = j + 1
+            else:
+                i += 1
+        kept = []                                       # runs along this line, in order; two runs closer
+        for run in runs:                                # than a web keep only the longer one
+            if run[0] < g["min_len"]:
+                continue
+            if kept and np.hypot(run[1][0][0] - kept[-1][1][1][0], run[1][0][1] - kept[-1][1][1][1]) < g["w"] + 1.2:
+                if run[0] > kept[-1][0]:
+                    kept[-1] = run
+                continue
+            kept.append(run)
+        segs += [[tuple(map(float, p)) for p in seg] for _, seg in kept]
+    return segs
+
+
+def usb_slash_section():
+    return m3.CrossSection.batch_boolean([_stroke(sg, USB_SLASHES["w"] / 2) for sg in usb_slash_segments()], m3.OpType.Add)
+
+
+def usb_slash_cut():
+    return usb_slash_section().extrude(4.2).transform(np.array([[0, 0, 1, 61.8], [1, 0, 0, 0], [0, 1, 0, 0]], float))
+
+
 def sgp41_grille_cut():
     """The grille cut through the bottom wall (x 61.8 to 66.0)."""
     return sgp41_grille_section().extrude(4.2).transform(np.array([[0, 0, 1, 61.8], [1, 0, 0, 0], [0, 1, 0, 0]], float))
@@ -549,6 +664,16 @@ def cover_base():
     return cover, opening
 
 
+def flatten_sides(cover):
+    """Make the inside faces of both side walls flat (FLAT_SIDES): trim what leans in, fill what leans out."""
+    f = FLAT_SIDES
+    xa, xb = f["x"]
+    (yl, yr), o = f["y"], OUTER["side"]
+    trim = [box(xa, xb, yl - 1.5, yl, FACE, SEAM + 1), box(xa, xb, yr, yr + 1.5, FACE, SEAM + 1)]
+    fill = [box(xa, xb, yl, SIDE_WALLS[0] + 2.8, FACE - 0.5, SEAM), box(xa, xb, SIDE_WALLS[1] - 2.8, yr, FACE - 0.5, SEAM)]
+    return cover - m3.Manifold.batch_boolean(trim, m3.OpType.Add) + m3.Manifold.batch_boolean(fill, m3.OpType.Add)
+
+
 BARE = False        # True: front_cover() without the module clips, holders and the SPS30 holes (editor shell)
 
 
@@ -556,6 +681,7 @@ def front_cover_ag():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover, opening = cover_base()
     cover = lift(cover) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0]) - usb_cut() - vent_cuts()
+    cover = flatten_sides(cover)
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
         post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
@@ -565,7 +691,7 @@ def front_cover_ag():
         cover = cover + ((post + web) - pilot)
     if BARE:                                    # the shell only, for the module layout editor
         return cover
-    parts = [cover] + wall_board_holders() + side_board_holders()
+    parts = [cover] + wall_board_holders() + side_board_holders() + mcu_holders()
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()))
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
@@ -663,7 +789,7 @@ def front_cover():
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
     ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
     parts += ch_ribs
-    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut()]
+    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
     return cover ^ outer_skin()
 
@@ -770,8 +896,10 @@ def module_outlines():
         if name == "MCU":
             yc, t, e = (v["y0"] + v["y1"]) / 2, v["t"], v["x1"]                                # e: the USB-C end
             body.append(box(e - 21.0, e - 14.0, yc - 3.5, yc + 3.5, z + t, z + t + 0.9))         # ESP32-S2 (7 x 7 QFN)
-            for dy in (-8.6, 8.6):                                                                  # buttons 0 and RST
-                body.append(box(e - 5.5, e - 1.5, yc + dy - 1.6, yc + dy + 1.6, z + t, z + t + 1.6))
+            bt = MCU_BUTTONS                                                                      # buttons 0 and RST
+            for sy, edge in ((-1, v["y0"]), (1, v["y1"])):
+                body.append(box(e - bt["x"][1], e - bt["x"][0], *sorted((edge, edge - sy * bt["inset"])), z + t, z + t + bt["h"]))
+                body.append(box(e - 4.3, e - 2.3, *sorted((edge, edge + sy * bt["out"])), z + t + 0.4, z + t + 1.4))
             u = MCU_USB
             body.append(box(e - 7.3, e + u["over"], u["y"] - u["w"] / 2, u["y"] + u["w"] / 2,
                             z + t, z + t + u["h"]))                                               # USB-C
@@ -782,12 +910,20 @@ def module_outlines():
             yc = (p["y0"] + p["y1"]) / 2
             body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z + 0.05, z + v["t"]),
                     box(p["x0"] + 0.5, p["x1"] - 0.5, yc - 17.25, yc + 17.25, -14.5, FACE - 0.05)]   # glass
-        out.append((name, tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
+        shape = m3.Manifold.batch_boolean(body, m3.OpType.Add)
+        if name == "MCU":                                                                     # mounting holes
+            h = MCU_HOLES
+            for hy in (v["y0"] + h["edge"], v["y1"] - h["edge"]):
+                shape = shape - m3.Manifold.cylinder(v["t"] + 1, h["d"] / 2, h["d"] / 2, 24).translate([v["x0"] + h["end"], hy, z - 0.5])
+        out.append((name, tris_of(shape)))
     b = WALL_BOARD
     for name, v in WALL_BOARDS.items():
         yc, zc = (v["y0"] + v["y1"]) / 2, b["z0"] + b["h"] / 2
         body = [box(b["x0"], b["x0"] + b["t"], v["y0"], v["y1"], b["z0"], b["z0"] + b["h"]),
                 box(b["x0"] + b["t"], b["x0"] + b["t"] + 1.0, yc - 1.5, yc + 1.5, zc - 1.5, zc + 1.5)]   # sensor, facing the wall
+        sk = BOARD_SOCKETS
+        for ya, yb in ((v["y0"], v["y0"] + sk["d"]), (v["y1"] - sk["d"], v["y1"])):              # sockets at both ends
+            body.append(box(b["x0"] + b["t"], b["x0"] + b["t"] + sk["h"], ya, yb, zc - sk["w"] / 2, zc + sk["w"] / 2))
         out.append((name, tris_of(m3.Manifold.batch_boolean(body, m3.OpType.Add))))
     for b in SIDE_BOARDS:
         s, back, _ = _local(b)
@@ -795,6 +931,10 @@ def module_outlines():
         y1 = s["y0"] + s["t"]
         body = [box(s["x0"], s["x1"], s["y0"], y1, s["z0"], s["z0"] + s["h"]),
                 box(xc - r, xc + r, y1, y1 + s["sensor_h"], zc - r, zc + r)]              # sensor, facing the wall
+        if s.get("sockets"):
+            sk = BOARD_SOCKETS
+            for xa, xb in ((s["x0"], s["x0"] + sk["d"]), (s["x1"] - sk["d"], s["x1"])):
+                body.append(box(xa, xb, y1, y1 + sk["h"], zc - sk["w"] / 2, zc + sk["w"] / 2))
         out.append((s["name"], tris_of(back(m3.Manifold.batch_boolean(body, m3.OpType.Add)))))
     return out
 
