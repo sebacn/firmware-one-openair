@@ -92,21 +92,24 @@ def main():
     ax.add_patch(Rectangle((p["y0"], -p["x1"]), p["y1"] - p["y0"], p["x1"] - p["x0"], fc="none", ec="k", ls="--"))
     ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "front window", ha="center", va="top", fontsize=8)
     u = bi.USB_CUT
-    ax.add_patch(Rectangle((-147.5, -u["x1"]), 2.0, u["x1"] - u["x0"], fc="red", ec="red"))
-    ax.text(-149, -(u["x0"] + u["x1"]) / 2, "USB\nopening", ha="right", va="center", color="red", fontsize=9)
+    ax.add_patch(Rectangle((u["y0"], -64.8), u["y1"] - u["y0"], 2.0, fc="red", ec="red"))
+    ax.text(u["y1"] + 1.0, -65.6, "USB-C opening", ha="left", va="center", color="red", fontsize=9)
     b = bi.WALL_BOARD
     for name, v in bi.WALL_BOARDS.items():
         ax.add_patch(Rectangle((v["y0"], -b["x0"] - b["t"]), v["y1"] - v["y0"], b["t"], fc=COL[name], ec="k", lw=0.6))
         ax.annotate(f"{name}: flat on the bottom wall,\nsensor down, {v['y1'] - v['y0']:.1f} × {b['h']:.1f}",
                     ((v["y0"] + v["y1"]) / 2, -b["x0"] - 1.6), ((v["y0"] + v["y1"]) / 2, -74),
                     ha="center", va="center", fontsize=8.5, color=COL[name], arrowprops=dict(arrowstyle="->", color=COL[name]))
-    s = bi.SIDE_BOARD
-    ax.add_patch(Rectangle((s["y0"], -s["x1"]), s["t"], s["x1"] - s["x0"], fc=COL["SCD41"], ec="k", lw=0.6))
-    ax.add_patch(Rectangle((s["y0"] + s["t"], -(s["x0"] + s["x1"]) / 2 - s["sensor"] / 2), s["sensor_h"], s["sensor"],
-                           fc=COL["SCD41"], ec="k", lw=0.6, alpha=0.6))
-    ax.annotate(f"SCD41: upright against the side wall,\nsensor to the wall, {s['x1'] - s['x0']:.1f} × {s['h']:.1f}",
-                (s["y0"] + 3, -(s["x0"] + s["x1"]) / 2), (-46, -2.5), ha="center", va="center", fontsize=8.5,
-                color=COL["SCD41"], arrowprops=dict(arrowstyle="->", color=COL["SCD41"]))
+    for s in bi.SIDE_BOARDS:
+        n, d = s["name"], s["s"]
+        y0, y1 = sorted((s["y0"], s["y0"] + d * s["t"]))
+        ax.add_patch(Rectangle((y0, -s["x1"]), s["t"], s["x1"] - s["x0"], fc=COL[n], ec="k", lw=0.6))
+        ys = s["y0"] + d * s["t"]
+        ax.add_patch(Rectangle((min(ys, ys + d * s["sensor_h"]), -(s["x0"] + s["x1"]) / 2 - s["sensor"] / 2), s["sensor_h"], s["sensor"],
+                               fc=COL[n], ec="k", lw=0.6, alpha=0.6))
+        ax.annotate(f"{n}: upright against the side wall,\nsensor to the wall, {s['x1'] - s['x0']:.1f} × {s['h']:.1f},\nsloping vent slits",
+                    (s["y0"] + d * 0.8, -(s["x0"] + s["x1"]) / 2), (-46 if d > 0 else -108, -4.0), ha="center", va="center", fontsize=8.5,
+                    color=COL[n], arrowprops=dict(arrowstyle="->", color=COL[n]))
     ax.text(-55, -66.5, "bottom wall: seam vents", fontsize=9, va="top")
     tr = bi.TRAY
     for y0, y1 in bi.SEAM_SLOTS:
@@ -123,7 +126,7 @@ def main():
         ax.annotate("case screw post\nmoved to the corner", (ny, -nx), (ny + (-3 if ny < -82 else 3), -nx - 14 if nx > 30 else -nx + 13), color="b",
                     fontsize=9, ha="center", va="center", arrowprops=dict(arrowstyle="->", color="b"))
     m = bi.MODULES["MCU"]
-    ax.annotate("USB-C plugs in straight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (-118, -8.0),
+    ax.annotate("USB-C plugs in straight from below", (bi.MCU_USB["y"], -m["x1"] - 0.5), (-93, -71.0),
                 color="r", fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="r"))
     ax.set_ylim(-78, ax.get_ylim()[1])
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "
@@ -189,9 +192,20 @@ def main():
                 continue
             ax.add_patch(FancyBboxPatch((y0 + r, -r), y1 - y0 - 2 * r, 2 * r, boxstyle=f"round,pad=0,rounding_size={r}",
                                         mutation_aspect=1, fc="white", ec="k", lw=0.8))
-            if True:
+            if (wall, i) not in bi.VENT_SKIP_LOWER:
                 ax.add_patch(FancyBboxPatch((y0 + r, bi.VENT_Z - r), y1 - y0 - 2 * r, 2 * r,
                                             boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
+        if wall > 0:                                   # the SGP41 grille (purple)
+            from matplotlib.patches import Polygon as _Poly
+            for poly in bi.sgp41_grille_section().to_polygons():
+                ax.add_patch(_Poly(poly, fc="white", ec="#534AB7", lw=1.0))
+            gy, gz = bi.sgp41_grille_centre()
+            ax.text(gy, -11.4, "SGP41 grille", color="#534AB7", ha="center", va="top", fontsize=8.5)
+        if wall > 0:                                   # the USB-C opening (green)
+            u = bi.USB_CUT
+            ax.add_patch(FancyBboxPatch((u["y0"] + u["r"], u["z0"] + u["r"]), u["y1"] - u["y0"] - 2 * u["r"], u["z1"] - u["z0"] - 2 * u["r"],
+                                        boxstyle=f"round,pad={u['r']}", fc="white", ec="#3B6D11", lw=1.2))
+            ax.text((u["y0"] + u["y1"]) / 2, u["z0"] - 0.6, "USB-C", color="#3B6D11", ha="center", va="top", fontsize=8.5)
         if wall > 0:                                   # the SPS30's two chambers: their own slots (blue)
             v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
             for port, s0, s1, z0, z1 in bi.sps30_holes():
@@ -199,17 +213,19 @@ def main():
                 ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
                                             fc="white", ec="#185FA5", lw=1.2))
                 ax.text((s0 + s1) / 2, z1 + 0.5, f"SPS30 {port}", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
-        y0, y1 = bi.SEAM_SLOTS[1]
-        ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
-        ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
-        ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
-        ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
+        if wall < 0:                                   # slot size and row spacing (the bottom wall has no slots left)
+            y0, y1 = bi.SEAM_SLOTS[0]
+            ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
+            ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
+            ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
+            ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
         ax.axhline(bi.SEAM, color="k", lw=0.6, ls="--")
         ax.text(-147, bi.SEAM + 0.4, "seam (straight)", fontsize=8)
         ax.text(-147, -15.1, "front face", fontsize=8)
         ax.text(-147, top - 1.6, "back", fontsize=8)
         ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
-        ax.set_title(f"{name}: AirGradient's vents (black) and the added vents (red), all in the front cover now", fontsize=11)
+        ax.set_title(f"{name}: AirGradient's vents (black) and the added vents (red), all in the front cover now" if wall < 0 else
+                     f"{name}: the SGP41 grille, the USB-C opening and the SPS30's two holes", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
     # Dust tray: section through a top vent pair
     yc = sum(bi.SEAM_SLOTS[0]) / 2

@@ -171,8 +171,8 @@ def main():
         pg.vdim((b[0], a[1]), (b[0], b[1]), tr_[0] + 5)
         pg.vdim((tr_[0], tr_[1]), (b[0], a[1]), tr_[0] + 5)
         pg.note(12, 84, f"Display window {wx1 - wx0:.1f} × {wy1 - wy0:.1f} mm (AirGradient's, for the 1.3\" OLED), "
-                        "with a glass pocket and PCB recess inside.\nThe USB opening is in the right-hand side "
-                        "wall and the vents in the top and bottom walls: see page 3.", ha="left")
+                        "with a glass pocket and PCB recess inside.\nThe USB-C opening is in the bottom wall, the vents "
+                        "in the top, bottom and both side walls: see page 3.", ha="left")
         P = place(pg, ft, "back", 155, 100, "inside: back case off")
         s = [P(sx, sy, Z1) for sx, sy in bi.CASE_SCREWS]       # top-right, bottom-right, top-left, bottom-left (back view)
         L, R_ = min(s, key=lambda q: q[0])[0], max(s, key=lambda q: q[0])[0]
@@ -231,33 +231,34 @@ def main():
         ft_, bk = P(X1, Y0, Z0), P(X1, Y0, ZB)
         pg.hdim(ft_, sb, ft_[1] - 6)
         pg.hdim(sb, bk, ft_[1] - 6)
-        v, sbd = bi.SCD41_VENTS, bi.SIDE_BOARD
-        tt = np.tan(np.radians(v["slope"]))
-        xc = (sbd["x0"] + sbd["x1"]) / 2 + (bi.SIDE_WALL_OUT - sbd["wall"]) * tt      # outer openings, lower
-        span = (v["n"] - 1) * v["pitch"] + v["w"] * np.hypot(1.0, tt)
-        va, vb = P(xc - span / 2, Y0, v["z1"]), P(xc + span / 2, Y0, v["z0"])     # top-left, bottom-right on the page
-        side = P(X0, Y0, Z0)[0] + 6
-        pg.vdim((vb[0], va[1]), (vb[0], vb[1]), side)
-        pg.vdim((vb[0], vb[1]), (vb[0], ft_[1]), side)
-        pg.hdim((va[0], vb[1]), (vb[0], vb[1]), vb[1] - 5)
-        pg.hdim((vb[0], vb[1]), (ft_[0], vb[1]), vb[1] - 5)
-        pg.note(side + 7, (va[1] + vb[1]) / 2 + 6, f"SCD41 vents:\n{v['n']} slits, {v['pitch']} mm pitch,\n{v['z1'] - v['z0']:.0f} mm long, sloping\n"
-                f"down {v['slope']:.0f}° to the outside\n({v['w']} mm passage)", ha="left")
-        P = place(pg, both, "right", 165, 55, "right side, USB opening")
-        u = bi.USB_CUT
+        def side_vents(sbd, Y, label):
+            v = bi.SCD41_VENTS
+            tt = np.tan(np.radians(v["slope"]))
+            xc = (sbd["x0"] + sbd["x1"]) / 2 + abs(bi.SIDE_WALL_OUT - bi.SIDE_BOARD["wall"]) * tt     # outer openings, lower
+            span = (v["n"] - 1) * v["pitch"] + v["w"] * np.hypot(1.0, tt)
+            va, vb = P(xc - span / 2, Y, v["z1"]), P(xc + span / 2, Y, v["z0"])
+            fb = P(X1, Y, Z0)
+            side = max(P(x, Y, z)[0] for x in (X0, X1) for z in (Z0, ZB)) + 6
+            pg.vdim((vb[0], va[1]), (vb[0], vb[1]), side)
+            pg.vdim((vb[0], vb[1]), (vb[0], fb[1]), side)
+            pg.hdim((va[0], vb[1]), (vb[0], vb[1]), vb[1] - 5)
+            pg.hdim((vb[0], vb[1]), (fb[0], vb[1]), vb[1] - 5)
+            pg.note(side + 7, (va[1] + vb[1]) / 2 + 6, f"{label} vents:\n{v['n']} slits, {v['pitch']} mm pitch,\n"
+                    f"{v['z1'] - v['z0']:.0f} mm long, sloping\ndown {v['slope']:.0f}° to the outside\n({v['w']} mm passage)", ha="left")
+            return fb
+
+        ft_ = side_vents(bi.SIDE_BOARD, Y0, "SCD41")
+        P = place(pg, both, "right", 165, 55, "right side, SHT45 vents")
         sa, sb = P(X0, Y1, bi.SEAM), P(X1, Y1, bi.SEAM)
         pg.ax.plot([sa[0], sb[0]], [sa[1], sb[1]], color="k", lw=0.4, ls=(0, (4, 2)))
-        f_b, ut, ub = P(X1, Y1, Z0), P(u["x0"], Y1, u["z0"]), P(u["x1"], Y1, u["z1"])
-        pg.hdim((f_b[0], f_b[1]), (ut[0], f_b[1]), f_b[1] - 6)
-        pg.hdim((ut[0], f_b[1]), (ub[0], f_b[1]), f_b[1] - 12)
-        pg.vdim((ub[0], ut[1]), (ub[0], ub[1]), P(X0, Y1, ZB)[0] + 6)
-        pg.vdim((ub[0], ub[1]), (ub[0], f_b[1]), P(X0, Y1, ZB)[0] + 6)
+        side_vents(bi.SIDE_BOARD_SHT45, Y1, "SHT45")
+        u = bi.USB_CUT
         pg.note(12, 36, f"Front cover {bi.SEAM - Z0:.1f} mm + back case {ZB - bi.SEAM:.1f} mm deep; dashed: the seam. "
                         f"Vents: 4 + 4 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} to 22 × 4 mm, "
-                        "in the top wall (the dust trays show through them) and 2 + 2 in the bottom wall, plus the SPS30's\n"
-                        "inlet and outlet holes (1 + 1, each 1 mm bigger than its port); "
-                        "7 sloping slits for the SCD41 in the left side wall (seen from the room). "
-                        f"USB opening {u['x1'] - u['x0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}), in line with the "
+                        "in the top wall (the dust trays show through them). Bottom wall: the SGP41 grille, the SPS30's\n"
+                        "inlet and outlet holes (1 + 1, each 1 mm bigger than its port) and the USB-C opening; "
+                        "7 sloping slits each for the SCD41 (left side wall seen from the room)\nand the SHT45 (right side wall). "
+                        f"USB-C opening {u['y1'] - u['y0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}) in the bottom wall, in line with the "
                         "S2 Mini's USB-C socket.", ha="left")
         pg.close()
     print("wrote", out)
@@ -271,7 +272,12 @@ def bottom_holes():
         if (1, i) in bi.VENT_SKIP:
             continue
         holes.append((k, y0, y1, -2.0, 2.0, "vent")); k += 1
-        holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
+        if (1, i) not in bi.VENT_SKIP_LOWER:
+            holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
+    u = bi.USB_CUT
+    holes.append((k, u["y0"], u["y1"], u["z0"], u["z1"], "USB-C")); k += 1
+    gy0, gz0, gy1, gz1 = bi.sgp41_grille_section().bounds()
+    holes.append((k, gy0, gy1, gz0, gz1, "SGP41 grille")); k += 1
     v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
     for port, s0, s1, z0, z1 in bi.sps30_holes():
         holes.append((k, s0, s1, z0, z1, f"SPS30 {port}")); k += 1
@@ -327,12 +333,11 @@ def bottom_wall_pdf():
             pg.ax.text(62, y, f"{l1 - l0:.1f}", fontsize=8)
             pg.ax.text(80, y, f"{z0 - Z0:.1f} – {z1 - Z0:.1f}", fontsize=8)
             pg.ax.text(116, y, f"{z1 - z0:.1f}", fontsize=8)
-        pg.note(155, 62, "Vents: round-ended slots (end radius = half the height); SPS30 holes: R1 corners.\n"
+        pg.note(155, 62, "SGP41 grille (overall size given): 16 round-ended slits 1.2 mm wide, centred on the\nsensor; SPS30 holes: R1 corners; USB-C opening: R1.5 corners.\n"
                          "Left end: the side wall on the left seen from the room (SCD41 side).\n"
-                         f"Wall {bi.WALL:.1f} mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
-                         "The two SPS30 holes match its inlet and outlet, 1 mm bigger: inside, 0.8 mm ribs\n"
-                         "stand round each pair in the 1 mm gap to the SPS30's face, with closed wall\n"
-                         "between the two chambers.", ha="left")
+                         f"Wall 2.0 mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
+                         "The two SPS30 holes match its outlet and inlets, 1 mm bigger. The SPS30 lies\n"
+                         "right on the wall, so its face closes the wall between the two holes.", ha="left")
         pg.close()
     print("wrote", out)
 
