@@ -3,10 +3,10 @@
 
 Run from the repository root:
 
-    python3 hardware/modular/enclosure-indoor/tools/build_indoor.py
+    python3 hardware/modular/indoor/enclosure/tools/build_indoor.py
 
 Needs numpy and manifold3d (pip install manifold3d). Writes, under
-hardware/modular/enclosure-indoor/:
+hardware/modular/indoor/enclosure/:
 
     stl/front-cover.stl     AirGradient's Upper Case with a USB opening, seven
                             extra vent slots and clips for every module

@@ -1,6 +1,8 @@
 # Modular indoor enclosure
 
-**[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/)** · **[Module layout editor](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/editor.html)**
+Part of the [modular indoor monitor](../README.md) (wiring, parts and firmware are there).
+
+**[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/indoor/enclosure/viewer/)** · **[Module layout editor](https://sebacn.github.io/firmware-one-openair/hardware/modular/indoor/enclosure/viewer/editor.html)**
 
 The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT45, SGP41, SCD41), with a WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini size) as the controller instead of the LOLIN32, and without the M8 connector: the S2 Mini is powered from its own USB-C socket. The enclosure has two parts, both made from AirGradient's 3D-printable DIY PRO indoor enclosure. Every module is held on the inside of the front cover, and the back case is a flat lid that hangs on one keyhole. The whole enclosure is 129.6 × 57.6 × 23.3 mm with 2 mm walls (AirGradient's is 131 × 131 × 36 mm): it is much shorter, since the modules no longer use the top of the box. The outdoor enclosure is separate, in [`../enclosure/`](../enclosure/).
 
@@ -75,21 +77,21 @@ The DIY PRO board's four standoffs are removed from the front cover. All four ca
 
 ## 3D viewer
 
-[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/) shows the assembly as it hangs. You can rotate, zoom and tap parts, make the front cover and back case see-through, cut a section, pull the back case away, and hide any part. To open it locally, run `python3 -m http.server -d hardware/modular/enclosure-indoor/viewer` and open http://localhost:8000.
+[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/indoor/enclosure/viewer/) shows the assembly as it hangs. You can rotate, zoom and tap parts, make the front cover and back case see-through, cut a section, pull the back case away, and hide any part. To open it locally, run `python3 -m http.server -d hardware/modular/indoor/enclosure/viewer` and open http://localhost:8000.
 
-[`viewer/editor.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure-indoor/viewer/editor.html) is a module layout editor. It shows the housing as a bare shell (without the module clips, holders and SPS30 holes, which depend on where the modules sit) and lets you drag each module, nudge it in 0.1–5 mm steps, or turn it in 90° steps. It warns when module outlines overlap or leave the inside of the case, and produces a layout text (moves in mm seen from the room, plus each module's new box in the build frame) to paste into a request for updating `tools/build_indoor.py`. The layout is kept in the browser.
+[`viewer/editor.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/indoor/enclosure/viewer/editor.html) is a module layout editor. It shows the housing as a bare shell (without the module clips, holders and SPS30 holes, which depend on where the modules sit) and lets you drag each module, nudge it in 0.1–5 mm steps, or turn it in 90° steps. It warns when module outlines overlap or leave the inside of the case, and produces a layout text (moves in mm seen from the room, plus each module's new box in the build frame) to paste into a request for updating `tools/build_indoor.py`. The layout is kept in the browser.
 
 ## Regenerating
 
 From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip install manifold3d`). `render_3d.py` also needs Pillow and Playwright with Chromium (`pip install playwright`, then `playwright install chromium`), and network access to load three.js:
 
 ```
-python3 hardware/modular/enclosure-indoor/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
-python3 hardware/modular/enclosure-indoor/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png, sps30-chambers.png
-python3 hardware/modular/enclosure-indoor/tools/drawings_pdf.py    # docs/drawings-A4.pdf (1:1, A4)
-python3 hardware/modular/enclosure-indoor/tools/export_viewer.py   # viewer/assembly.json
-python3 hardware/modular/enclosure-indoor/tools/export_editor.py   # viewer/editor.json (bare housing + modules for the layout editor)
-python3 hardware/modular/enclosure-indoor/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
+python3 hardware/modular/indoor/enclosure/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
+python3 hardware/modular/indoor/enclosure/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png, sps30-chambers.png
+python3 hardware/modular/indoor/enclosure/tools/drawings_pdf.py    # docs/drawings-A4.pdf (1:1, A4)
+python3 hardware/modular/indoor/enclosure/tools/export_viewer.py   # viewer/assembly.json
+python3 hardware/modular/indoor/enclosure/tools/export_editor.py   # viewer/editor.json (bare housing + modules for the layout editor)
+python3 hardware/modular/indoor/enclosure/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
 ```
 
 Positions, clearances, opening sizes, the back's height and thickness, and the keyhole are named constants at the top of `build_indoor.py`.

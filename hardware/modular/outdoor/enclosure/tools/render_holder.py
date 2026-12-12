@@ -3,9 +3,9 @@
 
 Run from the repository root after build_holder.py:
 
-    python3 hardware/modular/enclosure/tools/render_holder.py
+    python3 hardware/modular/outdoor/enclosure/tools/render_holder.py
 
-Writes hardware/modular/enclosure/docs/holder.png.
+Writes hardware/modular/outdoor/enclosure/docs/holder.png.
 """
 from __future__ import annotations
 

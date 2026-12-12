@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render PNG views of the modular enclosure into hardware/modular/enclosure/docs/.
+"""Render PNG views of the modular enclosure into hardware/modular/outdoor/enclosure/docs/.
 
 Run from the repository root after build_enclosure.py:
 
-    python3 hardware/modular/enclosure/tools/render_views.py
+    python3 hardware/modular/outdoor/enclosure/tools/render_views.py
 
 Writes assembly.png, part-a.png and part-c.png. Views are in the hanging
 orientation (plate at the bottom), the same as the STLs. draw() and COL are

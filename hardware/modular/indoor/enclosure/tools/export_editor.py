@@ -4,7 +4,7 @@ The housing is exported bare (front cover without the module clips, holders and 
 back case), and every module as its own movable piece, in the viewer's hanging frame (right = -y, up = -x,
 toward the viewer = -z, centred). The editor reports moved modules back in the build script's frame.
 
-    python3 hardware/modular/enclosure-indoor/tools/export_editor.py
+    python3 hardware/modular/indoor/enclosure/tools/export_editor.py
 """
 import json
 

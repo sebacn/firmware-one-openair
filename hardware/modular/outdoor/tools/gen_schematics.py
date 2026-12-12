@@ -8,9 +8,9 @@ The LOLIN S2 Mini is not a third sheet. It uses variant A's circuit (one USB
 jack, the same dividers, the same D1) with a different GPIO map and a Schottky
 that has to be added on the S2 Mini, because its VBUS header is tied straight
 to the USB-C connector. The pin table and that diode are in
-hardware/modular/README.md (variant C, env modular-lolin-s2-mini).
+hardware/modular/outdoor/README.md (variant C, env modular-outdoor-lolin-s2-mini).
 
-    python3 hardware/modular/tools/gen_schematics.py
+    python3 hardware/modular/outdoor/tools/gen_schematics.py
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ import shutil
 import uuid
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 PRO_TEMPLATE = ROOT / "hardware/open-air/main-board/ag_outdoor.kicad_pro"
-OUT_A = ROOT / "hardware/modular/harness/variant-a-lolin32"
-OUT_B = ROOT / "hardware/modular/harness/variant-b-esp32s3-n16r8"
+OUT_A = ROOT / "hardware/modular/outdoor/harness/variant-a-lolin32"
+OUT_B = ROOT / "hardware/modular/outdoor/harness/variant-b-esp32s3-n16r8"
 
 # 1.27 mm schematic grid.
 G = 1.27

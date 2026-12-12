@@ -1,6 +1,6 @@
 # Modular enclosure
 
-**[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure/viewer/)**
+**[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/outdoor/enclosure/viewer/)**
 
 The modular monitor is built on AirGradient's 3D-printable Outdoor DIY enclosure. The LOLIN32 and SPS30 stand in the middle, the SHT45, SGP41 and SCD41 lie flat with their sensors facing the vents, and Part C has an egg-shaped top. Parts A and C are redrawn. Part B is AirGradient's with two extra M4 holes for the wall holder, which is a new part.
 
@@ -89,13 +89,13 @@ The enclosure stands upright, dome up, 100 mm out from a wall.
 
 ## 3D viewer
 
-[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/enclosure/viewer/) is an interactive 3D view of the whole assembly, including the wall holder. You can:
+[`viewer/index.html`](https://sebacn.github.io/firmware-one-openair/hardware/modular/outdoor/enclosure/viewer/) is an interactive 3D view of the whole assembly, including the wall holder. You can:
 
 - rotate, zoom and pan, and tap a part to name it
 - make Parts B and C see-through, cut a section from the left, or explode the parts
 - hide any part, and jump to front, side, top or bottom (vents) views
 
-To open it locally, serve the folder with `python3 -m http.server -d hardware/modular/enclosure/viewer` and open http://localhost:8000. It loads three.js from a CDN. GitHub also shows the STL files in its own 3D viewer: open one and drag to rotate. Module outlines are simple blocks, not models of the real boards.
+To open it locally, serve the folder with `python3 -m http.server -d hardware/modular/outdoor/enclosure/viewer` and open http://localhost:8000. It loads three.js from a CDN. GitHub also shows the STL files in its own 3D viewer: open one and drag to rotate. Module outlines are simple blocks, not models of the real boards.
 
 The view is served by GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, branch `dev`, folder `/ (root)`. The `.nojekyll` file at the repository root makes Pages serve the files as they are, without a Jekyll build.
 
@@ -104,12 +104,12 @@ The view is served by GitHub Pages: **Settings → Pages → Build and deploymen
 From the repository root, with Python 3, numpy, scipy and matplotlib:
 
 ```
-python3 hardware/modular/enclosure/tools/build_enclosure.py   # Part A, Part C and assemblies
-python3 hardware/modular/enclosure/tools/build_holder.py      # Part B holes, wall holder, assembly-wall.stl
-python3 hardware/modular/enclosure/tools/render_views.py      # docs/assembly.png, part-a.png, part-c.png
-python3 hardware/modular/enclosure/tools/render_holder.py      # docs/holder.png
-python3 hardware/modular/enclosure/tools/top_view_pdf.py      # docs/part-a-top-1to1-A4.pdf
-python3 hardware/modular/enclosure/tools/export_viewer.py     # viewer/assembly.json
+python3 hardware/modular/outdoor/enclosure/tools/build_enclosure.py   # Part A, Part C and assemblies
+python3 hardware/modular/outdoor/enclosure/tools/build_holder.py      # Part B holes, wall holder, assembly-wall.stl
+python3 hardware/modular/outdoor/enclosure/tools/render_views.py      # docs/assembly.png, part-a.png, part-c.png
+python3 hardware/modular/outdoor/enclosure/tools/render_holder.py      # docs/holder.png
+python3 hardware/modular/outdoor/enclosure/tools/top_view_pdf.py      # docs/part-a-top-1to1-A4.pdf
+python3 hardware/modular/outdoor/enclosure/tools/export_viewer.py     # viewer/assembly.json
 ```
 
 Layout values (positions, clearances, wall and clip sizes, hole positions, arm length) are named constants at the top of `build_enclosure.py` and `build_holder.py`. [`tools/meshlib.py`](tools/meshlib.py) holds the shared mesh helpers. Every output is reproducible: running the scripts again gives identical files.
@@ -118,7 +118,7 @@ An earlier design, with every board standing on edge under AirGradient's own Par
 
 ## `base/` — AirGradient Outdoor DIY enclosure, unmodified
 
-The three STLs in `base/` are AirGradient's 3D-printable outdoor enclosure, copied byte for byte from [`../../open-air/enclosure/`](../../open-air/enclosure/). Those files came from https://www.airgradient.com/documents/3d/diy_outdoor_3d.zip; see [`../../README.md`](../../README.md#enclosure) for where that zip is linked. The SHA-256 values match the ones recorded there.
+The three STLs in `base/` are AirGradient's 3D-printable outdoor enclosure, copied byte for byte from [`../../open-air/enclosure/`](../../../open-air/enclosure/). Those files came from https://www.airgradient.com/documents/3d/diy_outdoor_3d.zip; see [`../../README.md`](../../../README.md#enclosure) for where that zip is linked. The SHA-256 values match the ones recorded there.
 
 | File | Triangles | Bounding box (mm) | SHA-256 |
 | --- | --- | --- | --- |
@@ -132,4 +132,4 @@ Keep `base/` unchanged so later changes can be compared against it.
 
 ## License
 
-AirGradient publishes this enclosure under CC BY-SA 4.0. Attribute AirGradient (https://www.airgradient.com/). The modified Parts A, B and C, the wall holder and the assemblies in this folder are derived from it and are also CC BY-SA 4.0. The license text is in [`../../LICENSE`](../../LICENSE).
+AirGradient publishes this enclosure under CC BY-SA 4.0. Attribute AirGradient (https://www.airgradient.com/). The modified Parts A, B and C, the wall holder and the assemblies in this folder are derived from it and are also CC BY-SA 4.0. The license text is in [`../../LICENSE`](../../../LICENSE).
