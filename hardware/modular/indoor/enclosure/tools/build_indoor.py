@@ -163,7 +163,11 @@ SIDE_WALL_OUT = -16.9 - OUTER["side"]          # outside face of that side wall 
 # wall, so air coming in through the wall slits can rise past the sensor and out at the top
 SCD41_POST_VENTS = dict(d=2.0, y=(-24.6, -21.9), z=(-10.0, -6.5, -3.0))
 POST_VENTS = {"SCD41": SCD41_POST_VENTS, "SHT45": dict(d=2.0, y=(-143.86,), z=(-10.0, -6.5, -3.0))}   # SHT45: 1.5 mm from its wall
-CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts at the boards' side edges (below the back case's tongue)
+CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)
+# Vent holes through the SGP41's two posts (along y), in the 3 mm gap between its sensor side and the bottom
+# wall, so air reaches the sensor from the sides too: one column, x 61.3 (0.5 mm clear of the board and the
+# wall), three heights, like the SCD41's post holes
+WALL_POST_VENTS = dict(d=2.0, x=61.3, z=(-10.0, -6.5, -3.5))       # U-channel posts at the boards' side edges (below the back case's tongue)
 
 # Extra vents in the front cover's top and bottom walls: the same rounded 4 mm slots as the seam
 # vents (AirGradient's, half in each part), in line with them, centred 7.5 mm in front of the seam.
@@ -337,7 +341,10 @@ def wall_board_holders():
             post = box(xa, xb, ya, yb, FACE - 0.4, c["top"])
             slot = box(b["x0"] - c["slot"], b["x0"] + b["t"] + c["slot"],
                        *sorted((edge + sgn * 0.3, edge - sgn * (c["depth"] + 0.1))), FACE + 0.05, c["top"] + 1)
-            out.append(post - slot)
+            pv = WALL_POST_VENTS
+            holes = [m3.Manifold.cylinder(yb - ya + 2, pv["d"] / 2, pv["d"] / 2, 24).rotate([-90, 0, 0])
+                     .translate([pv["x"], ya - 1, z]) for z in pv["z"]]
+            out.append(post - slot - m3.Manifold.batch_boolean(holes, m3.OpType.Add))
     return out
 
 
