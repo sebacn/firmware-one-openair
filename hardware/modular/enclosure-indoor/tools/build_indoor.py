@@ -438,6 +438,9 @@ def cover_base():
     return cover, opening
 
 
+BARE = False        # True: front_cover() without the module clips, holders and the SPS30 holes (editor shell)
+
+
 def front_cover_ag():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover, opening = cover_base()
@@ -449,6 +452,8 @@ def front_cover_ag():
         wall = SIDE_WALLS[0] if ny > -82.5 else SIDE_WALLS[1]
         web = box(nx - 0.8, nx + 0.8, *sorted((ny, wall + (0.4 if wall > ny else -0.4))), FACE - 0.4, -1.4)   # below the back case's tongue
         cover = cover + ((post + web) - pilot)
+    if BARE:                                    # the shell only, for the module layout editor
+        return cover
     parts = [cover] + wall_board_holders() + side_board_holders() + mcu_side_clips()
     for v in MODULES.values():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"))
@@ -545,7 +550,7 @@ def front_cover():
     for y0, y1 in SEAM_SLOTS:
         x0 = TOP_IN + tr["gap"]
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
-    ch_ribs, ch_slots = sps30_chambers()
+    ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
     parts += ch_ribs
     cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)

@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indoor enclosure module layout editor</title>
+<meta name="claude:search" content="Interactive 3D layout editor for a wall-hung indoor air quality monitor enclosure: rotate the view, then drag, nudge and turn the sensor modules (SPS30, SCD41, SHT45, SGP41, ESP32 board, OLED) inside the case. It flags overlaps and modules outside the case and produces a layout text to copy. Like a simple CAD assembly or placement editor.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE workbench tool, calm and exact. IDEA a parts tray on a bench: the case on the stage, modules you pick up and set down.
+   PICTURE the live 3D case. COLOUR graphite bench, part colours, one signal orange for the picked part. TYPE Archivo.
+   LAYOUT stage left, tool panel right; stacked on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f2,#121417);--panel:light-dark(#ffffff,#1b1e22);--ink:light-dark(#15181c,#e8eaed);--mut:light-dark(#5b636d,#9aa3ad);--line:light-dark(#d9dde2,#2b3036);--acc:#e2672b;--stage:light-dark(#dfe3e8,#1d2126);--warn:light-dark(#a33a12,#ff9a6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1{font:800 clamp(22px,3vw,32px)/1.05 Archivo,sans-serif;font-stretch:112%;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:16px max(3vw,16px) 10px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+header p{margin:0;color:var(--mut);max-width:78ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:0 max(3vw,16px) 20px}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;height:min(80vh,780px);min-height:440px;border-radius:14px;overflow:hidden;background:var(--stage);border:1px solid var(--line)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+#tip{position:absolute;pointer-events:none;background:#111c;color:#fff;padding:4px 9px;border-radius:6px;font-size:13px;display:none;white-space:nowrap}
+#views{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;right:10px}
+#hint{position:absolute;left:10px;bottom:10px;right:10px;font-size:13px;color:var(--mut);pointer-events:none}
+.btn{font:600 13px Archivo,sans-serif;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--acc)}.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+aside{display:flex;flex-direction:column;gap:12px;align-self:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h2{font:700 13px Archivo,sans-serif;margin:0 0 8px;color:var(--mut)}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mods .btn{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;line-height:1.15;padding:4px 10px}
+.sw{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid #0003}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.f label{display:block;font-size:12px;color:var(--mut)}
+input[type=number],select,textarea{font:15px Archivo,sans-serif;width:100%;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:150px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--acc)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--mut);margin:0}
+#sel{font-weight:700}
+#warn{margin:0;padding-left:18px;color:var(--warn);font-size:13px}
+#warn.ok{color:var(--mut);list-style:none;padding-left:0}
+.pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dis{opacity:.45;pointer-events:none}
+</style>
+<header>
+  <h1>Module layout editor</h1>
+  <p>Rotate the view, pick a module and move it: drag it, nudge it with the buttons or arrow keys, or turn it in 90° steps. Shown as it hangs, seen from the room. When the layout looks right, copy the layout text and send it to Claude to update the enclosure.</p>
+</header>
+<main>
+  <section id="stage" aria-label="3D layout editor">
+    <div id="load">Loading model…</div>
+    <div id="views"></div>
+    <div id="tip"></div>
+    <div id="hint">Left-drag a module to move it · left-drag empty space to rotate · scroll to zoom · right-drag to pan</div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Modules</h2>
+      <div class="mods" id="mods"></div>
+    </div>
+    <div class="card" id="edit">
+      <h2>Picked: <span id="sel">none</span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <span class="note">Drag moves</span>
+        <button class="btn on" id="mPlane">along the front</button>
+        <button class="btn" id="mDepth">front to back</button>
+      </div>
+      <div class="grid3" style="margin-bottom:8px">
+        <div class="f"><label for="oR">right, mm</label><input type="number" id="oR" step="0.5"></div>
+        <div class="f"><label for="oU">up, mm</label><input type="number" id="oU" step="0.5"></div>
+        <div class="f"><label for="oB">toward back, mm</label><input type="number" id="oB" step="0.5"></div>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <label class="note" for="step">Step</label>
+        <select id="step" style="width:auto"><option>0.1</option><option selected>0.5</option><option>1</option><option>5</option></select>
+        <span class="note">mm, also the drag snap</span>
+      </div>
+      <div class="pad" style="margin-bottom:8px">
+        <button class="btn" data-n="0,1,0" aria-label="Up">↑ up</button>
+        <button class="btn" data-n="0,-1,0" aria-label="Down">↓ down</button>
+        <button class="btn" data-n="-1,0,0" aria-label="Left">← left</button>
+        <button class="btn" data-n="1,0,0" aria-label="Right">→ right</button>
+        <button class="btn" data-n="0,0,1" style="grid-column:span 2">toward front</button>
+        <button class="btn" data-n="0,0,-1" style="grid-column:span 2">toward back</button>
+      </div>
+      <div class="pad" style="margin-bottom:8px">
+        <button class="btn" data-r="z,-1" style="grid-column:span 2">turn ↻ 90°</button>
+        <button class="btn" data-r="z,1" style="grid-column:span 2">turn ↺ 90°</button>
+        <button class="btn" data-r="x,1" style="grid-column:span 2">tip over (top/bottom)</button>
+        <button class="btn" data-r="y,1" style="grid-column:span 2">flip left/right</button>
+      </div>
+      <div class="row"><button class="btn" id="reset1">Reset this module</button></div>
+      <p class="note" id="bb" style="margin-top:8px"></p>
+    </div>
+    <div class="card">
+      <h2>Checks</h2>
+      <ul id="warn" class="ok"><li>Nothing yet.</li></ul>
+    </div>
+    <div class="card">
+      <h2>Layout text, to send to Claude</h2>
+      <textarea id="out" readonly aria-label="Layout text"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="copy">Copy layout</button>
+        <button class="btn" id="resetAll">Reset all modules</button>
+        <span class="note" id="copied"></span>
+      </div>
+      <details style="margin-top:8px"><summary class="note">Load a saved layout</summary>
+        <textarea id="paste" placeholder="Paste a layout text here" aria-label="Paste layout"></textarea>
+        <div class="row" style="margin-top:6px"><button class="btn" id="apply">Apply</button><span class="note" id="pmsg"></span></div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>View</h2>
+      <label class="note" for="xr">Housing opacity</label>
+      <input type="range" id="xr" min="0.05" max="1" step="0.05" value="0.25">
+      <div class="row"><label class="note"><input type="checkbox" id="showBack"> Show back case</label>
+        <label class="note"><input type="checkbox" id="showFront" checked> Show front cover</label></div>
+      <p class="note" id="dims" style="margin-top:6px"></p>
+    </div>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+if (!window.THREE || !THREE.OrbitControls) {
+  $('load').textContent = 'The 3D library (three.js) did not load. Check the connection and reload the page.';
+} else {
+const stage = $('stage');
+const STORE = 'indoorLayoutV1';
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 3000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(-80, 160, 140); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(120, -60, -120); scene.add(fill);
+
+let meta, centre = new THREE.Vector3(), radius = 120, innerBox;
+const housing = {};
+const mods = [];          // {name,label,key,group,home:Vector3,meshes,turns:[]}
+let sel = null, moveMode = 'plane';
+
+function decode(p) {
+  const b = atob(p.pos), bytes = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+  const q = new Int16Array(bytes.buffer), pos = new Float32Array(q.length);
+  for (let i = 0; i < q.length; i++) pos[i] = q[i] / 100;
+  const c = atob(p.idx), ib = new Uint8Array(c.length);
+  for (let i = 0; i < c.length; i++) ib[i] = c.charCodeAt(i);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(ib.buffer), 1));
+  geo.computeVertexNormals();
+  return geo;
+}
+const mat = (color, opacity, metal) => new THREE.MeshStandardMaterial({color, metalness: metal || 0, roughness: 0.55,
+  flatShading: true, transparent: opacity < 1, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 1});
+
+// viewer frame (x right, y up, z toward the viewer, centred) <-> build frame (x down, y left, z back)
+const toFile = v => ({x: -(v.y + centre.y), y: -(v.x + centre.x), z: -(v.z + centre.z)});
+const fromFile = (x, y, z) => new THREE.Vector3(-y - centre.x, -x - centre.y, -z - centre.z);
+const r2 = v => Math.round(v * 100) / 100;
+const fmt = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2);
+
+function setView(name) {
+  const d = radius * 2.5;
+  const dirs = {'3D': [0.8, 0.5, 1], Front: [0, 0.001, 1], Back: [0, 0.001, -1], Left: [-1, 0.05, 0], Right: [1, 0.05, 0],
+                Top: [0, 1, 0.001], Bottom: [0, -1, 0.001]};
+  const v = new THREE.Vector3(...dirs[name]).normalize().multiplyScalar(d);
+  camera.position.copy(centre.clone().set(0, 0, 0)).add(v); controls.target.set(0, 0, 0); controls.update();
+}
+['3D', 'Front', 'Back', 'Left', 'Right', 'Top', 'Bottom'].forEach(n => {
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = n;
+  b.onclick = () => setView(n); $('views').append(b);
+});
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+function boxOf(m) { m.group.updateMatrixWorld(true); return new THREE.Box3().setFromObject(m.group); }
+function fileBox(b) {
+  const a = toFile(b.min), c = toFile(b.max);
+  return {x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), y0: Math.min(a.y, c.y), y1: Math.max(a.y, c.y),
+          z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z)};
+}
+function offsetOf(m) { const d = m.group.position.clone().sub(m.home); return {right: d.x, up: d.y, back: -d.z}; }
+
+function select(m) {
+  sel = m;
+  for (const o of mods) {
+    o.btn.classList.toggle('on', o === m);
+    for (const me of o.meshes) me.material.emissive.setHex(o === m ? 0x5a2410 : 0x000000);
+  }
+  $('sel').textContent = m ? m.label : 'none';
+  $('edit').classList.toggle('dis', !m);
+  showSel();
+}
+function showSel() {
+  if (!sel) { $('bb').textContent = 'Pick a module in the list or click it in the view.'; ['oR', 'oU', 'oB'].forEach(i => $(i).value = ''); return; }
+  const o = offsetOf(sel);
+  if (document.activeElement !== $('oR')) $('oR').value = r2(o.right);
+  if (document.activeElement !== $('oU')) $('oU').value = r2(o.up);
+  if (document.activeElement !== $('oB')) $('oB').value = r2(o.back);
+  const f = fileBox(boxOf(sel));
+  $('bb').textContent = `Build frame: x ${fmt(f.x0)} to ${fmt(f.x1)}, y ${fmt(f.y0)} to ${fmt(f.y1)}, z ${fmt(f.z0)} to ${fmt(f.z1)}` +
+    (sel.turns.length ? ` · turned: ${sel.turns.join(', ')}` : '');
+}
+
+function check() {
+  const out = [];
+  const boxes = mods.map(boxOf);
+  for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const ov = ['x', 'y', 'z'].map(k => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]));
+    if (ov.every(v => v > 0.05)) out.push(`${mods[i].label} and ${mods[j].label} overlap (box ${ov.map(v => v.toFixed(1)).join(' × ')} mm)`);
+  }
+  mods.forEach((m, i) => {
+    const f = fileBox(boxes[i]), n = meta.inner, t = 0.06, msg = [];
+    if (f.x0 < n.x0 - t) msg.push(`${(n.x0 - f.x0).toFixed(1)} mm through the top wall`);
+    if (f.x1 > n.x1 + t) msg.push(`${(f.x1 - n.x1).toFixed(1)} mm through the bottom wall`);
+    if (f.y1 > n.y1 + t) msg.push(`${(f.y1 - n.y1).toFixed(1)} mm through the left wall (seen from the room)`);
+    if (f.y0 < n.y0 - t) msg.push(`${(n.y0 - f.y0).toFixed(1)} mm through the right wall (seen from the room)`);
+    if (f.z0 < n.z0 - t && m.name !== 'OLED') msg.push(`${(n.z0 - f.z0).toFixed(1)} mm through the front face`);
+    if (f.z1 > n.z1 + t) msg.push(`${(f.z1 - n.z1).toFixed(1)} mm into the back`);
+    if (msg.length) out.push(`${m.label}: ${msg.join(', ')}`);
+  });
+  const ul = $('warn'); ul.textContent = '';
+  ul.className = out.length ? '' : 'ok';
+  for (const s of (out.length ? out : ['No overlaps between module outlines, all inside the case. (Clips, posts and holes are redrawn by Claude.)'])) {
+    const li = document.createElement('li'); li.textContent = s; ul.append(li);
+  }
+  return out;
+}
+
+function layoutText() {
+  const lines = ['Modular indoor enclosure: module layout (mm)',
+    'Moves are from the current build, seen from the room as it hangs: right, up, toward the back.',
+    'Build frame: x down, y toward the left wall seen from the room, z toward the back.', ''];
+  const json = {};
+  for (const m of mods) {
+    const o = offsetOf(m), f = fileBox(boxOf(m)), moved = Math.hypot(o.right, o.up, o.back) > 0.004 || m.turns.length;
+    lines.push(`${m.name} (${m.label}): ${moved ? `moved right ${fmt(o.right)}, up ${fmt(o.up)}, back ${fmt(o.back)}` +
+      (m.turns.length ? `; turned ${m.turns.join(', ')}` : '') : 'unchanged'}; ` +
+      `now x ${fmt(f.x0)}..${fmt(f.x1)}, y ${fmt(f.y0)}..${fmt(f.y1)}, z ${fmt(f.z0)}..${fmt(f.z1)}`);
+    json[m.name] = {move: {right: r2(o.right), up: r2(o.up), back: r2(o.back)}, turns: m.turns.slice(),
+                    bbox: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, r2(v)]))};
+  }
+  const w = check();
+  if (w.length) { lines.push('', 'Checks:'); w.forEach(s => lines.push('- ' + s)); }
+  lines.push('', 'LAYOUT ' + JSON.stringify(json));
+  return lines.join('\n');
+}
+function changed() {
+  showSel();
+  $('out').value = layoutText();
+  try { localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(mods.map(m => [m.name,
+    {p: m.group.position.toArray(), q: m.group.quaternion.toArray(), t: m.turns}])))); } catch (e) {}
+}
+
+function nudge(dx, dy, dz) {
+  if (!sel) return;
+  const s = +$('step').value;
+  sel.group.position.add(new THREE.Vector3(dx * s, dy * s, dz * s)); changed();
+}
+function turn(axis, dir) {
+  if (!sel) return;
+  const ax = {x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1)}[axis];
+  const q = new THREE.Quaternion().setFromAxisAngle(ax, dir * Math.PI / 2);
+  sel.group.quaternion.premultiply(q);
+  const name = {z: dir < 0 ? 'clockwise 90° (seen from the room)' : 'anticlockwise 90° (seen from the room)',
+                x: 'tipped over 90°', y: 'turned left/right 90°'}[axis];
+  sel.turns.push(name); changed();
+}
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => nudge(...b.dataset.n.split(',').map(Number)));
+document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const [a, d] = b.dataset.r.split(','); turn(a, +d); });
+for (const [id, k] of [['oR', 'x'], ['oU', 'y'], ['oB', 'z']]) $(id).onchange = e => {
+  if (!sel) return; const v = parseFloat(e.target.value); if (!isFinite(v)) return;
+  sel.group.position[k] = sel.home[k] + (k === 'z' ? -v : v); changed();
+};
+$('reset1').onclick = () => { if (!sel) return; sel.group.position.copy(sel.home); sel.group.quaternion.identity(); sel.turns = []; changed(); };
+$('resetAll').onclick = () => { for (const m of mods) { m.group.position.copy(m.home); m.group.quaternion.identity(); m.turns = []; } changed(); };
+$('mPlane').onclick = () => { moveMode = 'plane'; $('mPlane').classList.add('on'); $('mDepth').classList.remove('on'); };
+$('mDepth').onclick = () => { moveMode = 'depth'; $('mDepth').classList.add('on'); $('mPlane').classList.remove('on'); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('out').value); $('copied').textContent = 'Copied.'; }
+  catch (e) { $('out').select(); $('copied').textContent = 'Select the text and copy it (Ctrl+C).'; }
+};
+function applyLayout(obj) {
+  let n = 0;
+  for (const m of mods) {
+    const s = obj[m.name]; if (!s) continue;
+    if (s.p) { m.group.position.fromArray(s.p); m.group.quaternion.fromArray(s.q); m.turns = s.t || []; n++; continue; }
+    m.group.position.copy(m.home).add(new THREE.Vector3(s.move.right, s.move.up, -s.move.back));
+    m.group.quaternion.identity(); m.turns = [];
+    for (const t of s.turns || []) {
+      const [a, d] = t.startsWith('clockwise') ? ['z', -1] : t.startsWith('anticlockwise') ? ['z', 1] : t.startsWith('tipped') ? ['x', 1] : ['y', 1];
+      m.group.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(+(a === 'x'), +(a === 'y'), +(a === 'z')), d * Math.PI / 2));
+      m.turns.push(t);
+    }
+    n++;
+  }
+  return n;
+}
+$('apply').onclick = () => {
+  const t = $('paste').value, i = t.indexOf('LAYOUT ');
+  try { const n = applyLayout(JSON.parse(i >= 0 ? t.slice(i + 7).trim() : t)); $('pmsg').textContent = `Applied to ${n} modules.`; changed(); }
+  catch (e) { $('pmsg').textContent = 'That text has no layout in it. Paste the whole layout text.'; }
+};
+
+addEventListener('keydown', e => {
+  if (!sel || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  const k = {ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], PageUp: [0, 0, -1], PageDown: [0, 0, 1]}[e.key];
+  if (k) { e.preventDefault(); nudge(...k); }
+});
+
+// picking and dragging
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function hitAt(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const all = mods.flatMap(m => m.meshes);
+  const h = ray.intersectObjects(all, false)[0];
+  return h ? {m: mods.find(m => m.meshes.includes(h.object)), point: h.point} : null;
+}
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  const h = hitAt(ev); if (!h) return;
+  select(h.m);
+  let normal;
+  if (moveMode === 'plane') normal = new THREE.Vector3(0, 0, 1);
+  else { const d = new THREE.Vector3(); camera.getWorldDirection(d); normal = new THREE.Vector3(d.x, d.y, 0); if (normal.lengthSq() < 1e-6) normal.set(0, 1, 0); normal.normalize(); }
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, h.point);
+  drag = {m: h.m, plane, grab: h.point.clone().sub(h.m.group.position), start: h.m.group.position.clone()};
+  controls.enabled = false; renderer.domElement.setPointerCapture(ev.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (drag) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(drag.plane, p)) return;
+    const want = p.sub(drag.grab), s = +$('step').value, g = drag.m.group.position;
+    const snap = (v, o) => o + Math.round((v - o) / s) * s;
+    if (moveMode === 'plane') { g.x = snap(want.x, drag.start.x); g.y = snap(want.y, drag.start.y); }
+    else g.z = snap(want.z, drag.start.z);
+    showSel(); return;
+  }
+  if (ev.pointerType === 'mouse') {
+    const h = hitAt(ev), tip = $('tip');
+    if (!h) { tip.style.display = 'none'; return; }
+    const r = renderer.domElement.getBoundingClientRect();
+    tip.textContent = h.m.label; tip.style.display = 'block';
+    tip.style.left = (ev.clientX - r.left + 12) + 'px'; tip.style.top = (ev.clientY - r.top + 12) + 'px';
+  }
+});
+const endDrag = () => { if (drag) { drag = null; controls.enabled = true; changed(); } };
+renderer.domElement.addEventListener('pointerup', endDrag);
+renderer.domElement.addEventListener('pointercancel', endDrag);
+
+function applyOpacity(v) {
+  for (const k of ['front', 'back']) if (housing[k]) { const m = housing[k].material; m.opacity = +v; m.transparent = v < 1; m.depthWrite = v >= 1; }
+}
+$('xr').oninput = e => applyOpacity(e.target.value);
+$('showBack').onchange = e => { housing.back.visible = e.target.checked; };
+$('showFront').onchange = e => { housing.front.visible = e.target.checked; };
+
+function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
+
+async function load() {
+  const res = await fetch('editor.json');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const reader = res.body.getReader(), chunks = []; let got = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length;
+    $('load').textContent = `Loading model… ${(got / 1e6).toFixed(1)} MB`; }
+  const data = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+  meta = data.meta; centre.fromArray(meta.centre);
+  for (const p of data.housing) {
+    const m = new THREE.Mesh(decode(p), mat(p.color, 0.25)); m.renderOrder = 2; housing[p.key] = m; scene.add(m);
+  }
+  housing.back.visible = false;
+  for (const d of data.modules) {
+    const group = new THREE.Group(), meshes = [];
+    for (const p of d.pieces) { const me = new THREE.Mesh(decode(p), mat(p.color, 1, p.metal)); meshes.push(me); group.add(me); }
+    const c = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3());
+    for (const me of meshes) me.position.sub(c);
+    group.position.copy(c); scene.add(group);
+    const m = {name: d.name, label: d.label, key: d.key, group, meshes, home: c.clone(), turns: []};
+    const b = document.createElement('button'); b.className = 'btn';
+    b.innerHTML = `<span class="sw" style="background:${d.pieces[0].color}"></span><span></span>`;
+    b.lastChild.textContent = d.label; b.onclick = () => select(m); m.btn = b; $('mods').append(b);
+    mods.push(m);
+  }
+  const bb = new THREE.Box3().setFromObject(housing.front); radius = bb.getSize(new THREE.Vector3()).length() / 2;
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) applyLayout(s); } catch (e) {}
+  $('dims').textContent = `Enclosure ${meta.size[0]} × ${meta.size[1]} × ${meta.size[2]} mm. The front cover is shown as a bare shell: ` +
+    `the clips, U-channels and the SPS30 holes are rebuilt for the new positions when the enclosure is updated. Your layout is kept in this browser.`;
+  $('load').remove();
+  applyOpacity($('xr').value); select(null); setView('3D'); resize(); changed();
+  requestAnimationFrame(animate);
+}
+load().catch(err => { $('load').textContent = 'Could not load the model: ' + err.message; });
+}
+}
+</script>
+</body>
+</html>
