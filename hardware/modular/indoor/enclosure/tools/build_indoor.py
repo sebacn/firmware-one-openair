@@ -185,11 +185,11 @@ WALL_POST_VENTS = dict(d=2.0, x=61.0, z=(-10.0, -6.5, -3.5))       # U-channel p
 # parallel to the top wall with an air gap: dust falling straight in lands on it, air goes round its
 # ends and over its back edge. Cut short where the keyhole's screw-head pocket is (the pocket shields that).
 TRAY = dict(gap=2.5, t=1.6, over=1.0, z1=3.0)
-# Top-wall vents: five round-ended slots (R2) in each of the two rows, the centres of neighbouring round
-# ends 6 mm apart (2 mm of wall between slots), over the same span as AirGradient's four (y -137.06 to
-# -27.93), so each is about 20.2 mm long
-SLOT_SPAN, SLOT_N, SLOT_GAP = (-137.06, -27.93), 5, 6.0 - 2 * 2.0
-_slot_len = (SLOT_SPAN[1] - SLOT_SPAN[0] - (SLOT_N - 1) * SLOT_GAP) / SLOT_N
+# Top-wall vents: five round-ended slots (R2), 16 mm long, in each of the two rows, spread evenly over the
+# same span as AirGradient's four (y -137.06 to -27.93): about 7.3 mm of wall between slots
+SLOT_SPAN, SLOT_N, SLOT_LEN = (-137.06, -27.93), 5, 16.0
+_slot_len = SLOT_LEN
+SLOT_GAP = (SLOT_SPAN[1] - SLOT_SPAN[0] - SLOT_N * SLOT_LEN) / (SLOT_N - 1)
 SEAM_SLOTS = [(round(SLOT_SPAN[0] + i * (_slot_len + SLOT_GAP), 2), round(SLOT_SPAN[0] + i * (_slot_len + SLOT_GAP) + _slot_len, 2))
               for i in range(SLOT_N)]   # y ranges
 VENT_Z, VENT_H = -7.5, 4.0
