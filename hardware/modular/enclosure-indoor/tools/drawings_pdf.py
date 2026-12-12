@@ -258,7 +258,7 @@ def main():
                         "inlet and outlet holes (1 + 1, each 1 mm bigger than its port); "
                         "7 sloping slits for the SCD41 in the left side wall (seen from the room). "
                         f"USB opening {u['x1'] - u['x0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}), in line with the "
-                        "LOLIN32's micro-USB socket.", ha="left")
+                        "S2 Mini's USB-C socket.", ha="left")
         pg.close()
     print("wrote", out)
 

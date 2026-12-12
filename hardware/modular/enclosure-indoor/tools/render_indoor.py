@@ -28,7 +28,7 @@ import build_indoor as bi  # noqa: E402
 DOCS = bi.ENC / "docs"
 COL = {"Front cover": (0.80, 0.78, 0.74), "Back case": (0.72, 0.74, 0.78), "SPS30": (0.18, 0.62, 0.60), "SHT45": (0.20, 0.45, 0.85),
        "SGP41": (0.55, 0.35, 0.80), "SCD41": (0.20, 0.65, 0.30), "MCU": (0.85, 0.35, 0.25), "OLED": (0.25, 0.25, 0.27)}
-NAMES = {"MCU": "LOLIN32", "OLED": "OLED (optional)"}
+NAMES = {"MCU": "S2 Mini", "OLED": "OLED (optional)"}
 
 
 def hang(t):
@@ -82,7 +82,7 @@ def main():
         cx, cz = (v["y0"] + v["y1"]) / 2, -(v["x0"] + v["x1"]) / 2
         w, h = v["y1"] - v["y0"], v["x1"] - v["x0"]
         sep = "\n"
-        if name == "OLED":            # only its top strip shows above the LOLIN32
+        if name == "OLED":            # only its top strip shows above the S2 Mini
             cz, sep = -v["x0"] - 4.0, "  "
         if name == "MCU":
             cz = -v["x1"] + 7.0
@@ -123,7 +123,7 @@ def main():
         ax.annotate("case screw post\nmoved to the corner", (ny, -nx), (ny + (-3 if ny < -82 else 3), -nx - 14 if nx > 30 else -nx + 13), color="b",
                     fontsize=9, ha="center", va="center", arrowprops=dict(arrowstyle="->", color="b"))
     m = bi.MODULES["MCU"]
-    ax.annotate("micro-USB plugs in straight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (-118, -8.0),
+    ax.annotate("USB-C plugs in straight through", (m["y0"] - 0.5, -bi.MCU_USB["x"]), (-118, -8.0),
                 color="r", fontsize=9, ha="center", arrowprops=dict(arrowstyle="->", color="r"))
     ax.set_ylim(-78, ax.get_ylim()[1])
     ax.set_title("Inside of the front cover (back case removed), as it hangs; seen from behind, so "

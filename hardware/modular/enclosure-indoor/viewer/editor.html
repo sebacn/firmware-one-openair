@@ -140,7 +140,7 @@ if (!window.THREE || !THREE.OrbitControls) {
   $('load').textContent = 'The 3D library (three.js) did not load. Check the connection and reload the page.';
 } else {
 const stage = $('stage');
-const STORE = 'indoorLayoutV1';
+const STORE = 'indoorLayoutV2';
 const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 stage.prepend(renderer.domElement);
