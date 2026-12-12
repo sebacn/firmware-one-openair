@@ -78,6 +78,10 @@ MOVED_SCREWS = {(59.49, -52.5): (56.7, -25.6),      # bottom right corner, besid
                 (-59.51 + SHRINK_D, -52.5): (10.3 + LIFT["d"], -25.6),     # top right corner, mirror of the bottom right
                 (-59.51 + SHRINK_D, -112.5): (10.3 + LIFT["d"], -139.4)}   # top left corner
 SIDE_WALLS = (-19.64, -145.36)    # inside faces of the side walls (y)
+# AirGradient's side walls lean (their inside face moves about 0.3 mm from the front face to z -3), while the
+# walls run straight up from there: that left a crease along each side wall. Both inside faces are made one
+# flat plane, in line with the straight part, over the straight length of the wall (between the corner curves).
+FLAT_SIDES = dict(y=(-19.70, -145.30), x=(19.5, 52.5))
 CASE_SCREWS = [MOVED_SCREWS.get(s, s) for s in AG_SCREWS]
 POST_R, PILOT_R, POST_TOP = 2.5, 0.68, -0.05       # front cover screw post (as AirGradient's), 1.35 mm pilot
 
@@ -640,6 +644,16 @@ def cover_base():
     return cover, opening
 
 
+def flatten_sides(cover):
+    """Make the inside faces of both side walls flat (FLAT_SIDES): trim what leans in, fill what leans out."""
+    f = FLAT_SIDES
+    xa, xb = f["x"]
+    (yl, yr), o = f["y"], OUTER["side"]
+    trim = [box(xa, xb, yl - 1.5, yl, FACE, SEAM + 1), box(xa, xb, yr, yr + 1.5, FACE, SEAM + 1)]
+    fill = [box(xa, xb, yl, SIDE_WALLS[0] + 2.8, FACE - 0.5, SEAM), box(xa, xb, SIDE_WALLS[1] - 2.8, yr, FACE - 0.5, SEAM)]
+    return cover - m3.Manifold.batch_boolean(trim, m3.OpType.Add) + m3.Manifold.batch_boolean(fill, m3.OpType.Add)
+
+
 BARE = False        # True: front_cover() without the module clips, holders and the SPS30 holes (editor shell)
 
 
@@ -647,6 +661,7 @@ def front_cover_ag():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover, opening = cover_base()
     cover = lift(cover) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0]) - usb_cut() - vent_cuts()
+    cover = flatten_sides(cover)
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
         post = m3.Manifold.cylinder(POST_TOP - FACE + 0.4, POST_R, POST_R, 48).translate([nx, ny, FACE - 0.4])
