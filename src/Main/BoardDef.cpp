@@ -97,6 +97,12 @@ const BoardDef bsps[_BOARD_MAX] = {
                 },
             .I2C =
                 {
+#if defined(AG_MODULAR_INDOOR)
+                    /** Modular indoor (LOLIN S2 Mini): pins from the PlatformIO env */
+                    .sda_pin = I2C_SDA_PIN,
+                    .scl_pin = I2C_SCL_PIN,
+                    .supported = true,
+#else
                     .sda_pin = 4,
                     .scl_pin = 5,
 #if defined(ESP8266)
@@ -104,10 +110,15 @@ const BoardDef bsps[_BOARD_MAX] = {
 #else
                     .supported = false,
 #endif
+#endif
                 },
             .SW =
                 {
-#if defined(ESP8266)
+#if defined(AG_MODULAR_INDOOR)
+                    .pin = 0, /** LOLIN S2 Mini button 0 (GPIO0), active low */
+                    .activeLevel = 0,
+                    .supported = true,
+#elif defined(ESP8266)
                     .pin = 13, /** D7 */
                     .activeLevel = 0,
                     .supported = true,
@@ -127,7 +138,7 @@ const BoardDef bsps[_BOARD_MAX] = {
                 },
             .OLED =
                 {
-#if defined(ESP8266)
+#if defined(ESP8266) || defined(AG_MODULAR_INDOOR)
                     .width = 128,
                     .height = 64,
                     .addr = 0x3C,

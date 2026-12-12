@@ -7,7 +7,13 @@
 #include "OpenMetrics.h"
 #include "AgWiFiConnector.h"
 #include <Arduino.h>
+#ifdef ESP8266
 #include <ESP8266WebServer.h>
+typedef ESP8266WebServer AgWebServer;
+#else
+#include <WebServer.h>
+typedef WebServer AgWebServer;
+#endif
 
 class LocalServer : public PrintLog {
 private:
@@ -16,7 +22,7 @@ private:
   Measurements &measure;
   Configuration &config;
   WifiConnector &wifiConnector;
-  ESP8266WebServer server;
+  AgWebServer server;
   AgFirmwareMode fwMode;
 
 public:

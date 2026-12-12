@@ -16,12 +16,12 @@ This library supports the following sensor modules:
 
 ## Modular monitors (this fork)
 
-This fork adds DIY monitors wired from off-the-shelf modules instead of an AirGradient PCB. They run the same One Open Air sketch (`examples/OneOpenAir`) and library, with every sensor on one I2C bus: Sensirion SPS30 (particulate matter), SCD41 or SCD30 (CO2), SHT45 (temperature / humidity) and SGP41 (VOC / NOx). They are not AirGradient products and are not supported by AirGradient.
+This fork adds DIY monitors wired from off-the-shelf modules instead of an AirGradient PCB. They use this library with every sensor on one I2C bus (the outdoor version runs the One Open Air sketch, the indoor version the DIY PRO 4.2 sketch): Sensirion SPS30 (particulate matter), SCD41 or SCD30 (CO2), SHT45 (temperature / humidity) and SGP41 (VOC / NOx). They are not AirGradient products and are not supported by AirGradient.
 
 | Version | Controller and power | Hardware | Firmware profile |
 | --- | --- | --- | --- |
 | Outdoor | WEMOS LOLIN32 / ESP32 D1 mini, ESP32-S3 N16R8 or WEMOS LOLIN S2 Mini. USB or M8 5 V, with battery and solar sense on the M8. | [`hardware/modular/outdoor/`](hardware/modular/outdoor/README.md): KiCad schematics, wiring, outdoor enclosure | [`firmware/modular/outdoor/`](firmware/modular/outdoor/platformio.ini) |
-| Indoor | WEMOS LOLIN S2 Mini, USB-C powered. Optional 1.3" OLED. | [`hardware/modular/indoor/`](hardware/modular/indoor/README.md): parts, wiring, wall enclosure with a 3D viewer and a module layout editor | [`firmware/modular/indoor/`](firmware/modular/indoor/platformio.ini) |
+| Indoor | WEMOS LOLIN S2 Mini, USB-C powered, 1.3" OLED. Runs the DIY PRO 4.2 sketch. | [`hardware/modular/indoor/`](hardware/modular/indoor/README.md): parts, wiring, wall enclosure with a 3D viewer and a module layout editor | [`firmware/modular/indoor/`](firmware/modular/indoor/platformio.ini) |
 
 Each version is its own PlatformIO project, and both share [`firmware/modular/common.ini`](firmware/modular/common.ini). Build from the repository root:
 

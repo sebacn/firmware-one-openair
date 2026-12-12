@@ -23,6 +23,12 @@ https://forum.airgradient.com/
 
 CC BY-SA 4.0 Attribution-ShareAlike 4.0 International License
 
+Modular indoor build (this fork): with AG_MODULAR_INDOOR defined (PlatformIO
+project firmware/modular/indoor) the same sketch runs on a WEMOS LOLIN S2 Mini
+(ESP32-S2) with every sensor on one I2C bus: SPS30 (PM, instead of the PMS5003),
+SCD41 (CO2, instead of the SenseAir S8), SHT45 and SGP41, and the 1.3" SH1106
+OLED. Wiring: hardware/modular/indoor/README.md.
+
 */
 
 #include "AgApiClient.h"
@@ -33,10 +39,36 @@ CC BY-SA 4.0 Attribution-ShareAlike 4.0 International License
 #include "OpenMetrics.h"
 #include "MqttClient.h"
 #include <AirGradient.h>
+#ifdef ESP8266
 #include <ESP8266HTTPClient.h>
 #include <ESP8266WiFi.h>
 #include <ESP8266mDNS.h>
+#else
+#include <HTTPClient.h>
+#include <WiFi.h>
+#include <ESPmDNS.h>
+#endif
 #include <WiFiClient.h>
+
+#if defined(AG_MODULAR_INDOOR)
+#include <SensirionI2cScd4x.h>
+#include "ModularI2cSps.h"
+#ifndef I2C_CLOCK_HZ
+#define I2C_CLOCK_HZ 100000   /** SPS30 maximum */
+#endif
+#ifndef WIRE_TIMEOUT_MS
+#define WIRE_TIMEOUT_MS 200
+#endif
+#ifndef SPS30_STARTUP_MS
+#define SPS30_STARTUP_MS 8000 /** Sensirion: stable values about 8 s after start */
+#endif
+static SensirionI2cScd4x scd4x;
+static bool spsMeasuring = false;
+static uint32_t spsStartMs = 0;
+static void modularBus(void);
+static bool modularProbe(uint8_t addr);
+static void modularSensorsInit(void);
+#endif
 
 #define LED_BAR_ANIMATION_PERIOD 100                  /** ms */
 #define DISP_UPDATE_INTERVAL 2500                     /** ms */
@@ -114,6 +146,9 @@ void setup() {
 
   /** Init I2C */
   Wire.begin(ag.getI2cSdaPin(), ag.getI2cSclPin());
+#if defined(AG_MODULAR_INDOOR)
+  modularBus();
+#endif
   delay(1000);
 
   configuration.setAirGradient(&ag);
@@ -226,10 +261,16 @@ void loop() {
   if (configuration.hasSensorS8) {
     co2Schedule.run();
   }
+#if defined(AG_MODULAR_INDOOR)
+  if (configuration.hasSensorSPS30_1) {
+    pmsSchedule.run();
+  }
+#else
   if (configuration.hasSensorPMS1) {
     pmsSchedule.run();
     ag.pms5003.handle();
   }
+#endif
   if (configuration.hasSensorSHT) {
     tempHumSchedule.run();
   }
@@ -250,14 +291,21 @@ void loop() {
 
   localServer._handle();
 
+#ifdef ESP8266
+  /** On ESP32 the SGP41 driver and the MQTT client run their own tasks */
   if (configuration.hasSensorSGP) {
     ag.sgp41.handle();
   }
+#endif
 
+#ifdef ESP8266
   MDNS.update();
+#endif
 
   mqttSchedule.run();
+#ifdef ESP8266
   mqttClient.handle();
+#endif
 }
 
 static void co2Update(void) {
@@ -266,7 +314,19 @@ static void co2Update(void) {
     return;
   }
 
+#if defined(AG_MODULAR_INDOOR)
+  /** SCD41: periodic measurement, a new value every 5 s */
+  modularBus();
+  bool ready = false;
+  if (scd4x.getDataReadyStatus(ready) != 0 || !ready) {
+    return;
+  }
+  uint16_t co2 = 0;
+  float t = 0, rh = 0;
+  int value = (scd4x.readMeasurement(co2, t, rh) == 0) ? (int)co2 : utils::getInvalidCO2();
+#else
   int value = ag.s8.getCo2();
+#endif
   if (utils::isValidCO2(value)) {
     measurements.update(Measurements::CO2, value);
   } else {
@@ -288,7 +348,9 @@ static void mdnsInit(void) {
   MDNS.addServiceTxt("_airgradient", "_tcp", "fw_ver", ag.getVersion());
   MDNS.addServiceTxt("_airgradient", "_tcp", "vendor", "AirGradient");
 
+#ifdef ESP8266
   MDNS.announce();
+#endif
 }
 
 static void initMqtt(void) {
@@ -393,9 +455,11 @@ static void wifiFactoryConfigure(void) {
 }
 
 static void mqttHandle(void) {
+#ifdef ESP8266
   if(mqttClient.isConnected() == false) {
     mqttClient.connect(String("airgradient-") + ag.deviceId());
   }
+#endif
 
   if (mqttClient.isConnected()) {
     String payload = measurements.toString(true, fwMode, wifiConnector.RSSI());
@@ -434,8 +498,12 @@ static void boardInit(void) {
   /** Show boot display */
   Serial.println("Firmware Version: " + ag.getVersion());
 
+#if defined(AG_MODULAR_INDOOR)
+  oledDisplay.setText("Modular indoor", "FW Version: ", ag.getVersion().c_str());
+#else
   oledDisplay.setText("AirGradient ONE",
                       "FW Version: ", ag.getVersion().c_str());
+#endif
   delay(DISPLAY_DELAY_SHOW_CONTENT_MS);
 
   ag.button.begin();
@@ -460,6 +528,9 @@ static void boardInit(void) {
   /** Show message init sensor */
   oledDisplay.setText("Sensor", "initializing...", "");
 
+#if defined(AG_MODULAR_INDOOR)
+  modularBus();
+#endif
   /** Init sensor SGP41 */
   if (sgp41Init() == false) {
     dispSensorNotFound("SGP41");
@@ -472,6 +543,9 @@ static void boardInit(void) {
     dispSensorNotFound("SHT");
   }
 
+#if defined(AG_MODULAR_INDOOR)
+  modularSensorsInit();
+#else
   /** Init S8 CO2 sensor */
   if (ag.s8.begin(&Serial) == false) {
     Serial.println("CO2 S8 sensor not found");
@@ -497,6 +571,7 @@ static void boardInit(void) {
       Serial.println("Set S8 AbcDays failure");
     }
   }
+#endif
 
   localServer.setFwMode(FW_MODE_I_42PS);
 }
@@ -606,6 +681,45 @@ static void updateTvoc(void) {
 }
 
 static void updatePm(void) {
+#if defined(AG_MODULAR_INDOOR)
+  /** SPS30 on I2C: wait SPS30_STARTUP_MS after start, then read when data is ready */
+  if (!spsMeasuring) {
+    modularBus();
+    (void)modularI2cSpsWake();
+    spsMeasuring = (modularI2cSpsStart() == 0);
+    spsStartMs = millis();
+    return;
+  }
+  if ((uint32_t)(millis() - spsStartMs) < (uint32_t)SPS30_STARTUP_MS) {
+    return;
+  }
+  modularBus();
+  uint16_t ready = 0;
+  if (modularI2cSpsReady(ready) != 0 || ready == 0) {
+    return;
+  }
+  float mc1 = 0, mc25 = 0, mc4 = 0, mc10 = 0;
+  float nc05 = 0, nc1 = 0, nc25 = 0, nc4 = 0, nc10 = 0, typical = 0;
+  if (modularI2cSpsRead(mc1, mc25, mc4, mc10, nc05, nc1, nc25, nc4, nc10, typical) == 0) {
+    measurements.update(Measurements::PM01, (int)mc1);
+    measurements.update(Measurements::PM25, (int)mc25);
+    measurements.update(Measurements::PM10, (int)mc10);
+    measurements.update(Measurements::PM01_SP, (int)mc1);
+    measurements.update(Measurements::PM25_SP, (int)mc25);
+    measurements.update(Measurements::PM10_SP, (int)mc10);
+    /** SPS30 counts are #/cm3; the payload uses #/0.1 L */
+    measurements.update(Measurements::PM05_PC, (int)(nc05 * 100.0f));
+    measurements.update(Measurements::PM01_PC, (int)(nc1 * 100.0f));
+    measurements.update(Measurements::PM25_PC, (int)(nc25 * 100.0f));
+    measurements.update(Measurements::PM10_PC, (int)(nc10 * 100.0f));
+  } else {
+    Serial.println("SPS30 read failed");
+    measurements.update(Measurements::PM01, utils::getInvalidPmValue());
+    measurements.update(Measurements::PM25, utils::getInvalidPmValue());
+    measurements.update(Measurements::PM10, utils::getInvalidPmValue());
+  }
+  return;
+#endif
   if (ag.pms5003.connected()) {
     measurements.update(Measurements::PM01, ag.pms5003.getPm01Ae());
     measurements.update(Measurements::PM25, ag.pms5003.getPm25Ae());
@@ -644,6 +758,9 @@ static void sendDataToServer(void) {
 }
 
 static void tempHumUpdate(void) {
+#if defined(AG_MODULAR_INDOOR)
+  modularBus();
+#endif
   if (ag.sht.measure()) {
     float temp = ag.sht.getTemperature();
     float rhum = ag.sht.getRelativeHumidity();
@@ -695,3 +812,60 @@ int calculateMaxPeriod(int updateInterval) {
   // 0.5 is 50% reduced interval for max period
   return (SERVER_SYNC_INTERVAL - (SERVER_SYNC_INTERVAL * 0.5)) / updateInterval;
 }
+
+#if defined(AG_MODULAR_INDOOR)
+/** One I2C bus for every sensor and the OLED. The OLED driver raises the clock
+ * for its own transfers, so set it back before each sensor access (the SPS30
+ * allows 100 kHz at most). */
+static void modularBus(void) {
+  Wire.setClock(I2C_CLOCK_HZ);
+  Wire.setTimeOut(WIRE_TIMEOUT_MS);
+}
+
+static bool modularProbe(uint8_t addr) {
+  modularBus();
+  Wire.beginTransmission(addr);
+  return Wire.endTransmission() == 0;
+}
+
+/** SCD41 (CO2) and SPS30 (PM) in place of the SenseAir S8 and PMS5003 */
+static void modularSensorsInit(void) {
+  /** CO2: SCD41 at 0x62. hasSensorS8 stands for "CO2 sensor present", so the
+   * value goes into the display and the payloads. S8 calibration commands from
+   * the dashboard do nothing here; the SCD41 runs its own self-calibration. */
+  configuration.hasSensorS8 = false;
+  if (modularProbe(0x62)) {
+    scd4x.begin(Wire, 0x62);
+    (void)scd4x.stopPeriodicMeasurement();
+    delay(500);
+    if (scd4x.setAutomaticSelfCalibrationEnabled(1) != 0) {
+      Serial.println("SCD41: enable ASC failed, continuing");
+    }
+    if (scd4x.startPeriodicMeasurement() == 0) {
+      configuration.hasSensorS8 = true;
+      Serial.println("SCD41 at 0x62: periodic measurement, ASC on");
+    }
+  }
+  if (!configuration.hasSensorS8) {
+    Serial.println("SCD41 not found");
+    dispSensorNotFound("SCD41");
+  }
+
+  /** PM: SPS30 at 0x69, I2C mode (SEL to GND), always on */
+  configuration.hasSensorPMS1 = false;
+  configuration.hasSensorPMS2 = false;
+  configuration.hasSensorSPS30_1 = false;
+  configuration.hasSensorSPS30_2 = false;
+  if (modularProbe(0x69)) {
+    modularI2cSpsBegin();
+    (void)modularI2cSpsWake();
+    spsMeasuring = (modularI2cSpsStart() == 0);
+    spsStartMs = millis();
+    configuration.hasSensorSPS30_1 = true;
+    Serial.printf("SPS30 at 0x69: measuring, first value after %u ms\n", (unsigned)SPS30_STARTUP_MS);
+  } else {
+    Serial.println("SPS30 not found");
+    dispSensorNotFound("SPS30");
+  }
+}
+#endif
