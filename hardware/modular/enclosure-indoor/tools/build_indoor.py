@@ -162,8 +162,16 @@ CHANNEL = dict(depth=1.5, side=2.5, slot=0.1, top=-1.4)       # U-channel posts 
 TRAY = dict(gap=2.5, t=1.6, over=1.0, z1=3.0)
 SEAM_SLOTS = [(-137.06, -116.41), (-108.49, -86.51), (-78.5, -56.51), (-48.5, -27.93)]   # y ranges
 VENT_Z, VENT_H = -7.5, 4.0
-VENT_SKIP = [(1, 2), (1, 3)]  # (wall, slot) pairs to leave out: the bottom ones under the SPS30 (its chambers)
-VENT_SKIP_LOWER = [(1, 1)]    # lower-row slots only: the bottom one where the USB opening is
+# (wall, slot) pairs to leave out: the bottom ones under the SGP41 (its grille), the S2 Mini (the USB-C
+# opening) and the SPS30 (its two holes)
+VENT_SKIP = [(1, 0), (1, 1), (1, 2), (1, 3)]
+VENT_SKIP_LOWER = []          # lower-row slots only
+# Grille in the bottom wall under the SGP41, centred on its sensor: four L-shaped slits round the centre,
+# an inner ring of four corner brackets and an outer ring of four corner brackets and four side slits.
+# Slits 1.2 mm wide with round ends, at least 1.2 mm of wall between neighbours in a ring.
+SGP41_GRILLE = dict(w=1.2, gap=1.2, centre=dict(s=1.6, arm=0.6),
+                    rings=[dict(a=6.0, b=3.8, r=2.5, gaps="sides"),
+                           dict(a=8.6, b=6.2, r=4.0, gaps="sides+corners")])
 # Under the SPS30 the bottom wall has one hole for its outlet and one for its inlets instead of the plain
 # vents. It lies right on the wall, so its own face closes the wall between the two holes and the air it
 # blows out can't be drawn straight back in.
@@ -363,6 +371,91 @@ def _side_vent_cuts(b):
                 for z in (v["z0"] + r, v["z1"] - r)]
         cuts.append(m3.Manifold.batch_hull(ends))
     return m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
+
+
+def sgp41_grille_centre():
+    """(y, z) of the SGP41's sensor, the grille's centre."""
+    v, b = WALL_BOARDS["SGP41"], WALL_BOARD
+    return (v["y0"] + v["y1"]) / 2, b["z0"] + b["h"] / 2
+
+
+def _stroke(points, r):
+    """2D round-ended stroke along a polyline (u, v), r = half its width."""
+    dots = [m3.CrossSection.circle(r, 20).translate([float(u), float(v)]) for u, v in points]
+    if len(dots) == 1:
+        return dots[0]
+    return m3.CrossSection.batch_boolean([m3.CrossSection.batch_hull([a, b]) for a, b in zip(dots, dots[1:])], m3.OpType.Add)
+
+
+def _rounded_rect_path(a, b, r, step=0.25):
+    """Points round a rounded rectangle (half sizes a, b, corner r), counter-clockwise from the middle of the
+    +u side, with their arc length and where the side middles and corner middles are."""
+    pts, marks = [], []
+    segs = []                                      # (kind, start, end or centre data)
+    for k, (cu, cv) in enumerate(((a - r, b - r), (-(a - r), b - r), (-(a - r), -(b - r)), (a - r, -(b - r)))):
+        segs.append(k)
+    out = []
+    def line(p, q):
+        n = max(2, int(np.hypot(q[0] - p[0], q[1] - p[1]) / step) + 1)
+        return [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for t in np.linspace(0, 1, n)]
+    def arc(cu, cv, t0):
+        n = max(3, int(r * np.pi / 2 / step) + 1)
+        return [(cu + r * np.cos(t), cv + r * np.sin(t)) for t in np.linspace(t0, t0 + np.pi / 2, n)]
+    corners = [(a - r, b - r, 0.0), (-(a - r), b - r, np.pi / 2), (-(a - r), -(b - r), np.pi), (a - r, -(b - r), 1.5 * np.pi)]
+    side_mid = [(a, 0.0), (0.0, b), (-a, 0.0), (0.0, -b)]
+    start = side_mid[0]
+    for k, (cu, cv, t0) in enumerate(corners):
+        p0 = arc(cu, cv, t0)[0]
+        out += line(start, p0)
+        marks.append(("side", len(out) - len(line(start, p0))))
+        out += arc(cu, cv, t0)
+        start = arc(cu, cv, t0)[-1]
+        out += line(start, side_mid[(k + 1) % 4])
+        start = side_mid[(k + 1) % 4]
+    P = np.array(out)
+    keep = np.r_[True, np.hypot(*np.diff(P, axis=0).T) > 1e-6]
+    P = P[keep]
+    S = np.r_[0.0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    total = S[-1]
+    sides = [0.0]
+    corner_mid = []
+    for cu, cv, t0 in corners:                     # nearest path point to each corner middle and side middle
+        q = (cu + r * np.cos(t0 + np.pi / 4), cv + r * np.sin(t0 + np.pi / 4))
+        corner_mid.append(S[np.argmin(np.hypot(P[:, 0] - q[0], P[:, 1] - q[1]))])
+    for q in side_mid[1:]:
+        sides.append(S[np.argmin(np.hypot(P[:, 0] - q[0], P[:, 1] - q[1]))])
+    return P[:-1], S[:-1], total, sorted(sides), sorted(corner_mid)
+
+
+def sgp41_grille_section():
+    """The grille's slits as one 2D shape in (y, z), in model coordinates."""
+    g = SGP41_GRILLE
+    yc, zc = sgp41_grille_centre()
+    hw = g["w"] / 2
+    shapes = []
+    c = g["centre"]
+    for su in (-1, 1):
+        for sv in (-1, 1):
+            corner = (su * c["s"], sv * c["s"])
+            shapes.append(_stroke([(su * (c["s"] - c["arm"]), sv * c["s"]), corner, (su * c["s"], sv * (c["s"] - c["arm"]))], hw))
+    for ring in g["rings"]:
+        P, S, total, sides, cmid = _rounded_rect_path(ring["a"], ring["b"], ring["r"])
+        gaps = sides + (cmid if "corners" in ring["gaps"] else [])
+        gaps = sorted(gaps)
+        half = (g["gap"] + g["w"]) / 2                 # path length cut out each side of a gap's centre
+        for k, gs in enumerate(gaps):
+            ge = gaps[(k + 1) % len(gaps)] + (total if k + 1 == len(gaps) else 0.0)
+            a0, a1 = gs + half, ge - half
+            sel = [(P[i % len(P)]) for i in range(len(P) * 2) if a0 <= (S[i % len(P)] + (total if i >= len(P) else 0.0)) <= a1]
+            if sel:
+                shapes.append(_stroke(sel, hw))
+    sec = m3.CrossSection.batch_boolean(shapes, m3.OpType.Add)
+    return sec.translate([yc, zc])
+
+
+def sgp41_grille_cut():
+    """The grille cut through the bottom wall (x 61.8 to 66.0)."""
+    return sgp41_grille_section().extrude(4.2).transform(np.array([[0, 0, 1, 61.8], [1, 0, 0, 0], [0, 1, 0, 0]], float))
 
 
 def vent_cuts():
@@ -570,7 +663,7 @@ def front_cover():
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
     ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
     parts += ch_ribs
-    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts()]
+    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
     return cover ^ outer_skin()
 

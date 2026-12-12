@@ -195,6 +195,12 @@ def main():
             if (wall, i) not in bi.VENT_SKIP_LOWER:
                 ax.add_patch(FancyBboxPatch((y0 + r, bi.VENT_Z - r), y1 - y0 - 2 * r, 2 * r,
                                             boxstyle=f"round,pad=0,rounding_size={r}", fc="white", ec="r", lw=1.2))
+        if wall > 0:                                   # the SGP41 grille (purple)
+            from matplotlib.patches import Polygon as _Poly
+            for poly in bi.sgp41_grille_section().to_polygons():
+                ax.add_patch(_Poly(poly, fc="white", ec="#534AB7", lw=1.0))
+            gy, gz = bi.sgp41_grille_centre()
+            ax.text(gy, -11.4, "SGP41 grille", color="#534AB7", ha="center", va="top", fontsize=8.5)
         if wall > 0:                                   # the USB-C opening (green)
             u = bi.USB_CUT
             ax.add_patch(FancyBboxPatch((u["y0"] + u["r"], u["z0"] + u["r"]), u["y1"] - u["y0"] - 2 * u["r"], u["z1"] - u["z0"] - 2 * u["r"],
@@ -207,17 +213,19 @@ def main():
                 ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
                                             fc="white", ec="#185FA5", lw=1.2))
                 ax.text((s0 + s1) / 2, z1 + 0.5, f"SPS30 {port}", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
-        y0, y1 = bi.SEAM_SLOTS[0]
-        ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
-        ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
-        ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
-        ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
+        if wall < 0:                                   # slot size and row spacing (the bottom wall has no slots left)
+            y0, y1 = bi.SEAM_SLOTS[0]
+            ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
+            ax.text((y0 + y1) / 2, bi.VENT_Z - 3.6, f"{y1 - y0:.1f} × {bi.VENT_H:.0f}, R{r:.0f}", color="r", ha="center", va="top", fontsize=9)
+            ax.annotate("", (-20, 0), (-20, bi.VENT_Z), arrowprops=dict(arrowstyle="<->", color="r"))
+            ax.text(-19, bi.VENT_Z / 2, f"{-bi.VENT_Z:.1f}", color="r", va="center", fontsize=9)
         ax.axhline(bi.SEAM, color="k", lw=0.6, ls="--")
         ax.text(-147, bi.SEAM + 0.4, "seam (straight)", fontsize=8)
         ax.text(-147, -15.1, "front face", fontsize=8)
         ax.text(-147, top - 1.6, "back", fontsize=8)
         ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
-        ax.set_title(f"{name}: AirGradient's vents (black) and the added vents (red), all in the front cover now", fontsize=11)
+        ax.set_title(f"{name}: AirGradient's vents (black) and the added vents (red), all in the front cover now" if wall < 0 else
+                     f"{name}: the SGP41 grille, the USB-C opening and the SPS30's two holes", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
     # Dust tray: section through a top vent pair
     yc = sum(bi.SEAM_SLOTS[0]) / 2

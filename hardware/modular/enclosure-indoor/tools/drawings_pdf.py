@@ -255,11 +255,11 @@ def main():
         u = bi.USB_CUT
         pg.note(12, 36, f"Front cover {bi.SEAM - Z0:.1f} mm + back case {ZB - bi.SEAM:.1f} mm deep; dashed: the seam. "
                         f"Vents: 4 + 4 rounded slots, {bi.SEAM_SLOTS[0][1] - bi.SEAM_SLOTS[0][0]:.1f} to 22 × 4 mm, "
-                        "in the top wall (the dust trays show through them) and 2 + 2 in the bottom wall, plus the SPS30's\n"
-                        "inlet and outlet holes (1 + 1, each 1 mm bigger than its port); "
+                        "in the top wall (the dust trays show through them). Bottom wall: the SGP41 grille, the SPS30's\n"
+                        "inlet and outlet holes (1 + 1, each 1 mm bigger than its port) and the USB-C opening; "
                         "7 sloping slits each for the SCD41 (left side wall seen from the room)\nand the SHT45 (right side wall). "
                         f"USB-C opening {u['y1'] - u['y0']:.0f} × {u['z1'] - u['z0']:.0f} mm (R{u['r']}) in the bottom wall, in line with the "
-                        "S2 Mini's USB-C socket, in place of the middle lower-row bottom vent.", ha="left")
+                        "S2 Mini's USB-C socket.", ha="left")
         pg.close()
     print("wrote", out)
 
@@ -276,6 +276,8 @@ def bottom_holes():
             holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
     u = bi.USB_CUT
     holes.append((k, u["y0"], u["y1"], u["z0"], u["z1"], "USB-C")); k += 1
+    gy0, gz0, gy1, gz1 = bi.sgp41_grille_section().bounds()
+    holes.append((k, gy0, gy1, gz0, gz1, "SGP41 grille")); k += 1
     v, c = bi.MODULES["SPS30"], bi.SPS30_CHAMBER
     for port, s0, s1, z0, z1 in bi.sps30_holes():
         holes.append((k, s0, s1, z0, z1, f"SPS30 {port}")); k += 1
@@ -331,7 +333,7 @@ def bottom_wall_pdf():
             pg.ax.text(62, y, f"{l1 - l0:.1f}", fontsize=8)
             pg.ax.text(80, y, f"{z0 - Z0:.1f} – {z1 - Z0:.1f}", fontsize=8)
             pg.ax.text(116, y, f"{z1 - z0:.1f}", fontsize=8)
-        pg.note(155, 62, "Vents: round-ended slots (end radius = half the height); SPS30 holes: R1 corners;\nUSB-C opening: R1.5 corners.\n"
+        pg.note(155, 62, "SGP41 grille (overall size given): 16 round-ended slits 1.2 mm wide, centred on the\nsensor; SPS30 holes: R1 corners; USB-C opening: R1.5 corners.\n"
                          "Left end: the side wall on the left seen from the room (SCD41 side).\n"
                          f"Wall 2.0 mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
                          "The two SPS30 holes match its outlet and inlets, 1 mm bigger. The SPS30 lies\n"
