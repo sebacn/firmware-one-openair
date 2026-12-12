@@ -4,9 +4,9 @@ egg-topped Part C. Part B is AirGradient's (build_holder.py adds the holder hole
 
 Run from the repository root:
 
-    python3 hardware/modular/enclosure/tools/build_enclosure.py
+    python3 hardware/modular/outdoor/enclosure/tools/build_enclosure.py
 
-Needs numpy, scipy and matplotlib. Writes, under hardware/modular/enclosure/:
+Needs numpy, scipy and matplotlib. Writes, under hardware/modular/outdoor/enclosure/:
 
     stl/part-a-lolin32.stl        Part A, print with the outer face on the bed
     stl/part-c-egg.stl            Part C, print with the opening on the bed

@@ -106,7 +106,7 @@ CC BY-SA 4.0 Attribution-ShareAlike 4.0 International License
 /**
  * I2C pins. The ESP32-C3 Open Air board uses GPIO7/GPIO6.
  * Modular envs in platformio.ini pass -D I2C_SDA_PIN / I2C_SCL_PIN
- * matching hardware/modular (LOLIN32 V1.0.0 and ESP32-S3). Command-line -D wins over these defaults.
+ * matching hardware/modular/outdoor and hardware/modular/indoor. Command-line -D wins over these defaults.
  */
 #ifndef I2C_SDA_PIN
 #define I2C_SDA_PIN 7
@@ -119,7 +119,7 @@ CC BY-SA 4.0 Attribution-ShareAlike 4.0 International License
 /**
  * Optional hooks.
  * SPS30_5V_EN_PIN: active-high GPIO for a discrete 5 V switch, if one is fitted.
- * The modular sheets (hardware/modular rev D) leave that undefined: SPS30 VDD
+ * The modular sheets (hardware/modular/outdoor rev D) leave that undefined: SPS30 VDD
  * stays on the dev-board 5V pin.
  * VBAT_ADC_PIN / VSOL_ADC_PIN: ADC1 inputs after the M8 sense dividers.
  *   pin millivolts * NUM / DEN = connector millivolts.

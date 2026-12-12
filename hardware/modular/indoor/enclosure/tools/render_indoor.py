@@ -3,7 +3,7 @@
 
 Run from the repository root (it rebuilds the parts):
 
-    python3 hardware/modular/enclosure-indoor/tools/render_indoor.py
+    python3 hardware/modular/indoor/enclosure/tools/render_indoor.py
 
 Writes docs/layout.png (plan of the modules on the front cover),
 docs/back-case.png (back case, outside and section) and docs/vents.png. The

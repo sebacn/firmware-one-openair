@@ -3,7 +3,7 @@
 
 Run from the repository root:
 
-    python3 hardware/modular/enclosure/tools/build_holder.py
+    python3 hardware/modular/outdoor/enclosure/tools/build_holder.py
 
 Coordinates are the shared assembly frame of the base STLs: +z points down
 when the enclosure hangs (dome up), Part B's bottom edge is at z = 22, and

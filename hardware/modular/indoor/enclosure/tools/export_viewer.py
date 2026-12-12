@@ -3,9 +3,9 @@
 
 Run from the repository root after build_indoor.py (it rebuilds the parts):
 
-    python3 hardware/modular/enclosure-indoor/tools/export_viewer.py
+    python3 hardware/modular/indoor/enclosure/tools/export_viewer.py
 
-Writes hardware/modular/enclosure-indoor/viewer/assembly.json for
+Writes hardware/modular/indoor/enclosure/viewer/assembly.json for
 viewer/index.html. Meshes are as the monitor hangs on the wall, in three.js
 axes: X = right, Y = up, Z = toward the viewer (out of the front face).
 Positions are int16 in 0.01 mm, indices uint32, both base64.

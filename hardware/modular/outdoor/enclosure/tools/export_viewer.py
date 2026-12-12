@@ -3,9 +3,9 @@
 
 Run from the repository root:
 
-    python3 hardware/modular/enclosure/tools/export_viewer.py
+    python3 hardware/modular/outdoor/enclosure/tools/export_viewer.py
 
-Writes hardware/modular/enclosure/viewer/assembly.json, which
+Writes hardware/modular/outdoor/enclosure/viewer/assembly.json, which
 viewer/index.html loads. Meshes are in the hanging orientation (plate at the
 bottom, Part C on top) in three.js axes: X = x, Y = up, Z = toward the
 viewer. Y = 0 is the plate's outer face. Positions are int16 in 0.01 mm,

@@ -3,7 +3,7 @@
 
 Run from the repository root after export_viewer.py:
 
-    python3 hardware/modular/enclosure-indoor/tools/render_3d.py
+    python3 hardware/modular/indoor/enclosure/tools/render_3d.py
 
 Needs Playwright with Chromium (pip install playwright; playwright install
 chromium), Pillow, and network access for three.js from the CDN. It serves

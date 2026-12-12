@@ -6,7 +6,7 @@ rasterised with a depth buffer at 24 px/mm and edges are drawn where depth or su
 Print at 100 % ("actual size"), then check the 100 mm scale bar on each page.
 Also docs/bottom-wall-A4.pdf: one page, the bottom wall from outside and inside with every hole dimensioned.
 
-    python3 hardware/modular/enclosure-indoor/tools/drawings_pdf.py
+    python3 hardware/modular/indoor/enclosure/tools/drawings_pdf.py
 """
 import numpy as np
 import matplotlib
