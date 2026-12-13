@@ -523,6 +523,71 @@ USB_SLASHES = dict(w=2.0, pitch=4.5, phase=3.0, min_len=2.0,
                           (-85.35, -74.3, -10.5, 2.8)])         # right of it
 
 
+# Button-0 slider: the S2 Mini's button 0 is side-pressed (along the bottom wall), at its USB-C-end corner on
+# the SPS30 side. A separately printed slider sits on the inside of the bottom wall in two rails; its knob
+# comes out through a slot, its finger rests 0.15 mm from the button's actuator. Sliding the knob 0.45 mm
+# toward the USB-C opening presses the button (the slot's end stops it there); 0.8 mm back the other way.
+# Both long edges of its plate are snap tongues (free at the -y end) that click under the rails' lips
+# (0.35 mm overlap, 45-degree lead-ins): it is pushed straight in from inside, before the S2 Mini and SPS30.
+SLIDER = dict(plate=dict(x=(61.55, 62.6), y=(-79.2, -74.6), z=(-9.6, -4.4)),
+              finger=dict(x=(57.6, 61.55), y=(-78.6, -77.0), z=(-7.8, -6.2)),
+              knob=dict(x=(62.6, 66.3), y=(-77.6, -75.6), z=(-7.9, -5.9), ridges=(-77.1, -76.6, -76.1)),
+              slits=((-8.8, -8.3), (-5.7, -5.2)), tongue_y=(-79.2, -75.0),
+              slot=dict(y=(-78.05, -74.8), z=(-8.15, -5.65), r=0.5),
+              rail_y=(-79.4, -74.4), rail_x=(60.5, 62.8), lip_x=(60.5, 61.35),
+              rail_a=dict(z=(-4.25, -3.2), lip_z=(-4.75, -4.25)),       # seam side
+              rail_b=dict(z=(-10.8, -9.95), lip_z=(-9.95, -9.25)),      # front-face side
+              slash_clear=1.2)                                           # wall kept round the slot and rails
+
+
+def slider_keepout():
+    """(y0, y1, z0, z1) areas of the bottom wall the USB-C slashes keep clear of: the slot and the rails' roots."""
+    g = SLIDER
+    return [(*g["slot"]["y"], *g["slot"]["z"]), (*g["rail_y"], *g["rail_a"]["z"]), (*g["rail_y"], *g["rail_b"]["z"])]
+
+
+def _slash_clear(y, z, r):
+    for y0, y1, z0, z1 in slider_keepout():
+        if np.hypot(max(y0 - y, 0, y - y1), max(z0 - z, 0, z - z1)) < r + SLIDER["slash_clear"]:
+            return False
+    return True
+
+
+def slider_rails():
+    """The two rails on the inside of the bottom wall; each lip has a 45-degree lead-in on its plate side."""
+    g = SLIDER
+    x0, x1 = g["lip_x"]
+    ry = g["rail_y"]
+    a, b = g["rail_a"], g["rail_b"]
+    za0, za1 = a["lip_z"]                    # seam side: the plate's edge meets the lip's lower (z0) face
+    lip_a = m3.Manifold.batch_hull([box(x0 + (za1 - za0) * 0.9, x1, *ry, za0, za0 + 0.01), box(x0, x1, *ry, za1 - 0.01, za1)])
+    zb0, zb1 = b["lip_z"]                    # front-face side: it meets the lip's upper (z1) face
+    lip_b = m3.Manifold.batch_hull([box(x0 + (zb1 - zb0) * 0.9, x1, *ry, zb1 - 0.01, zb1), box(x0, x1, *ry, zb0, zb0 + 0.01)])
+    return [box(*g["rail_x"], *ry, *a["z"]), lip_a, box(*g["rail_x"], *ry, *b["z"]), lip_b]
+
+
+def slider_slot_cut():
+    s = SLIDER["slot"]
+    (y0, y1), (z0, z1), r = s["y"], s["z"], s["r"]
+    x0, x1 = 61.8, 66.0
+    parts = [box(x0, x1, y0 + r, y1 - r, z0, z1), box(x0, x1, y0, y1, z0 + r, z1 - r)]
+    parts += [m3.Manifold.cylinder(x1 - x0, r, r, 24).rotate([0, 90, 0]).translate([x0, yc, zc])
+              for yc in (y0 + r, y1 - r) for zc in (z0 + r, z1 - r)]
+    return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
+
+
+def slider_part():
+    """The slider in its place (pushed in, at rest)."""
+    g = SLIDER
+    p, f, k = g["plate"], g["finger"], g["knob"]
+    body = box(*p["x"], *p["y"], *p["z"])
+    for zs in g["slits"]:
+        body = body - box(p["x"][0] - 0.1, p["x"][1] + 0.1, g["tongue_y"][0] - 0.1, g["tongue_y"][1], *zs)
+    knob = box(*k["x"], *k["y"], *k["z"]) - m3.Manifold.batch_boolean(
+        [box(k["x"][1] - 0.4, k["x"][1] + 0.1, yy - 0.2, yy + 0.2, k["z"][0] - 0.1, k["z"][1] + 0.1) for yy in k["ridges"]], m3.OpType.Add)
+    return body + box(*f["x"], *f["y"], *f["z"]) + knob
+
+
 def usb_slash_segments():
     """Centre lines (y, z) of the slashes round the USB-C opening."""
     g = USB_SLASHES
@@ -557,7 +622,26 @@ def usb_slash_segments():
                 continue
             kept.append(run)
         segs += [[tuple(map(float, p)) for p in seg] for _, seg in kept]
-    return segs
+    # cut each slash back where it would come closer than SLIDER["slash_clear"] to the button slider's slot
+    # or rails; keep the pieces at least min_len long
+    out = []
+    for (ya, za), (yb, zb) in segs:
+        ts = np.linspace(0.0, 1.0, 400)
+        ok = [_slash_clear(ya + (yb - ya) * t, za + (zb - za) * t, r) for t in ts]
+        i = 0
+        while i < len(ts):
+            if ok[i]:
+                j = i
+                while j + 1 < len(ts) and ok[j + 1]:
+                    j += 1
+                a = (ya + (yb - ya) * ts[i], za + (zb - za) * ts[i])
+                b = (ya + (yb - ya) * ts[j], za + (zb - za) * ts[j])
+                if np.hypot(b[0] - a[0], b[1] - a[1]) >= g["min_len"]:
+                    out.append([tuple(map(float, a)), tuple(map(float, b))])
+                i = j + 1
+            else:
+                i += 1
+    return out
 
 
 def usb_slash_section():
@@ -637,6 +721,44 @@ def sps30_chambers():
     return ribs, slots
 
 
+# Outside edges: a 1 mm round fillet on the SPS30's two holes in the bottom wall (outer face x 64.8), and a
+# 0.3 x 0.3 mm 45-degree chamfer round the OLED window in the front face (outer face z -15.0). The face there
+# is only about 0.39 mm thick in front of the display's glass pocket, so the see-through opening keeps its
+# size; and as the cover prints face down, a 45-degree chamfer's second layer overhangs only about 0.2 mm.
+EDGE_FILLET = dict(r=1.0, steps=10, wall_out=64.8)
+OLED_BEVEL = dict(w=0.3, d=0.3, face=-15.0)
+
+
+def sps30_hole_fillets():
+    """Round 1 mm fillets on the outside edges of the SPS30's two holes (cuts)."""
+    f, c = EDGE_FILLET, SPS30_CHAMBER
+    rf, xo = f["r"], f["wall_out"]
+    out = []
+    for port, y0, y1, z0, z1 in sps30_holes():
+        r = c["r"]
+
+        def slab(d):
+            g = rf - np.sqrt(max(rf * rf - (rf - d) ** 2, 0.0))       # growth at depth d into the wall
+            return [m3.Manifold.cylinder(0.01, r + g, r + g, 32).rotate([0, 90, 0]).translate([xo - d - 0.01, y, z])
+                    for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)]
+
+        ds = [rf * i / f["steps"] for i in range(f["steps"] + 1)]
+        out += [m3.Manifold.batch_hull(slab(a) + slab(b)) for a, b in zip(ds, ds[1:])]
+        out.append(m3.Manifold.batch_hull([m.translate([0.6, 0, 0]) for m in slab(0.0)] + slab(0.0)))   # past the face
+    return out
+
+
+def oled_window_bevel(opening):
+    """45-degree chamfer round the OLED window's outside edge (cut). opening: the window cut, already shifted."""
+    b = OLED_BEVEL
+    sec = opening.slice(b["face"] + 0.05)                          # the see-through outline at the face
+    outer = sec.offset(b["w"], m3.JoinType.Round, 2.0, 32)
+    top = sec.extrude(0.01).translate([0, 0, b["face"] + b["d"] - 0.01])
+    low = outer.extrude(0.01).translate([0, 0, b["face"] - 0.01])
+    past = outer.extrude(0.6).translate([0, 0, b["face"] - 0.6])
+    return m3.Manifold.batch_hull([top, low]) + past
+
+
 def cover_base():
     """AirGradient's Upper Case after the two slabs, its window, standoffs and moved posts removed,
     before the LIFT slab. Also returns the window's empty shape, to cut again at OLED_SHIFT."""
@@ -680,7 +802,8 @@ BARE = False        # True: front_cover() without the module clips, holders and 
 def front_cover_ag():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover, opening = cover_base()
-    cover = lift(cover) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0]) - usb_cut() - vent_cuts()
+    window = opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0])
+    cover = lift(cover) - window - oled_window_bevel(window) - usb_cut() - vent_cuts()
     cover = flatten_sides(cover)
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
@@ -788,6 +911,9 @@ def front_cover():
         x0 = TOP_IN + tr["gap"]
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
     ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
+    if not BARE:
+        ch_slots += sps30_hole_fillets() + [slider_slot_cut()]
+        ch_ribs = ch_ribs + slider_rails()
     parts += ch_ribs
     cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
@@ -958,10 +1084,16 @@ def main():
     save_stl(OUT / "back-case.stl", bk, "Indoor back case, from AirGradient DIY PRO Lower Case")
     sps = np.vstack([tris_of(m) for m in sps30_model().values()])
     save_stl(OUT / "sps30.stl", sps, "Sensirion SPS30 after the datasheet outline, in its place in the enclosure")
-    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t] + [t for _, t in mods]), "Modular indoor assembly")
-    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t] + [t for _, t in mods]),
+    slider_t = tris_of(slider_part())
+    # print orientation: plate flat, knob down on the plate (the tongues then bend along the layers); the
+    # plate needs support under it (Bambu Studio: supports on build plate only)
+    sp = np.stack([-slider_t[..., 2], slider_t[..., 1], -slider_t[..., 0]], -1)         # +x (knob) points down
+    sp[..., 0] -= sp[..., 0].min(); sp[..., 1] -= sp[..., 1].min(); sp[..., 2] -= sp[..., 2].min()
+    save_stl(OUT / "button-slider.stl", sp, "Indoor enclosure button-0 slider, knob down (support under the plate)")
+    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, slider_t] + [t for _, t in mods]), "Modular indoor assembly")
+    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, slider_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, back=back_t, mods=mods)
+    return dict(cover=cover_t, back=back_t, mods=mods, slider=slider_t)
 
 
 if __name__ == "__main__":

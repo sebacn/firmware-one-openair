@@ -201,6 +201,10 @@ def main():
                 ax.add_patch(_Poly(poly, fc="white", ec="#534AB7", lw=1.0))
             for poly in bi.usb_slash_section().to_polygons():          # slashes round the USB-C opening
                 ax.add_patch(_Poly(poly, fc="white", ec="#3B6D11", lw=1.0))
+            sl = bi.SLIDER["slot"]                                       # button-0 slider's slot
+            ax.add_patch(FancyBboxPatch((sl["y"][0] + sl["r"], sl["z"][0] + sl["r"]), sl["y"][1] - sl["y"][0] - 2 * sl["r"],
+                                        sl["z"][1] - sl["z"][0] - 2 * sl["r"], boxstyle=f"round,pad={sl['r']}", fc="white", ec="#b9770e", lw=1.2))
+            ax.text((sl["y"][0] + sl["y"][1]) / 2, sl["z"][0] - 0.6, "button", color="#b9770e", ha="center", va="top", fontsize=7.5)
             gy, gz = bi.sgp41_grille_centre()
             ax.text(gy, -11.4, "SGP41 grille", color="#534AB7", ha="center", va="top", fontsize=8.5)
         if wall > 0:                                   # the USB-C opening (green)
