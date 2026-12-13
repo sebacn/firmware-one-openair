@@ -24,6 +24,7 @@ The modular indoor monitor uses the same modules as the outdoor one (SPS30, SHT4
 | --- | --- | --- | --- |
 | Front cover | [`stl/front-cover.stl`](stl/front-cover.stl): AirGradient's Upper Case with its walls run straight up to the seam, so all its vents are in it; clips and channels for every module, and a USB-C opening in the bottom wall | 129.6 × 57.6 × 19.5 mm | Front face on the bed, clips up, no supports |
 | Back case | [`stl/back-case.stl`](stl/back-case.stl): a flat 2 mm back with a 1.8 mm rim (3.8 mm deep, straight edges) and a straight 1.5 mm lip inside the rim that drops into the front cover to line the two up; the lip is notched around the four screw posts. One keyhole at the top with a closed pocket for the screw head, four countersunk M2 holes for the case screws | 129.6 × 57.6 × 6.9 mm (3.8 mm rim + the keyhole pocket) | Outer (flat) face on the bed, as exported |
+| Button slider | [`stl/button-slider.stl`](stl/button-slider.stl): presses the S2 Mini's button 0 from outside. It clips into two rails on the inside of the bottom wall; its knob comes out through a 3.25 × 2.5 mm slot next to the USB-C opening | 8.7 × 5.2 × 4.6 mm | As exported: knob down, plate flat. Support on the build plate under the plate. PETG is better than PLA for its snap tongues |
 | Assemblies | [`stl/assembly.stl`](stl/assembly.stl) (both parts with the modules), [`stl/assembly-open.stl`](stl/assembly-open.stl) (front cover with the modules), [`stl/sps30.stl`](stl/sps30.stl) (the SPS30 alone, in its place). GitHub shows STL files as a 3D model you can rotate and zoom; open one of these links there | | View only |
 
 All outer walls are 2 mm: the side, top and bottom walls, the front face and the flat back are thinned from the outside (AirGradient's are 2.6 to 2.8 mm), so the inside is unchanged and the enclosure is 129.6 × 57.6 × 23.3 mm. The front face keeps its 1 mm rounded edge. The carrier plate and the cable box of the first version are gone. Both parts are 72 mm shorter than AirGradient's (129.6 × 57.6 mm outside): three slabs, 40, 27 and 5 mm, are taken out of each where the walls have the same section on both sides of the cut, and the top piece moves down each time. The last one is cut after AirGradient's window, the standoffs and the old screw posts are removed and before anything is added, so no module, clip or the window moved. The top wall's inside sits about 7 mm above the highest clip (the OLED's), which leaves room for the dust trays. The second slab also takes out AirGradient's shallow recess band in the middle of the outside of the side walls. The front and back are screwed together with the DIY PRO's four M2 case screws, now from the flat back with countersunk heads.
@@ -73,6 +74,7 @@ The DIY PRO board's four standoffs are removed from the front cover. All four ca
 - **Keyhole:** for a pan-head wall screw with a head up to 8.5 mm and a shank up to 4 mm; the pocket behind it is 3.5 mm deep. With one keyhole the monitor can swing a little on its screw: a small foam pad at the bottom of the back stops it.
 - **Case screws:** M2, countersunk, 8–10 mm long, into the front cover's 1.35 mm pilot holes. AirGradient's own screws are pan-head; with those the heads stand 1–2 mm proud of the back.
 - **OLED:** the window and glass pocket are AirGradient's, made for the DIY PRO's 1.3" OLED, moved 14.65 mm sideways and 3.5 mm down with the OLED (`OLED_SHIFT`); the original window is filled flush with the front. Check that your module's PCB size matches the clips.
+- **Button 0:** the S2 Mini's button 0 (SPS30 side) is pressed along the bottom wall by the slider: push the knob toward the USB-C opening. Rest gap to the button's actuator 0.15 mm, travel 0.45 mm to the slot's end; the button's own spring returns it. Fit the slider before the S2 Mini and the SPS30: hold it with the knob in the slot and press it straight into the rails until both tongues click under the lips. To take it out, push the tongues' free ends (toward the USB-C opening) in with a small screwdriver. Drawings: [`docs/button-slider.pdf`](docs/button-slider.pdf). The USB-C slashes next to the slot and rails are cut back to keep 1.2 mm of wall around them.
 - **Not yet printed or fitted.**
 
 ## 3D viewer
@@ -86,12 +88,13 @@ The DIY PRO board's four standoffs are removed from the front cover. All four ca
 From the repository root, with Python 3, numpy, matplotlib and manifold3d (`pip install manifold3d`). `render_3d.py` also needs Pillow and Playwright with Chromium (`pip install playwright`, then `playwright install chromium`), and network access to load three.js:
 
 ```
-python3 hardware/modular/indoor/enclosure/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, assemblies
+python3 hardware/modular/indoor/enclosure/tools/build_indoor.py    # stl/front-cover.stl, back-case.stl, button-slider.stl, assemblies
 python3 hardware/modular/indoor/enclosure/tools/render_indoor.py   # docs/layout.png, back-case.png, vents.png, dust-tray.png, sps30-chambers.png
 python3 hardware/modular/indoor/enclosure/tools/drawings_pdf.py    # docs/drawings-A4.pdf (1:1, A4)
 python3 hardware/modular/indoor/enclosure/tools/export_viewer.py   # viewer/assembly.json
 python3 hardware/modular/indoor/enclosure/tools/export_editor.py   # viewer/editor.json (bare housing + modules for the layout editor)
 python3 hardware/modular/indoor/enclosure/tools/render_3d.py       # docs/assembly.png, screenshots of the 3D viewer
+python3 hardware/modular/indoor/enclosure/tools/slider_pdf.py      # docs/button-slider.pdf and .png
 ```
 
 Positions, clearances, opening sizes, the back's height and thickness, and the keyhole are named constants at the top of `build_indoor.py`.
