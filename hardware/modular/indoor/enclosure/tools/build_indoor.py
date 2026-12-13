@@ -637,6 +637,44 @@ def sps30_chambers():
     return ribs, slots
 
 
+# Outside edges: a 1 mm round fillet on the SPS30's two holes in the bottom wall (outer face x 64.8), and a
+# shallow bevel round the OLED window in the front face (outer face z -15.0): 1 mm wide on the face, 0.3 mm
+# deep, because the face there is only about 0.39 mm thick in front of the display's glass pocket, so the
+# see-through opening keeps its size.
+EDGE_FILLET = dict(r=1.0, steps=10, wall_out=64.8)
+OLED_BEVEL = dict(w=1.0, d=0.3, face=-15.0)
+
+
+def sps30_hole_fillets():
+    """Round 1 mm fillets on the outside edges of the SPS30's two holes (cuts)."""
+    f, c = EDGE_FILLET, SPS30_CHAMBER
+    rf, xo = f["r"], f["wall_out"]
+    out = []
+    for port, y0, y1, z0, z1 in sps30_holes():
+        r = c["r"]
+
+        def slab(d):
+            g = rf - np.sqrt(max(rf * rf - (rf - d) ** 2, 0.0))       # growth at depth d into the wall
+            return [m3.Manifold.cylinder(0.01, r + g, r + g, 32).rotate([0, 90, 0]).translate([xo - d - 0.01, y, z])
+                    for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)]
+
+        ds = [rf * i / f["steps"] for i in range(f["steps"] + 1)]
+        out += [m3.Manifold.batch_hull(slab(a) + slab(b)) for a, b in zip(ds, ds[1:])]
+        out.append(m3.Manifold.batch_hull([m.translate([0.6, 0, 0]) for m in slab(0.0)] + slab(0.0)))   # past the face
+    return out
+
+
+def oled_window_bevel(opening):
+    """Shallow bevel round the OLED window's outside edge (cut). opening: the window cut, already shifted."""
+    b = OLED_BEVEL
+    sec = opening.slice(b["face"] + 0.05)                          # the see-through outline at the face
+    outer = sec.offset(b["w"], m3.JoinType.Round, 2.0, 32)
+    top = sec.extrude(0.01).translate([0, 0, b["face"] + b["d"] - 0.01])
+    low = outer.extrude(0.01).translate([0, 0, b["face"] - 0.01])
+    past = outer.extrude(0.6).translate([0, 0, b["face"] - 0.6])
+    return m3.Manifold.batch_hull([top, low]) + past
+
+
 def cover_base():
     """AirGradient's Upper Case after the two slabs, its window, standoffs and moved posts removed,
     before the LIFT slab. Also returns the window's empty shape, to cut again at OLED_SHIFT."""
@@ -680,7 +718,8 @@ BARE = False        # True: front_cover() without the module clips, holders and 
 def front_cover_ag():
     """AirGradient's Upper Case: USB opening and extra vents in its walls, clips on the inside face."""
     cover, opening = cover_base()
-    cover = lift(cover) - opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0]) - usb_cut() - vent_cuts()
+    window = opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0])
+    cover = lift(cover) - window - oled_window_bevel(window) - usb_cut() - vent_cuts()
     cover = flatten_sides(cover)
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
@@ -788,6 +827,8 @@ def front_cover():
         x0 = TOP_IN + tr["gap"]
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
     ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
+    if not BARE:
+        ch_slots += sps30_hole_fillets()
     parts += ch_ribs
     cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
