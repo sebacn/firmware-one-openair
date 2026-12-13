@@ -55,8 +55,6 @@ WINDOW_AG = dict(x0=15.0, x1=52.0, y0=-119.2, y1=-81.0)        # AirGradient's w
 # The OLED and its window move (bottom edge in line with the S2 Mini's; it was centred on the longer
 # LOLIN32 and stays where it was): AirGradient's window is filled and cut again at this offset.
 OLED_SHIFT = (3.5, -14.65)                                       # (x, y), mm
-WINDOW_POCKET = dict(x0=23.5 + OLED_SHIFT[0], x1=47.5 + OLED_SHIFT[0],
-                     y0=-119.0 + OLED_SHIFT[1], y1=-81.5 + OLED_SHIFT[1])   # display glass recess in the front
 # The enclosure is made shorter: slabs are taken out of both parts where their cross-section is the
 # same on both sides of the cut, and the top piece moves down (+x) each time. First 40 mm between
 # x = -50 and x = -10, then 27 mm between x = -12 and x = 15 of the result (this one also takes out
@@ -124,14 +122,36 @@ MODULES = {
     # a snap clip at that top corner. The other top corner and its hole lie over the OLED.
     "MCU": dict(x0=27.8, x1=62.1, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True,
                 skip=[(-1, -1), (1, -1), (1, 1)]),
-    # optional 1.3" OLED: PCB on the front face, glass in the window pocket
-    # (wired without header pins: the S2 Mini lies over its back, 2.85 mm above the PCB)
-    # bottom edge in line with the S2 Mini's (x); along y where it was (centred on the old LOLIN32)
-    "OLED": dict(x0=17.5, x1=51.0, y0=-132.6, y1=-97.2, shelf=0.05, t=1.6, lips=True),
+    # optional 1.3" OLED (OLED_MODULE): glass in its pocket in the window, PCB 0.7 mm off the front face,
+    # placed so its viewing area is centred in the window. Wired without header pins: the S2 Mini lies
+    # over its back, 2.4 mm above the PCB
+    "OLED": dict(x0=17.74, x1=51.24, y0=-132.43, y1=-97.03, shelf=0.7, t=1.0, lips=True),   # see OLED_MODULE
 }
 MCU_USB = dict(y=-93.05, w=9.0, h=3.3, over=0.6)         # USB-C receptacle on top, centred on the board's end (x1)
 # 0 and RST: side-actuated buttons on top at both USB-C-end corners, about 0.8-5.8 mm from that end,
 # body 2.6 mm in from the edge, actuator 1.6 mm out past it (from photos of the board)
+# 1.3" I2C OLED, SH1106 or SSD1306, 128 x 64 (vendor drawing WP013xL102B-01A). PCB 33.5 (x) x 35.4 (y) x 1.0
+# with 4 holes d3.1 2.5 mm from the edges, 4 pins (VSS VDD SCK SDA, 2.54 pitch, centred) 2.1 mm from one long
+# edge (here x1, toward the bottom wall), and a 14 x 4 mm notch in the other where the panel's flex wraps round.
+# Glass 23.0 x 34.5 x 1.5, centred across, 5.25 mm from the pin edge; viewing area 16.70 x 31.42, 6.35 mm from
+# it. Glass and PCB are 0.8 mm apart (foam tape): 3.3 mm from the glass front to the PCB back.
+# The viewing area is centred in the window (centre x 36.54, y -114.73; window 17.0 x 31.5), which places the
+# PCB in MODULES. The glass lies in a pocket (OLED_POCKET, glass + 0.3 mm) on the window's 0.4 mm front skin,
+# so the PCB front stands 0.7 mm off the inside face, on the clips' corner shelves.
+OLED_MODULE = dict(t=1.0, glass=(23.0, 34.5), glass_t=1.5, foam=0.8, glass_from_pins=5.25,
+                   va=(16.70, 31.42), va_from_pins=6.35, pins=dict(n=4, pitch=2.54, edge=2.10),
+                   holes=dict(d=3.1, edge=2.5), notch=(14.0, 4.0), window_c=(36.54, -114.73))
+OLED_POCKET = dict(floor=-14.6, clr=0.3)        # floor: the window's front skin (outer face at -15.0)
+
+
+def oled_glass_box():
+    """(x0, x1, y0, y1) of the OLED's glass."""
+    v, o = MODULES["OLED"], OLED_MODULE
+    yc = (v["y0"] + v["y1"]) / 2
+    x1 = v["x1"] - o["glass_from_pins"]
+    return x1 - o["glass"][0], x1, yc - o["glass"][1] / 2, yc + o["glass"][1] / 2
+
+
 MCU_BUTTONS = dict(x=(0.8, 5.8), inset=2.6, out=1.6, h=1.8)
 MCU_SIDE_CLIPS = dict(from_end=(6.5, 10.0))              # one snap clip on each long edge, clear of the buttons
 # Mounting holes: two Ø2.0, 2.5 mm in from the long edges (20.4 mm apart), about 3 mm from the antenna end.
@@ -804,6 +824,11 @@ def front_cover_ag():
     cover, opening = cover_base()
     window = opening.translate([OLED_SHIFT[0], OLED_SHIFT[1], 0.0])
     cover = lift(cover) - window - oled_window_bevel(window) - usb_cut() - vent_cuts()
+    # AirGradient's glass pocket and PCB recess are for their module: fill them and cut a pocket for this one
+    p = OLED_POCKET
+    gx0, gx1, gy0, gy1 = oled_glass_box()
+    cover = cover + box(18.0, 56.0, -134.0, -95.5, p["floor"], FACE)
+    cover = cover - box(gx0 - p["clr"], gx1 + p["clr"], gy0 - p["clr"], gy1 + p["clr"], p["floor"], FACE + 0.05)
     cover = flatten_sides(cover)
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
@@ -1032,10 +1057,20 @@ def module_outlines():
         if name == "SPS30":
             body = list(sps30_model().values())
         if name == "OLED":
-            p = WINDOW_POCKET
-            yc = (p["y0"] + p["y1"]) / 2
-            body = [box(v["x0"], v["x1"], v["y0"], v["y1"], z + 0.05, z + v["t"]),
-                    box(p["x0"] + 0.5, p["x1"] - 0.5, yc - 17.25, yc + 17.25, -14.5, FACE - 0.05)]   # glass
+            o, fl = OLED_MODULE, OLED_POCKET["floor"]
+            yc = (v["y0"] + v["y1"]) / 2
+            pcb = box(v["x0"], v["x1"], v["y0"], v["y1"], z, z + v["t"])
+            nw, nd = o["notch"]
+            cut = [box(v["x0"] - 0.1, v["x0"] + nd, yc - nw / 2, yc + nw / 2, z - 0.1, z + v["t"] + 0.1)]
+            h = o["holes"]
+            cut += [m3.Manifold.cylinder(v["t"] + 0.2, h["d"] / 2, h["d"] / 2, 24).translate([hx, hy, z - 0.1])
+                    for hx in (v["x0"] + h["edge"], v["x1"] - h["edge"]) for hy in (v["y0"] + h["edge"], v["y1"] - h["edge"])]
+            pcb = pcb - m3.Manifold.batch_boolean(cut, m3.OpType.Add)
+            pn = o["pins"]
+            px = v["x1"] - pn["edge"]
+            pins = [box(px - 0.32, px + 0.32, yc + (i - (pn["n"] - 1) / 2) * pn["pitch"] - 0.32,
+                        yc + (i - (pn["n"] - 1) / 2) * pn["pitch"] + 0.32, z + v["t"], z + v["t"] + 1.0) for i in range(pn["n"])]
+            body = [pcb, box(*oled_glass_box(), fl, fl + o["glass_t"])] + pins                 # glass on the pocket floor
         shape = m3.Manifold.batch_boolean(body, m3.OpType.Add)
         if name == "MCU":                                                                     # mounting holes
             h = MCU_HOLES

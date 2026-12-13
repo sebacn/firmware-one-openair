@@ -88,9 +88,11 @@ def main():
             cz = -v["x1"] + 7.0
         ax.text(cx, cz, f"{NAMES.get(name, name)}{sep}{w:.1f} × {h:.1f}", ha="center", va="center", fontsize=10,
                 color="white", weight="bold")
-    p = bi.WINDOW_POCKET
+    gx0, gx1, gy0, gy1 = bi.oled_glass_box()
+    c = bi.OLED_POCKET["clr"]
+    p = dict(x0=gx0 - c, x1=gx1 + c, y0=gy0 - c, y1=gy1 + c)
     ax.add_patch(Rectangle((p["y0"], -p["x1"]), p["y1"] - p["y0"], p["x1"] - p["x0"], fc="none", ec="k", ls="--"))
-    ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "front window", ha="center", va="top", fontsize=8)
+    ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "OLED glass pocket", ha="center", va="top", fontsize=8)
     u = bi.USB_CUT
     ax.add_patch(Rectangle((u["y0"], -64.8), u["y1"] - u["y0"], 2.0, fc="red", ec="red"))
     ax.text(u["y1"] + 1.0, -65.6, "USB-C opening", ha="left", va="center", color="red", fontsize=9)
