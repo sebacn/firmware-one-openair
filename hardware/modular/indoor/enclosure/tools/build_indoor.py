@@ -829,6 +829,10 @@ def front_cover_ag():
     gx0, gx1, gy0, gy1 = oled_glass_box()
     cover = cover + box(18.0, 56.0, -134.0, -95.5, p["floor"], FACE)
     cover = cover - box(gx0 - p["clr"], gx1 + p["clr"], gy0 - p["clr"], gy1 + p["clr"], p["floor"], FACE + 0.05)
+    # the fill's face and the pocket's floor meet at the floor height and leave a zero-thickness skin over
+    # the window: cut the window's see-through outline through it again
+    see = window.slice(p["floor"] - 0.02)
+    cover = cover - m3.Manifold.extrude(see, 0.6).translate([0, 0, p["floor"] - 0.1])
     cover = flatten_sides(cover)
     # new posts for those screws
     for nx, ny in MOVED_SCREWS.values():
@@ -1106,6 +1110,12 @@ def main():
     for name, man in (("front cover", cover), ("back case", back)):
         print(f"{name}: {man.num_tri()} triangles, genus {man.genus()}, volume {man.volume() / 1000:.2f} cm3, "
               f"status {man.status().name}")
+    # the OLED window must be open: no faces (not even a zero-thickness skin) inside its viewing area
+    o, v = OLED_MODULE, MODULES["OLED"]
+    vx1, vyc = v["x1"] - o["va_from_pins"], (v["y0"] + v["y1"]) / 2
+    cen = tris_of(cover).mean(1)
+    inside = (abs(cen[:, 0] - (vx1 - o["va"][0] / 2)) < o["va"][0] / 2 - 0.5) & (abs(cen[:, 1] - vyc) < o["va"][1] / 2 - 0.5)
+    assert not inside.any(), f"OLED window closed: {inside.sum()} faces across it"
     cover_t, back_t = tris_of(cover), tris_of(back)
     mods = module_outlines()
 
