@@ -638,11 +638,11 @@ def sps30_chambers():
 
 
 # Outside edges: a 1 mm round fillet on the SPS30's two holes in the bottom wall (outer face x 64.8), and a
-# shallow bevel round the OLED window in the front face (outer face z -15.0): 1 mm wide on the face, 0.3 mm
-# deep, because the face there is only about 0.39 mm thick in front of the display's glass pocket, so the
-# see-through opening keeps its size.
+# 0.3 x 0.3 mm 45-degree chamfer round the OLED window in the front face (outer face z -15.0). The face there
+# is only about 0.39 mm thick in front of the display's glass pocket, so the see-through opening keeps its
+# size; and as the cover prints face down, a 45-degree chamfer's second layer overhangs only about 0.2 mm.
 EDGE_FILLET = dict(r=1.0, steps=10, wall_out=64.8)
-OLED_BEVEL = dict(w=1.0, d=0.3, face=-15.0)
+OLED_BEVEL = dict(w=0.3, d=0.3, face=-15.0)
 
 
 def sps30_hole_fillets():
@@ -665,7 +665,7 @@ def sps30_hole_fillets():
 
 
 def oled_window_bevel(opening):
-    """Shallow bevel round the OLED window's outside edge (cut). opening: the window cut, already shifted."""
+    """45-degree chamfer round the OLED window's outside edge (cut). opening: the window cut, already shifted."""
     b = OLED_BEVEL
     sec = opening.slice(b["face"] + 0.05)                          # the see-through outline at the face
     outer = sec.offset(b["w"], m3.JoinType.Round, 2.0, 32)
