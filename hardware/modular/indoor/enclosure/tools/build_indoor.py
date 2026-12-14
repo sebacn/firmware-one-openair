@@ -106,7 +106,7 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 # with double-sided tape or a dab of glue instead (the clips' snap lips made fitting and removing hard).
 NO_SNAP = {"OLED", "MCU", "SPS30"}
 # ... and to make up for the lips, their corner guides stand 2 mm higher than the board's top (toward the
-# back case); their shelves and the S2 Mini's side guides and peg stay as they are
+# back case), and so do the S2 Mini's side guides; their shelves and the S2 Mini's peg stay as they are
 GUIDE_RISE = {"OLED": 2.0, "MCU": 2.0, "SPS30": 2.0}
 
 MODULES = {
@@ -356,7 +356,7 @@ def mcu_holders():
     v, base = MODULES["MCU"], FACE
     snap = "MCU" not in NO_SNAP
     xa, xb = v["x1"] - MCU_SIDE_CLIPS["from_end"][1], v["x1"] - MCU_SIDE_CLIPS["from_end"][0]
-    top = v["shelf"] + v["t"] + (1.0 if snap else 0.0)
+    top = v["shelf"] + v["t"] + (1.0 if snap else GUIDE_RISE.get("MCU", 0.0))     # no lip: 2 mm above the board
     out = []
     for sy, yc in ((-1, v["y0"] - CLR), (1, v["y1"] + CLR)):
         out.append(box(xa, xb, *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + top))         # arm
