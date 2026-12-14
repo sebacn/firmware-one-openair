@@ -31,7 +31,7 @@ Layout (x down / y across, as seen from the back with the back case off):
     SHT45     upright against the other side wall, sensor toward it, held and vented like the SCD41
     S2 Mini   WEMOS LOLIN S2 Mini (D1 mini size, 34.3 x 25.4), flat, 4.1 mm up, upright with its
               USB-C socket right at the bottom wall (the cable plugs straight in from below)
-    OLED      optional 1.3" module in the front window, held by four clips
+    OLED      optional 1.3" module in the front window, located by four corner guides (taped)
 """
 from __future__ import annotations
 
@@ -102,6 +102,9 @@ WALL = 2.8                    # wall thickness, front cover and back rim
 SEAM_LIP = dict(h=1.5, t=1.2, gap=0.2)    # back case lip: height below SEAM, thickness, gap to the wall
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
+# Modules whose holders keep their locating corners, shelves and peg but have no snap lips: they are held
+# with double-sided tape or a dab of glue instead (the clips' snap lips made fitting and removing hard).
+NO_SNAP = {"OLED", "MCU", "SPS30"}
 
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
@@ -109,7 +112,9 @@ MODULES = {
     # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), base on the front face, lid (label side) toward the
     # back case (SPS30_LID); its opening face
     # rests against the chamber ribs on the bottom wall
-    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end"),
+    # short: its corner guide at the x0 / y1 corner is 3 mm shorter along its far face, clear of the JST
+    # ZHR-5 socket there (y -45.4..-35.0) and the plug in it
+    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end", short={(-1, 1): 3.0}),
     # the SGP41 stands flat against the bottom wall (WALL_BOARDS), the SHT45 and SCD41 against the side walls
     # (SIDE_BOARDS), not on the front face
     # WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini form factor): 34.3 x 25.4 mm, 1.0 mm PCB, USB-C on one short
@@ -117,9 +122,9 @@ MODULES = {
     # face of its USB-C socket 0.1 mm from the bottom wall's inside face (the socket stands 0.6 mm past the
     # board's end, so the board ends 0.7 mm from the wall); the cable plugs straight in through the opening; 4.1 mm up
     # so it clears the OLED clip under its corner. The 0 and RST buttons sit at both USB-C-end corners and
-    # stick out past the long edges, so there are no clips there: one snap clip on each long edge 6.5-10 mm
+    # stick out past the long edges, so there are no clips there: one guide on each long edge 6.5-10 mm
     # from the USB-C end (MCU_SIDE_CLIPS), a peg through the mounting hole on the SPS30 side (MCU_PEG) and
-    # a snap clip at that top corner. The other top corner and its hole lie over the OLED.
+    # a corner guide at that top corner (no snap lips: NO_SNAP). The other top corner and its hole lie over the OLED.
     "MCU": dict(x0=27.8, x1=62.1, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True,
                 skip=[(-1, -1), (1, -1), (1, 1)]),
     # optional 1.3" OLED (OLED_MODULE): glass in its pocket in the window, PCB 0.7 mm off the front face,
@@ -142,6 +147,9 @@ OLED_MODULE = dict(t=1.0, glass=(23.0, 34.5), glass_t=1.5, foam=0.8, glass_from_
                    va=(16.70, 31.42), va_from_pins=6.35, pins=dict(n=4, pitch=2.54, edge=2.10),
                    holes=dict(d=3.1, edge=2.5), notch=(14.0, 4.0), window_c=(36.54, -114.73))
 OLED_POCKET = dict(floor=-14.6, clr=0.3)        # floor: the window's front skin (outer face at -15.0)
+# room for the panel's flex beside the glass, toward the top wall (x0), at the pocket's depth: the pocket
+# made 2 mm longer across its whole width, and a 16 mm wide bay in its middle 6 mm past its edge
+OLED_FLEX_ROOM = dict(strip=2.0, bay_w=16.0, bay=6.0)
 
 
 def oled_glass_box():
@@ -291,8 +299,10 @@ def rounded_rect(x0, x1, y0, y1, r):
 
 
 # ---------------------------------------------------------------- parts
-def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=()):
-    """Corner clips for a board or body standing on the face at z = base."""
+def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), snap=True, short=None):
+    """Corner clips for a board or body standing on the face at z = base. snap=False: locating corners
+    (and shelves) only, as high as the board, with no snap lips. short: {(sx, sy): mm} shortens that corner's
+    arm along the board's x end face (the one running along y)."""
     out = []
     x0, x1, y0, y1 = x0 - CLR, x1 + CLR, y0 - CLR, y1 + CLR
     top = shelf + t + (1.0 if lips else 0.0)
@@ -304,18 +314,19 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=()):
                 continue                      # no corner clips at this end
             if (sx, sy) in skip:
                 continue
-            lip = lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1) \
-                or (lips == "y0-end" and sy == -1)
+            lip = snap and (lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1)
+                            or (lips == "y1-end" and sy == 1) or (lips == "y0-end" and sy == -1))
             ht = top if lip else shelf + t
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
+            yo_x = yc - sy * (ARM_L - (short or {}).get((sx, sy), 0.0))
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
-            out.append(box(*sorted((xc, xc + sx * ARM_T)), *sorted((yc + sy * ARM_T, yo)), base - 0.4, base + ht))
+            out.append(box(*sorted((xc, xc + sx * ARM_T)), *sorted((yc + sy * ARM_T, yo_x)), base - 0.4, base + ht))
             if shelf >= 0.5:
                 out.append(box(*sorted((xc, xc - sx * 3.0)), *sorted((yc, yc - sy * 3.0)), base - 0.4, base + shelf))
             if lip:
                 lz0 = base + shelf + t + 0.15
                 out.append(box(*sorted((xc, xo)), *sorted((yc, yc - sy * LIP)), lz0, base + ht))
-                out.append(box(*sorted((xc, xc - sx * LIP)), *sorted((yc, yo)), lz0, base + ht))
+                out.append(box(*sorted((xc, xc - sx * LIP)), *sorted((yc, yo_x)), lz0, base + ht))
     return out
 
 
@@ -336,15 +347,18 @@ def lift(man):
 
 
 def mcu_holders():
-    """S2 Mini: a snap clip on each long edge clear of the buttons, and a peg through its SPS30-side hole."""
+    """S2 Mini: a clip on each long edge clear of the buttons (a snap clip unless "MCU" is in NO_SNAP), and
+    a peg through its SPS30-side hole."""
     v, base = MODULES["MCU"], FACE
+    snap = "MCU" not in NO_SNAP
     xa, xb = v["x1"] - MCU_SIDE_CLIPS["from_end"][1], v["x1"] - MCU_SIDE_CLIPS["from_end"][0]
-    top = v["shelf"] + v["t"] + 1.0
+    top = v["shelf"] + v["t"] + (1.0 if snap else 0.0)
     out = []
     for sy, yc in ((-1, v["y0"] - CLR), (1, v["y1"] + CLR)):
         out.append(box(xa, xb, *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + top))         # arm
         out.append(box(xa, xb, *sorted((yc, yc - sy * 3.0)), base - 0.4, base + v["shelf"]))     # shelf under the edge
-        out.append(box(xa, xb, *sorted((yc, yc - sy * LIP)), base + v["shelf"] + v["t"] + 0.15, base + top))   # snap lip
+        if snap:
+            out.append(box(xa, xb, *sorted((yc, yc - sy * LIP)), base + v["shelf"] + v["t"] + 0.15, base + top))   # snap lip
     h, g = MCU_HOLES, MCU_PEG
     px, py = v["x0"] + h["end"], v["y1"] - h["edge"]
     out.append(m3.Manifold.cylinder(v["shelf"] + 0.4, g["pad"] / 2, g["pad"] / 2, 32).translate([px, py, base - 0.4]))
@@ -543,69 +557,72 @@ USB_SLASHES = dict(w=2.0, pitch=4.5, phase=3.0, min_len=2.0,
                           (-85.35, -74.3, -10.5, 2.8)])         # right of it
 
 
-# Button-0 slider: the S2 Mini's button 0 is side-pressed (along the bottom wall), at its USB-C-end corner on
-# the SPS30 side. A separately printed slider sits on the inside of the bottom wall in two rails; its knob
-# comes out through a slot, its finger rests 0.15 mm from the button's actuator. Sliding the knob 0.45 mm
-# toward the USB-C opening presses the button (the slot's end stops it there); 0.8 mm back the other way.
-# Both long edges of its plate are snap tongues (free at the -y end) that click under the rails' lips
-# (0.35 mm overlap, 45-degree lead-ins): it is pushed straight in from inside, before the S2 Mini and SPS30.
-SLIDER = dict(plate=dict(x=(61.55, 62.6), y=(-79.2, -74.6), z=(-9.6, -4.4)),
-              finger=dict(x=(57.6, 61.55), y=(-78.6, -77.0), z=(-7.8, -6.2)),
-              knob=dict(x=(62.6, 66.3), y=(-77.6, -75.6), z=(-7.9, -5.9), ridges=(-77.1, -76.6, -76.1)),
-              slits=((-8.8, -8.3), (-5.7, -5.2)), tongue_y=(-79.2, -75.0),
-              slot=dict(y=(-78.05, -74.8), z=(-8.15, -5.65), r=0.5),
-              rail_y=(-79.4, -74.4), rail_x=(60.5, 62.8), lip_x=(60.5, 61.35),
-              rail_a=dict(z=(-4.25, -3.2), lip_z=(-4.75, -4.25)),       # seam side
-              rail_b=dict(z=(-10.8, -9.95), lip_z=(-9.95, -9.25)),      # front-face side
-              slash_clear=1.2)                                           # wall kept round the slot and rails
+# Button-0 plunger: the S2 Mini's button 0 is side-pressed (along the bottom wall), at its USB-C-end corner on
+# the SPS30 side. A separately printed plunger, a 5 x 5 mm stem centred on the button's actuator (z -7.0),
+# goes through a hole in the bottom wall beside the button. Pushed in, a 45-degree wedge on its S2 Mini side
+# meets the actuator's corner and presses it sideways: the first 0.3 mm of travel takes up the 0.15 mm gap,
+# the next 0.4 mm presses the button. Its end stands 0.7 mm out of the wall at rest, so pushed home it is
+# flush with the wall: a finger can't push it further. The button's own spring pushes the wedge back. Below
+# the ramp the wedge is a solid block (its left face can be filed to fit) down to the wall's inside face,
+# which it rests on: the plunger can't fall out. It slides on a floor with a ridge in a groove under the
+# stem (that takes the button's push back); a hook on the wall over the wedge block keeps it down.
+# Fitted before the S2 Mini, back case off: lower it onto the floor 2.7 mm short of the wall, then slide it
+# to the wall (the end goes out through the hole, the wedge block under the hook). Nothing at its inner end
+# is in the way, so it goes in straight.
+PLUNGER = dict(y=(-78.6, -73.6), z=(-9.5, -4.5), x_top=57.0, x_out=65.5, travel=0.7,     # out: 0.7 past the wall
+               wedge=dict(x_top=59.95, out=1.65, x_bot=62.6),       # out 1.65: 0.1 clear of the button's body
+               groove=dict(w=1.4, d=0.8), hole=dict(clr=0.2, r=0.4),
+               floor=dict(x=(57.2, 62.85), z=(-12.9, -9.7)),
+               ridge=dict(x=(57.2, 62.85), y=(-76.6, -75.6), z=(-9.75, -9.1)),
+               hook=dict(x=(60.6, 62.85), y=(-80.2, -78.6), z=(-4.3, -3.3)),   # on the wall, over the wedge block
+               slash_clear=1.2)                                       # wall kept round the hole and the floor
 
 
-def slider_keepout():
-    """(y0, y1, z0, z1) areas of the bottom wall the USB-C slashes keep clear of: the slot and the rails' roots."""
-    g = SLIDER
-    return [(*g["slot"]["y"], *g["slot"]["z"]), (*g["rail_y"], *g["rail_a"]["z"]), (*g["rail_y"], *g["rail_b"]["z"])]
+def plunger_keepout():
+    """(y0, y1, z0, z1) areas of the bottom wall the USB-C slashes keep clear of: the hole and the roots of the
+    floor and the hook."""
+    g, c = PLUNGER, PLUNGER["hole"]["clr"]
+    return [(g["y"][0] - c, g["y"][1] + c, g["z"][0] - c, g["z"][1] + c), (*g["y"], *g["floor"]["z"]),
+            (*g["hook"]["y"], *g["hook"]["z"])]
 
 
 def _slash_clear(y, z, r):
-    for y0, y1, z0, z1 in slider_keepout():
-        if np.hypot(max(y0 - y, 0, y - y1), max(z0 - z, 0, z - z1)) < r + SLIDER["slash_clear"]:
+    for y0, y1, z0, z1 in plunger_keepout():
+        if np.hypot(max(y0 - y, 0, y - y1), max(z0 - z, 0, z - z1)) < r + PLUNGER["slash_clear"]:
             return False
     return True
 
 
-def slider_rails():
-    """The two rails on the inside of the bottom wall; each lip has a 45-degree lead-in on its plate side."""
-    g = SLIDER
-    x0, x1 = g["lip_x"]
-    ry = g["rail_y"]
-    a, b = g["rail_a"], g["rail_b"]
-    za0, za1 = a["lip_z"]                    # seam side: the plate's edge meets the lip's lower (z0) face
-    lip_a = m3.Manifold.batch_hull([box(x0 + (za1 - za0) * 0.9, x1, *ry, za0, za0 + 0.01), box(x0, x1, *ry, za1 - 0.01, za1)])
-    zb0, zb1 = b["lip_z"]                    # front-face side: it meets the lip's upper (z1) face
-    lip_b = m3.Manifold.batch_hull([box(x0 + (zb1 - zb0) * 0.9, x1, *ry, zb1 - 0.01, zb1), box(x0, x1, *ry, zb0, zb0 + 0.01)])
-    return [box(*g["rail_x"], *ry, *a["z"]), lip_a, box(*g["rail_x"], *ry, *b["z"]), lip_b]
+def plunger_guides():
+    """Floor with its ridge, and the hook over the wedge block (added to the cover)."""
+    g = PLUNGER
+    f, rd, hk = g["floor"], g["ridge"], g["hook"]
+    return [box(*f["x"], *g["y"], *f["z"]), box(*rd["x"], *rd["y"], *rd["z"]), box(*hk["x"], *hk["y"], *hk["z"])]
 
 
-def slider_slot_cut():
-    s = SLIDER["slot"]
-    (y0, y1), (z0, z1), r = s["y"], s["z"], s["r"]
-    x0, x1 = 61.8, 66.0
-    parts = [box(x0, x1, y0 + r, y1 - r, z0, z1), box(x0, x1, y0, y1, z0 + r, z1 - r)]
-    parts += [m3.Manifold.cylinder(x1 - x0, r, r, 24).rotate([0, 90, 0]).translate([x0, yc, zc])
-              for yc in (y0 + r, y1 - r) for zc in (z0 + r, z1 - r)]
-    return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
+def plunger_hole_rect():
+    """(y0, y1, z0, z1, r) of the plunger's hole in the bottom wall."""
+    g, h = PLUNGER, PLUNGER["hole"]
+    return g["y"][0] - h["clr"], g["y"][1] + h["clr"], g["z"][0] - h["clr"], g["z"][1] + h["clr"], h["r"]
 
 
-def slider_part():
-    """The slider in its place (pushed in, at rest)."""
-    g = SLIDER
-    p, f, k = g["plate"], g["finger"], g["knob"]
-    body = box(*p["x"], *p["y"], *p["z"])
-    for zs in g["slits"]:
-        body = body - box(p["x"][0] - 0.1, p["x"][1] + 0.1, g["tongue_y"][0] - 0.1, g["tongue_y"][1], *zs)
-    knob = box(*k["x"], *k["y"], *k["z"]) - m3.Manifold.batch_boolean(
-        [box(k["x"][1] - 0.4, k["x"][1] + 0.1, yy - 0.2, yy + 0.2, k["z"][0] - 0.1, k["z"][1] + 0.1) for yy in k["ridges"]], m3.OpType.Add)
-    return body + box(*f["x"], *f["y"], *f["z"]) + knob
+def plunger_hole_cut():
+    y0, y1, z0, z1, r = plunger_hole_rect()
+    return m3.Manifold.batch_hull([m3.Manifold.cylinder(4.5, r, r, 20).rotate([0, 90, 0]).translate([61.5, y, z])
+                                   for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)])
+
+
+def plunger_part(t=0.0):
+    """The plunger in its place, pushed in by t mm (0: at rest, on the wall)."""
+    g, w, gr = PLUNGER, PLUNGER["wedge"], PLUNGER["groove"]
+    (y0, y1), (z0, z1) = g["y"], g["z"]
+    yc = (y0 + y1) / 2
+    stem = box(g["x_top"], g["x_out"], y0, y1, z0, z1) - box(g["x_top"] - 0.1, g["x_out"] + 0.1, yc - gr["w"] / 2,
+                                                            yc + gr["w"] / 2, z0 - 0.1, z0 + gr["d"])
+    xt, o = w["x_top"], w["out"]
+    wedge = m3.CrossSection([[(xt, y0 + 0.01), (xt + o, y0 - o), (w["x_bot"], y0 - o), (w["x_bot"], y0 + 0.01)]]) \
+        .extrude(z1 - z0).translate([0, 0, z0])
+    return (stem + wedge).translate([-t, 0, 0])
 
 
 def usb_slash_segments():
@@ -642,8 +659,8 @@ def usb_slash_segments():
                 continue
             kept.append(run)
         segs += [[tuple(map(float, p)) for p in seg] for _, seg in kept]
-    # cut each slash back where it would come closer than SLIDER["slash_clear"] to the button slider's slot
-    # or rails; keep the pieces at least min_len long
+    # cut each slash back where it would come closer than PLUNGER["slash_clear"] to the button plunger's hole
+    # or floor; keep the pieces at least min_len long
     out = []
     for (ya, za), (yb, zb) in segs:
         ts = np.linspace(0.0, 1.0, 400)
@@ -729,6 +746,7 @@ def sps30_chambers():
     cy0, cy1 = sorted((sps30_y(f["d"][0] - 0.3), sps30_y(f["d"][1] + 0.3)))
     cz0, cz1 = sorted((sps30_z(-0.3), sps30_z(f["depth"] + 0.3)))
     slots.append(box(v["x1"] - 0.1, v["x1"] + f["proud"] + 0.3, cy0, cy1, cz0, cz1))
+    slots.append(sps30_clip_vent())
     # AirGradient's wall leans in slightly toward the front face (62.62 at the bottom, 62.8 higher up): a
     # flat seat, 62.8 from the front face up past its back, so the whole face lies on the wall
     z0 = FACE + v["shelf"]
@@ -747,6 +765,27 @@ def sps30_chambers():
 # size; and as the cover prints face down, a 45-degree chamfer's second layer overhangs only about 0.2 mm.
 EDGE_FILLET = dict(r=1.0, steps=10, wall_out=64.8)
 OLED_BEVEL = dict(w=0.3, d=0.3, face=-15.0)
+
+
+# The pocket for the SPS30's fixation clip also goes right through the bottom wall as a third vent, at the
+# pocket's size (10.6 x 1.8 mm) with R0.5 corners. The SPS30's body covers it on the inside, so it vents
+# the case, not the sensor.
+SPS30_CLIP_VENT = dict(r=0.5)
+
+
+def sps30_clip_vent_rect():
+    """(y0, y1, z0, z1) of the third vent: the fixation clip's pocket."""
+    f = SPS30_FIX_CLIP
+    cy0, cy1 = sorted((sps30_y(f["d"][0] - 0.3), sps30_y(f["d"][1] + 0.3)))
+    cz0, cz1 = sorted((sps30_z(-0.3), sps30_z(f["depth"] + 0.3)))
+    return cy0, cy1, cz0, cz1
+
+
+def sps30_clip_vent():
+    y0, y1, z0, z1 = sps30_clip_vent_rect()
+    r = SPS30_CLIP_VENT["r"]
+    return m3.Manifold.batch_hull([m3.Manifold.cylinder(4.7, r, r, 24).rotate([0, 90, 0]).translate([62.3, y, z])
+                                   for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)])
 
 
 def sps30_hole_fillets():
@@ -829,6 +868,9 @@ def front_cover_ag():
     gx0, gx1, gy0, gy1 = oled_glass_box()
     cover = cover + box(18.0, 56.0, -134.0, -95.5, p["floor"], FACE)
     cover = cover - box(gx0 - p["clr"], gx1 + p["clr"], gy0 - p["clr"], gy1 + p["clr"], p["floor"], FACE + 0.05)
+    fr, px0, gyc = OLED_FLEX_ROOM, gx0 - p["clr"], (gy0 + gy1) / 2
+    cover = cover - box(px0 - fr["strip"], px0 + 0.1, gy0 - p["clr"], gy1 + p["clr"], p["floor"], FACE + 0.05)
+    cover = cover - box(px0 - fr["bay"], px0 + 0.1, gyc - fr["bay_w"] / 2, gyc + fr["bay_w"] / 2, p["floor"], FACE + 0.05)
     # the fill's face and the pocket's floor meet at the floor height and leave a zero-thickness skin over
     # the window: cut the window's see-through outline through it again
     see = window.slice(p["floor"] - 0.02)
@@ -844,8 +886,9 @@ def front_cover_ag():
     if BARE:                                    # the shell only, for the module layout editor
         return cover
     parts = [cover] + wall_board_holders() + side_board_holders() + mcu_holders()
-    for v in MODULES.values():
-        parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()))
+    for name, v in MODULES.items():
+        parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()),
+                       snap=name not in NO_SNAP, short=v.get("short"))
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
@@ -941,8 +984,8 @@ def front_cover():
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
     ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
     if not BARE:
-        ch_slots += sps30_hole_fillets() + [slider_slot_cut()]
-        ch_ribs = ch_ribs + slider_rails()
+        ch_slots += sps30_hole_fillets() + [plunger_hole_cut()]
+        ch_ribs = ch_ribs + plunger_guides()
     parts += ch_ribs
     cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
@@ -1129,16 +1172,15 @@ def main():
     save_stl(OUT / "back-case.stl", bk, "Indoor back case, from AirGradient DIY PRO Lower Case")
     sps = np.vstack([tris_of(m) for m in sps30_model().values()])
     save_stl(OUT / "sps30.stl", sps, "Sensirion SPS30 after the datasheet outline, in its place in the enclosure")
-    slider_t = tris_of(slider_part())
-    # print orientation: plate flat, knob down on the plate (the tongues then bend along the layers); the
-    # plate needs support under it (Bambu Studio: supports on build plate only)
-    sp = np.stack([-slider_t[..., 2], slider_t[..., 1], -slider_t[..., 0]], -1)         # +x (knob) points down
+    plunger_t = tris_of(plunger_part())
+    # print orientation: lying on its 5 x 9 face with the wedge's profile flat on the bed, groove up
+    sp = plunger_t * np.array([-1.0, 1.0, -1.0])            # turned over about y: groove side up, no supports
     sp[..., 0] -= sp[..., 0].min(); sp[..., 1] -= sp[..., 1].min(); sp[..., 2] -= sp[..., 2].min()
-    save_stl(OUT / "button-slider.stl", sp, "Indoor enclosure button-0 slider, knob down (support under the plate)")
-    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, slider_t] + [t for _, t in mods]), "Modular indoor assembly")
-    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, slider_t] + [t for _, t in mods]),
+    save_stl(OUT / "button-plunger.stl", sp, "Indoor enclosure button-0 plunger, flat, groove up (no supports)")
+    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, plunger_t] + [t for _, t in mods]), "Modular indoor assembly")
+    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, plunger_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, back=back_t, mods=mods, slider=slider_t)
+    return dict(cover=cover_t, back=back_t, mods=mods, plunger=plunger_t)
 
 
 if __name__ == "__main__":
