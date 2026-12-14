@@ -859,6 +859,36 @@ def flatten_sides(cover):
     return cover - m3.Manifold.batch_boolean(trim, m3.OpType.Add) + m3.Manifold.batch_boolean(fill, m3.OpType.Add)
 
 
+# "Ag" (AirGradient) engraved in the front face, read from the front: DejaVu Sans Bold (it comes with
+# matplotlib), capital 14 mm high, 0.6 mm deep (1.4 mm of the 2 mm face left), centred in the plain part of
+# the face left of the OLED window (over the SPS30 and S2 Mini: no openings there). It prints face down,
+# so the letters are recesses in the first layers: no supports. Paint or a paint marker rubbed into them
+# and wiped off the face gives contrast.
+FRONT_MARK = dict(text="Ag", cap=14.0, depth=0.6, centre=(38.2, -59.0))   # centre: (x, y) of the text's box
+
+
+def front_mark_outline():
+    """The mark's outline as a CrossSection in the build frame's (x, y): read from the front, its right is
+    -y and its up is -x."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextPath
+    fm = FRONT_MARK
+    fp = FontProperties(family="DejaVu Sans", weight="bold")
+    cap = TextPath((0, 0), "H", size=100, prop=fp).get_extents().height
+    path = TextPath((0, 0), fm["text"], size=100.0 * fm["cap"] / cap, prop=fp)
+    polys = [np.asarray(p) for p in path.to_polygons() if len(p) >= 3]
+    lo, hi = np.min([p.min(0) for p in polys], 0), np.max([p.max(0) for p in polys], 0)
+    uc, vc = (lo + hi) / 2
+    xc, yc = fm["centre"]
+    out = [[(xc - (v - vc), yc - (u - uc)) for u, v in p] for p in polys]
+    return m3.CrossSection(out, m3.FillRule.EvenOdd)
+
+
+def front_mark_cut():
+    fm = FRONT_MARK
+    return m3.Manifold.extrude(front_mark_outline(), fm["depth"] + 0.1).translate([0, 0, -15.1])
+
+
 BARE = False        # True: front_cover() without the module clips, holders and the SPS30 holes (editor shell)
 
 
@@ -991,7 +1021,8 @@ def front_cover():
         ch_slots += sps30_hole_fillets() + [plunger_hole_cut()]
         ch_ribs = ch_ribs + plunger_guides()
     parts += ch_ribs
-    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut()]
+    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
+                                                 front_mark_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
     return cover ^ outer_skin()
 
