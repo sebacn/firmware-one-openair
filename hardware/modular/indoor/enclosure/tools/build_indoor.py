@@ -105,6 +105,8 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 # Modules whose holders keep their locating corners, shelves and peg but have no snap lips: they are held
 # with double-sided tape or a dab of glue instead (the clips' snap lips made fitting and removing hard).
 NO_SNAP = {"OLED", "MCU", "SPS30"}
+# ... and to make up for the lips, their corner guides' arms are 2 mm longer (ARM_L 4.0 elsewhere)
+GUIDE_ARM = {"OLED": 6.0, "MCU": 6.0, "SPS30": 6.0}
 
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
@@ -112,9 +114,9 @@ MODULES = {
     # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), base on the front face, lid (label side) toward the
     # back case (SPS30_LID); its opening face
     # rests against the chamber ribs on the bottom wall
-    # short: its corner guide at the x0 / y1 corner is 3 mm shorter along its far face, clear of the JST
+    # short: its corner guide at the x0 / y1 corner is 1 mm long along its far face (6 - 5), clear of the JST
     # ZHR-5 socket there (y -45.4..-35.0) and the plug in it
-    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end", short={(-1, 1): 3.0}),
+    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end", short={(-1, 1): 5.0}),
     # the SGP41 stands flat against the bottom wall (WALL_BOARDS), the SHT45 and SCD41 against the side walls
     # (SIDE_BOARDS), not on the front face
     # WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini form factor): 34.3 x 25.4 mm, 1.0 mm PCB, USB-C on one short
@@ -299,10 +301,10 @@ def rounded_rect(x0, x1, y0, y1, r):
 
 
 # ---------------------------------------------------------------- parts
-def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), snap=True, short=None):
+def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), snap=True, short=None, arm=ARM_L):
     """Corner clips for a board or body standing on the face at z = base. snap=False: locating corners
     (and shelves) only, as high as the board, with no snap lips. short: {(sx, sy): mm} shortens that corner's
-    arm along the board's x end face (the one running along y)."""
+    arm along the board's x end face (the one running along y). arm: the arms' length."""
     out = []
     x0, x1, y0, y1 = x0 - CLR, x1 + CLR, y0 - CLR, y1 + CLR
     top = shelf + t + (1.0 if lips else 0.0)
@@ -317,8 +319,8 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), sna
             lip = snap and (lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1)
                             or (lips == "y1-end" and sy == 1) or (lips == "y0-end" and sy == -1))
             ht = top if lip else shelf + t
-            xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
-            yo_x = yc - sy * (ARM_L - (short or {}).get((sx, sy), 0.0))
+            xo, yo = xc - sx * arm, yc - sy * arm
+            yo_x = yc - sy * (arm - (short or {}).get((sx, sy), 0.0))
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
             out.append(box(*sorted((xc, xc + sx * ARM_T)), *sorted((yc + sy * ARM_T, yo_x)), base - 0.4, base + ht))
             if shelf >= 0.5:
@@ -888,7 +890,7 @@ def front_cover_ag():
     parts = [cover] + wall_board_holders() + side_board_holders() + mcu_holders()
     for name, v in MODULES.items():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()),
-                       snap=name not in NO_SNAP, short=v.get("short"))
+                       snap=name not in NO_SNAP, short=v.get("short"), arm=GUIDE_ARM.get(name, ARM_L))
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
