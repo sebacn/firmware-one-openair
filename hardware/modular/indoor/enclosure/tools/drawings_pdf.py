@@ -276,8 +276,8 @@ def bottom_holes():
             holes.append((k, y0, y1, bi.VENT_Z - bi.VENT_H / 2, bi.VENT_Z + bi.VENT_H / 2, "vent")); k += 1
     u = bi.USB_CUT
     holes.append((k, u["y0"], u["y1"], u["z0"], u["z1"], "USB-C")); k += 1
-    sl = bi.SLIDER["slot"]
-    holes.append((k, sl["y"][0], sl["y"][1], sl["z"][0], sl["z"][1], "button slot")); k += 1
+    y0, y1, z0, z1, _ = bi.plunger_hole_rect()
+    holes.append((k, y0, y1, z0, z1, "button plunger")); k += 1
     sy0, sz0, sy1, sz1 = bi.usb_slash_section().bounds()
     holes.append((k, sy0, sy1, sz0, sz1, "USB-C slashes")); k += 1
     gy0, gz0, gy1, gz1 = bi.sgp41_grille_section().bounds()
@@ -339,7 +339,7 @@ def bottom_wall_pdf():
             pg.ax.text(62, y, f"{l1 - l0:.1f}", fontsize=8)
             pg.ax.text(80, y, f"{z0 - Z0:.1f} – {z1 - Z0:.1f}", fontsize=8)
             pg.ax.text(116, y, f"{z1 - z0:.1f}", fontsize=8)
-        pg.note(155, 62, "SGP41 grille and USB-C slashes: overall size given. Grille: 16 round-ended slits 1.2 mm\nwide, centred on the sensor. Slashes: 11, 2 mm wide at 45 degrees, round ends.\nSPS30 holes: R1 corners, 1 mm outside fillet; USB-C opening: R1.5 corners;\nbutton slot: R0.5 corners (the knob of the button-0 slider).\n"
+        pg.note(155, 62, "SGP41 grille and USB-C slashes: overall size given. Grille: 16 round-ended slits 1.2 mm\nwide, centred on the sensor. Slashes: 11, 2 mm wide at 45 degrees, round ends.\nSPS30 holes: R1 corners, 1 mm outside fillet; USB-C opening: R1.5 corners;\nbutton plunger hole: R0.4 corners.\n"
                          "Left end: the side wall on the left seen from the room (SCD41 side).\n"
                          f"Wall 2.0 mm thick; enclosure {Y1 - Y0:.1f} × {ZB - Z0:.1f} mm here.\n\n"
                          "The two SPS30 holes match its outlet and inlets, 1 mm bigger. The SPS30 lies\n"

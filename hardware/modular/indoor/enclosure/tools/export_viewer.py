@@ -24,7 +24,7 @@ import build_indoor as bi  # noqa: E402
 
 OUT = bi.ENC / "viewer"
 COLORS = {"front": "#d8d2c4", "back": "#b8bec8", "sps30": "#7ab929",
-          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247", "slider": "#e0a030"}
+          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247", "plunger": "#e0a030"}
 
 
 def to_three(t):
@@ -48,7 +48,7 @@ def main():
             "OLED": ("oled", "Optional 1.3\" OLED in the front window (outline)")}
     items = [("front", "Front cover: AirGradient DIY PRO, with module clips and a USB opening", "front", r["cover"]),
              ("back", "Back case: AirGradient DIY PRO, hole closed, top keyhole only", "back", r["back"]),
-             ("slider", "Button-0 slider (separate print), in its rails on the bottom wall", "mods", r["slider"])]
+             ("plunger", "Button-0 plunger (separate print), through the bottom wall beside button 0", "mods", r["plunger"])]
     for name, t in r["mods"]:
         k, label = keys[name]
         if name == "SPS30":                    # the detailed model, one mesh per colour
