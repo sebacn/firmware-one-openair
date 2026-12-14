@@ -203,7 +203,7 @@ def main():
                 ax.add_patch(_Poly(poly, fc="white", ec="#534AB7", lw=1.0))
             for poly in bi.usb_slash_section().to_polygons():          # slashes round the USB-C opening
                 ax.add_patch(_Poly(poly, fc="white", ec="#3B6D11", lw=1.0))
-            y0, y1, z0, z1, r = bi.plunger_hole_rect()                     # button-0 plunger's hole
+            y0, y1, z0, z1, r = bi.door_slot_rect()                        # button-0 door's knob slot
             ax.add_patch(FancyBboxPatch((y0 + r, z0 + r), y1 - y0 - 2 * r, z1 - z0 - 2 * r, boxstyle=f"round,pad={r}",
                                         fc="white", ec="#b9770e", lw=1.2))
             ax.text((y0 + y1) / 2, z0 - 0.6, "button", color="#b9770e", ha="center", va="top", fontsize=7.5)
@@ -238,7 +238,7 @@ def main():
         ax.text(-147, top - 1.6, "back", fontsize=8)
         ax.set_xlim(-150, -14); ax.set_ylim(-17, top + 1); ax.set_aspect("equal"); ax.axis("off")
         ax.set_title(f"{name}: five 16 mm slots in each row (seam row black, second row red), all in the front cover" if wall < 0 else
-                     f"{name}: the SGP41 grille, the USB-C opening with its slashes, the button plunger's hole and the SPS30's three holes", fontsize=11)
+                     f"{name}: the SGP41 grille, the USB-C opening with its slashes, the button door's knob slot and the SPS30's three holes", fontsize=11)
     fig.tight_layout(); fig.savefig(DOCS / "vents.png", facecolor="white"); plt.close(fig)
     # Dust tray: section through a top vent pair
     yc = sum(bi.SEAM_SLOTS[0]) / 2
