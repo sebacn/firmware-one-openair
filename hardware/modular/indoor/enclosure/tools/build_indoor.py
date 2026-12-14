@@ -561,25 +561,29 @@ USB_SLASHES = dict(w=2.0, pitch=4.5, phase=3.0, min_len=2.0,
 # the SPS30 side. A separately printed plunger, a 5 x 5 mm stem centred on the button's actuator (z -7.0),
 # goes through a hole in the bottom wall beside the button. Pushed in, a 45-degree wedge on its S2 Mini side
 # meets the actuator's corner and presses it sideways: the first 0.3 mm of travel takes up the 0.15 mm gap,
-# the next 0.4 mm presses the button, and at 0.7 mm its inner end meets a stop. The button's own spring
-# pushes the wedge back. Below the ramp the wedge is a solid block (its left face can be filed to fit) down
-# to the wall's inside face, which it rests on: the plunger can't fall out. It slides on a floor with a ridge
-# in a groove under the stem (that takes the button's push back); a hook over its inner end keeps it down.
-# Fitted from inside before the S2 Mini: outer end out through the hole, inner end under the hook.
-PLUNGER = dict(y=(-78.6, -73.6), z=(-9.5, -4.5), x_top=57.0, x_out=66.0, travel=0.7,
+# the next 0.4 mm presses the button. Its end stands 0.7 mm out of the wall at rest, so pushed home it is
+# flush with the wall: a finger can't push it further. The button's own spring pushes the wedge back. Below
+# the ramp the wedge is a solid block (its left face can be filed to fit) down to the wall's inside face,
+# which it rests on: the plunger can't fall out. It slides on a floor with a ridge in a groove under the
+# stem (that takes the button's push back); a hook on the wall over the wedge block keeps it down.
+# Fitted before the S2 Mini, back case off: lower it onto the floor 2.7 mm short of the wall, then slide it
+# to the wall (the end goes out through the hole, the wedge block under the hook). Nothing at its inner end
+# is in the way, so it goes in straight.
+PLUNGER = dict(y=(-78.6, -73.6), z=(-9.5, -4.5), x_top=57.0, x_out=65.5, travel=0.7,     # out: 0.7 past the wall
                wedge=dict(x_top=59.95, out=1.65, x_bot=62.6),       # out 1.65: 0.1 clear of the button's body
                groove=dict(w=1.4, d=0.8), hole=dict(clr=0.2, r=0.4),
                floor=dict(x=(57.2, 62.85), z=(-12.9, -9.7)),
                ridge=dict(x=(57.2, 62.85), y=(-76.6, -75.6), z=(-9.75, -9.1)),
-               stop=dict(x=(55.4, 56.3), z=(-12.9, -3.8)),          # the stem's inner end meets it at full push
-               hook=dict(x=(55.4, 57.6), y=(-77.6, -74.6), z=(-4.3, -3.8)),
+               hook=dict(x=(60.6, 62.85), y=(-80.2, -78.6), z=(-4.3, -3.3)),   # on the wall, over the wedge block
                slash_clear=1.2)                                       # wall kept round the hole and the floor
 
 
 def plunger_keepout():
-    """(y0, y1, z0, z1) areas of the bottom wall the USB-C slashes keep clear of: the hole and the floor's root."""
+    """(y0, y1, z0, z1) areas of the bottom wall the USB-C slashes keep clear of: the hole and the roots of the
+    floor and the hook."""
     g, c = PLUNGER, PLUNGER["hole"]["clr"]
-    return [(g["y"][0] - c, g["y"][1] + c, g["z"][0] - c, g["z"][1] + c), (*g["y"], *g["floor"]["z"])]
+    return [(g["y"][0] - c, g["y"][1] + c, g["z"][0] - c, g["z"][1] + c), (*g["y"], *g["floor"]["z"]),
+            (*g["hook"]["y"], *g["hook"]["z"])]
 
 
 def _slash_clear(y, z, r):
@@ -590,11 +594,10 @@ def _slash_clear(y, z, r):
 
 
 def plunger_guides():
-    """Floor with its ridge, the inward stop and the hook (added to the cover)."""
+    """Floor with its ridge, and the hook over the wedge block (added to the cover)."""
     g = PLUNGER
-    f, rd, st, hk = g["floor"], g["ridge"], g["stop"], g["hook"]
-    return [box(*f["x"], *g["y"], *f["z"]), box(*rd["x"], *rd["y"], *rd["z"]),
-            box(*st["x"], *g["y"], *st["z"]), box(*hk["x"], *hk["y"], *hk["z"])]
+    f, rd, hk = g["floor"], g["ridge"], g["hook"]
+    return [box(*f["x"], *g["y"], *f["z"]), box(*rd["x"], *rd["y"], *rd["z"]), box(*hk["x"], *hk["y"], *hk["z"])]
 
 
 def plunger_hole_rect():
