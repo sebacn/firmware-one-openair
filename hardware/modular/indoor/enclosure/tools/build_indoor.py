@@ -105,6 +105,9 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
 # Modules whose holders keep their locating corners, shelves and peg but have no snap lips: they are held
 # with double-sided tape or a dab of glue instead (the clips' snap lips made fitting and removing hard).
 NO_SNAP = {"OLED", "MCU", "SPS30"}
+# ... and to make up for the lips, their corner guides stand 2 mm higher than the board's top (toward the
+# back case), and so do the S2 Mini's side guides; their shelves and the S2 Mini's peg stay as they are
+GUIDE_RISE = {"OLED": 2.0, "MCU": 2.0, "SPS30": 2.0}
 
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
@@ -299,10 +302,11 @@ def rounded_rect(x0, x1, y0, y1, r):
 
 
 # ---------------------------------------------------------------- parts
-def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), snap=True, short=None):
+def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), snap=True, short=None, rise=0.0):
     """Corner clips for a board or body standing on the face at z = base. snap=False: locating corners
     (and shelves) only, as high as the board, with no snap lips. short: {(sx, sy): mm} shortens that corner's
-    arm along the board's x end face (the one running along y)."""
+    arm along the board's x end face (the one running along y). rise: a guide without a lip stands this much
+    higher than the board's top."""
     out = []
     x0, x1, y0, y1 = x0 - CLR, x1 + CLR, y0 - CLR, y1 + CLR
     top = shelf + t + (1.0 if lips else 0.0)
@@ -316,7 +320,7 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), sna
                 continue
             lip = snap and (lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1)
                             or (lips == "y1-end" and sy == 1) or (lips == "y0-end" and sy == -1))
-            ht = top if lip else shelf + t
+            ht = top if lip else shelf + t + rise
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
             yo_x = yc - sy * (ARM_L - (short or {}).get((sx, sy), 0.0))
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
@@ -352,7 +356,7 @@ def mcu_holders():
     v, base = MODULES["MCU"], FACE
     snap = "MCU" not in NO_SNAP
     xa, xb = v["x1"] - MCU_SIDE_CLIPS["from_end"][1], v["x1"] - MCU_SIDE_CLIPS["from_end"][0]
-    top = v["shelf"] + v["t"] + (1.0 if snap else 0.0)
+    top = v["shelf"] + v["t"] + (1.0 if snap else GUIDE_RISE.get("MCU", 0.0))     # no lip: 2 mm above the board
     out = []
     for sy, yc in ((-1, v["y0"] - CLR), (1, v["y1"] + CLR)):
         out.append(box(xa, xb, *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + top))         # arm
@@ -888,7 +892,7 @@ def front_cover_ag():
     parts = [cover] + wall_board_holders() + side_board_holders() + mcu_holders()
     for name, v in MODULES.items():
         parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()),
-                       snap=name not in NO_SNAP, short=v.get("short"))
+                       snap=name not in NO_SNAP, short=v.get("short"), rise=GUIDE_RISE.get(name, 0.0))
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
