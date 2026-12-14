@@ -115,9 +115,9 @@ MODULES = {
     # 40.6 x 40.6 x 12.2 (Sensirion datasheet, fig. 7), base on the front face, lid (label side) toward the
     # back case (SPS30_LID); its opening face
     # rests against the chamber ribs on the bottom wall
-    # short: its corner guide at the x0 / y1 corner is 1 mm shorter (3 mm) along its far face, by the JST
+    # short: its corner guide at the x0 / y1 corner is 2 mm shorter (2 mm) along its far face, by the JST
     # ZHR-5 socket there (y -45.4..-35.0) and the plug in it
-    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end", short={(-1, 1): 1.0}),
+    "SPS30": dict(x0=22.15, x1=62.75, y0=-73.0, y1=-32.4, shelf=1.0, t=12.2, lips="x0-end", short={(-1, 1): 2.0}),
     # the SGP41 stands flat against the bottom wall (WALL_BOARDS), the SHT45 and SCD41 against the side walls
     # (SIDE_BOARDS), not on the front face
     # WEMOS LOLIN S2 Mini (ESP32-S2, D1 mini form factor): 34.3 x 25.4 mm, 1.0 mm PCB, USB-C on one short
