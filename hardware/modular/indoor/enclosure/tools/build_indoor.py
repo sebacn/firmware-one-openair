@@ -31,7 +31,7 @@ Layout (x down / y across, as seen from the back with the back case off):
     SHT45     upright against the other side wall, sensor toward it, held and vented like the SCD41
     S2 Mini   WEMOS LOLIN S2 Mini (D1 mini size, 34.3 x 25.4), flat, 4.1 mm up, upright with its
               USB-C socket right at the bottom wall (the cable plugs straight in from below)
-    OLED      optional 1.3" module in the front window, held by four clips
+    OLED      optional 1.3" module in the front window, located by four corner guides (taped)
 """
 from __future__ import annotations
 
@@ -102,6 +102,9 @@ WALL = 2.8                    # wall thickness, front cover and back rim
 SEAM_LIP = dict(h=1.5, t=1.2, gap=0.2)    # back case lip: height below SEAM, thickness, gap to the wall
 
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5
+# Modules whose holders keep their locating corners, shelves and peg but have no snap lips: they are held
+# with double-sided tape or a dab of glue instead (the clips' snap lips made fitting and removing hard).
+NO_SNAP = {"OLED", "MCU", "SPS30"}
 
 MODULES = {
     # name: x0, x1, y0, y1 (board outline), shelf height above the face, body thickness, lips
@@ -117,9 +120,9 @@ MODULES = {
     # face of its USB-C socket 0.1 mm from the bottom wall's inside face (the socket stands 0.6 mm past the
     # board's end, so the board ends 0.7 mm from the wall); the cable plugs straight in through the opening; 4.1 mm up
     # so it clears the OLED clip under its corner. The 0 and RST buttons sit at both USB-C-end corners and
-    # stick out past the long edges, so there are no clips there: one snap clip on each long edge 6.5-10 mm
+    # stick out past the long edges, so there are no clips there: one guide on each long edge 6.5-10 mm
     # from the USB-C end (MCU_SIDE_CLIPS), a peg through the mounting hole on the SPS30 side (MCU_PEG) and
-    # a snap clip at that top corner. The other top corner and its hole lie over the OLED.
+    # a corner guide at that top corner (no snap lips: NO_SNAP). The other top corner and its hole lie over the OLED.
     "MCU": dict(x0=27.8, x1=62.1, y0=-105.75, y1=-80.35, shelf=4.1, t=1.0, lips=True,
                 skip=[(-1, -1), (1, -1), (1, 1)]),
     # optional 1.3" OLED (OLED_MODULE): glass in its pocket in the window, PCB 0.7 mm off the front face,
@@ -142,6 +145,9 @@ OLED_MODULE = dict(t=1.0, glass=(23.0, 34.5), glass_t=1.5, foam=0.8, glass_from_
                    va=(16.70, 31.42), va_from_pins=6.35, pins=dict(n=4, pitch=2.54, edge=2.10),
                    holes=dict(d=3.1, edge=2.5), notch=(14.0, 4.0), window_c=(36.54, -114.73))
 OLED_POCKET = dict(floor=-14.6, clr=0.3)        # floor: the window's front skin (outer face at -15.0)
+# room for the panel's flex beside the glass, toward the top wall (x0), at the pocket's depth: the pocket
+# made 2 mm longer across its whole width, and a 16 mm wide bay in its middle 6 mm past its edge
+OLED_FLEX_ROOM = dict(strip=2.0, bay_w=16.0, bay=6.0)
 
 
 def oled_glass_box():
@@ -291,8 +297,9 @@ def rounded_rect(x0, x1, y0, y1, r):
 
 
 # ---------------------------------------------------------------- parts
-def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=()):
-    """Corner clips for a board or body standing on the face at z = base."""
+def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=(), snap=True):
+    """Corner clips for a board or body standing on the face at z = base. snap=False: locating corners
+    (and shelves) only, as high as the board, with no snap lips."""
     out = []
     x0, x1, y0, y1 = x0 - CLR, x1 + CLR, y0 - CLR, y1 + CLR
     top = shelf + t + (1.0 if lips else 0.0)
@@ -304,8 +311,8 @@ def clips(x0, x1, y0, y1, shelf, t, lips, base=FACE, only_y0=False, skip=()):
                 continue                      # no corner clips at this end
             if (sx, sy) in skip:
                 continue
-            lip = lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1) or (lips == "y1-end" and sy == 1) \
-                or (lips == "y0-end" and sy == -1)
+            lip = snap and (lips is True or lips == "x0-end" or (lips == "usb-end" and sx == 1)
+                            or (lips == "y1-end" and sy == 1) or (lips == "y0-end" and sy == -1))
             ht = top if lip else shelf + t
             xo, yo = xc - sx * ARM_L, yc - sy * ARM_L
             out.append(box(*sorted((xc, xo)), *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + ht))
@@ -336,15 +343,18 @@ def lift(man):
 
 
 def mcu_holders():
-    """S2 Mini: a snap clip on each long edge clear of the buttons, and a peg through its SPS30-side hole."""
+    """S2 Mini: a clip on each long edge clear of the buttons (a snap clip unless "MCU" is in NO_SNAP), and
+    a peg through its SPS30-side hole."""
     v, base = MODULES["MCU"], FACE
+    snap = "MCU" not in NO_SNAP
     xa, xb = v["x1"] - MCU_SIDE_CLIPS["from_end"][1], v["x1"] - MCU_SIDE_CLIPS["from_end"][0]
-    top = v["shelf"] + v["t"] + 1.0
+    top = v["shelf"] + v["t"] + (1.0 if snap else 0.0)
     out = []
     for sy, yc in ((-1, v["y0"] - CLR), (1, v["y1"] + CLR)):
         out.append(box(xa, xb, *sorted((yc, yc + sy * ARM_T)), base - 0.4, base + top))         # arm
         out.append(box(xa, xb, *sorted((yc, yc - sy * 3.0)), base - 0.4, base + v["shelf"]))     # shelf under the edge
-        out.append(box(xa, xb, *sorted((yc, yc - sy * LIP)), base + v["shelf"] + v["t"] + 0.15, base + top))   # snap lip
+        if snap:
+            out.append(box(xa, xb, *sorted((yc, yc - sy * LIP)), base + v["shelf"] + v["t"] + 0.15, base + top))   # snap lip
     h, g = MCU_HOLES, MCU_PEG
     px, py = v["x0"] + h["end"], v["y1"] - h["edge"]
     out.append(m3.Manifold.cylinder(v["shelf"] + 0.4, g["pad"] / 2, g["pad"] / 2, 32).translate([px, py, base - 0.4]))
@@ -729,6 +739,7 @@ def sps30_chambers():
     cy0, cy1 = sorted((sps30_y(f["d"][0] - 0.3), sps30_y(f["d"][1] + 0.3)))
     cz0, cz1 = sorted((sps30_z(-0.3), sps30_z(f["depth"] + 0.3)))
     slots.append(box(v["x1"] - 0.1, v["x1"] + f["proud"] + 0.3, cy0, cy1, cz0, cz1))
+    slots.append(sps30_clip_vent())
     # AirGradient's wall leans in slightly toward the front face (62.62 at the bottom, 62.8 higher up): a
     # flat seat, 62.8 from the front face up past its back, so the whole face lies on the wall
     z0 = FACE + v["shelf"]
@@ -747,6 +758,27 @@ def sps30_chambers():
 # size; and as the cover prints face down, a 45-degree chamfer's second layer overhangs only about 0.2 mm.
 EDGE_FILLET = dict(r=1.0, steps=10, wall_out=64.8)
 OLED_BEVEL = dict(w=0.3, d=0.3, face=-15.0)
+
+
+# The pocket for the SPS30's fixation clip also goes right through the bottom wall as a third vent, at the
+# pocket's size (10.6 x 1.8 mm) with R0.5 corners. The SPS30's body covers it on the inside, so it vents
+# the case, not the sensor.
+SPS30_CLIP_VENT = dict(r=0.5)
+
+
+def sps30_clip_vent_rect():
+    """(y0, y1, z0, z1) of the third vent: the fixation clip's pocket."""
+    f = SPS30_FIX_CLIP
+    cy0, cy1 = sorted((sps30_y(f["d"][0] - 0.3), sps30_y(f["d"][1] + 0.3)))
+    cz0, cz1 = sorted((sps30_z(-0.3), sps30_z(f["depth"] + 0.3)))
+    return cy0, cy1, cz0, cz1
+
+
+def sps30_clip_vent():
+    y0, y1, z0, z1 = sps30_clip_vent_rect()
+    r = SPS30_CLIP_VENT["r"]
+    return m3.Manifold.batch_hull([m3.Manifold.cylinder(4.7, r, r, 24).rotate([0, 90, 0]).translate([62.3, y, z])
+                                   for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)])
 
 
 def sps30_hole_fillets():
@@ -829,6 +861,9 @@ def front_cover_ag():
     gx0, gx1, gy0, gy1 = oled_glass_box()
     cover = cover + box(18.0, 56.0, -134.0, -95.5, p["floor"], FACE)
     cover = cover - box(gx0 - p["clr"], gx1 + p["clr"], gy0 - p["clr"], gy1 + p["clr"], p["floor"], FACE + 0.05)
+    fr, px0, gyc = OLED_FLEX_ROOM, gx0 - p["clr"], (gy0 + gy1) / 2
+    cover = cover - box(px0 - fr["strip"], px0 + 0.1, gy0 - p["clr"], gy1 + p["clr"], p["floor"], FACE + 0.05)
+    cover = cover - box(px0 - fr["bay"], px0 + 0.1, gyc - fr["bay_w"] / 2, gyc + fr["bay_w"] / 2, p["floor"], FACE + 0.05)
     # the fill's face and the pocket's floor meet at the floor height and leave a zero-thickness skin over
     # the window: cut the window's see-through outline through it again
     see = window.slice(p["floor"] - 0.02)
@@ -844,8 +879,9 @@ def front_cover_ag():
     if BARE:                                    # the shell only, for the module layout editor
         return cover
     parts = [cover] + wall_board_holders() + side_board_holders() + mcu_holders()
-    for v in MODULES.values():
-        parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()))
+    for name, v in MODULES.items():
+        parts += clips(v["x0"], v["x1"], v["y0"], v["y1"], v["shelf"], v["t"], v["lips"], only_y0=v.get("only_y0"), skip=v.get("skip", ()),
+                       snap=name not in NO_SNAP)
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 

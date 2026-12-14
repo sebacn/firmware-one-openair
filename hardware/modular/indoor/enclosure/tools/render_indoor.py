@@ -221,6 +221,11 @@ def main():
                 ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
                                             fc="white", ec="#185FA5", lw=1.2))
                 ax.text((s0 + s1) / 2, z1 + 0.5, f"SPS30 {port}", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
+            s0, s1, z0, z1 = bi.sps30_clip_vent_rect()
+            rr = bi.SPS30_CLIP_VENT["r"]
+            ax.add_patch(FancyBboxPatch((s0 + rr, z0 + rr), s1 - s0 - 2 * rr, z1 - z0 - 2 * rr, boxstyle=f"round,pad={rr}",
+                                        fc="white", ec="#185FA5", lw=1.2))
+            ax.text((s0 + s1) / 2, z1 + 0.5, "SPS30 clip vent", color="#185FA5", ha="center", va="bottom", fontsize=8.5)
         if wall < 0:                                   # slot size and row spacing (the bottom wall has no slots left)
             y0, y1 = bi.SEAM_SLOTS[0]
             ax.annotate("", (y0, bi.VENT_Z - 3.2), (y1, bi.VENT_Z - 3.2), arrowprops=dict(arrowstyle="<->", color="r"))
