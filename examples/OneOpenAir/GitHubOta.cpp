@@ -69,7 +69,7 @@ bool GitHubOta::fetchLatest(Release &release) {
   http.useHTTP10(true); // no chunked transfer: the JSON is parsed straight from the stream
   http.setUserAgent(USER_AGENT);
   http.setTimeout(20000);
-  String url = String("https://api.github.com/repos/") + AG_GITHUB_OTA_REPO + "/releases?per_page=10";
+  String url = String("https://api.github.com/repos/") + AG_GITHUB_OTA_REPO + "/releases?per_page=30";
   if (!http.begin(client, url)) {
     _error = "Cannot open " + url;
     return false;
@@ -99,23 +99,43 @@ bool GitHubOta::fetchLatest(Release &release) {
     return false;
   }
 
+  // GitHub lists releases newest first by date; take the highest version instead, so a release
+  // published later with a lower number never hides a higher one.
+  bool found = false;
   for (JsonObject rel : doc.as<JsonArray>()) {
     String tag = rel["tag_name"] | "";
     if (rel["draft"] | false || rel["prerelease"] | false || !tag.startsWith(AG_GITHUB_OTA_TAG_PREFIX)) {
+      continue;
+    }
+    int v[3];
+    bool extra = false;
+    if (!parseVersion(tag, v, extra) || extra) {
+      continue; // only plain indoor-vX.Y.Z releases
+    }
+    bool comparable = false;
+    if (found && compareVersions(tag, release.tag, comparable) <= 0) {
       continue;
     }
     for (JsonObject asset : rel["assets"].as<JsonArray>()) {
       if (String(asset["name"] | "") != AG_GITHUB_OTA_ASSET) {
         continue;
       }
+      String url = asset["browser_download_url"] | "";
+      if (url.length() == 0) {
+        break;
+      }
       release.tag = tag;
-      release.url = asset["browser_download_url"] | "";
+      release.url = url;
       release.size = asset["size"] | 0;
       String digest = asset["digest"] | "";
       release.sha256 = digest.startsWith("sha256:") ? digest.substring(7) : "";
       release.sha256.toLowerCase();
-      return release.url.length() > 0;
+      found = true;
+      break;
     }
+  }
+  if (found) {
+    return true;
   }
   _error = String("No release with tag ") + AG_GITHUB_OTA_TAG_PREFIX + "* and asset " + AG_GITHUB_OTA_ASSET;
   return false;

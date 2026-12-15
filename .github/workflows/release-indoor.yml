@@ -3,20 +3,35 @@ name: Release indoor firmware
 # Publishes a firmware release of the modular indoor monitor, which the monitors
 # install themselves (GitHub firmware updates, examples/OneOpenAir/GitHubOta.h).
 #
-# Push a tag named indoor-vMAJOR.MINOR.PATCH on the commit to release, e.g.
-#   git tag indoor-v1.0.0 && git push origin indoor-v1.0.0
-# The job builds firmware/modular/indoor, checks that the image's GIT_VERSION is the
-# tag, and creates the GitHub release with two assets:
+# To release: set firmware/modular/indoor/VERSION to the new MAJOR.MINOR.PATCH
+# (e.g. 1.0.1) in a pull request and merge it into dev. This workflow then tags
+# that dev commit indoor-v<VERSION>, builds firmware/modular/indoor with that tag
+# as GIT_VERSION and publishes the GitHub release with:
 #   modular-indoor-lolin-s2-mini.bin          app image, what the monitors download
 #   modular-indoor-lolin-s2-mini-factory.bin  bootloader + partitions + app, for a
 #                                             first flash at offset 0x0 (esptool)
+#   SHA256SUMS
+# If the release already exists, nothing is released; a version not above the
+# highest indoor-v* tag already there fails the run (the monitors install the
+# highest version, whatever the release date). Pushing a tag indoor-vX.Y.Z by
+# hand also releases that commit, and the Actions tab can run it for the current
+# VERSION (workflow_dispatch).
 # Monitors pick the newest release that is neither a draft nor a pre-release, so a
-# release can be held back by marking it as a pre-release.
+# release can be held back by marking it as a pre-release afterwards.
 
 on:
   push:
+    branches:
+      - dev
+    paths:
+      - firmware/modular/indoor/VERSION
     tags:
       - "indoor-v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-indoor
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -28,30 +43,60 @@ jobs:
     env:
       ENV: modular-indoor-lolin-s2-mini
       ASSET: modular-indoor-lolin-s2-mini
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 0          # git describe sets GIT_VERSION
-      - name: Check the tag
+      - name: Version and tag
+        id: tag
         shell: bash
         run: |
-          tag="${GITHUB_REF_NAME}"
-          if ! [[ "$tag" =~ ^indoor-v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-            echo "::error::Tag $tag is not indoor-vMAJOR.MINOR.PATCH"; exit 1
+          set -eu
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            version=$(tr -d ' \r\n' < firmware/modular/indoor/VERSION)
+            tag="indoor-v${version}"
+          fi
+          if ! [[ "$tag" =~ ^indoor-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not indoor-vMAJOR.MINOR.PATCH (check firmware/modular/indoor/VERSION)"; exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Never release below (or at) the highest indoor-v* tag already there: monitors
+          # install the highest version, so a lower one would be published for nothing.
+          highest=$(git tag -l 'indoor-v*' | grep -E '^indoor-v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$tag" | sort -V | tail -1 || true)
+          if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$tag" | sort -V | tail -1)" != "$tag" ]; then
+            echo "::error::$tag is not above the highest release tag $highest; set firmware/modular/indoor/VERSION (or the tag) higher"; exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" != tag ]; then
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "::error::Tag $tag already exists on another commit; raise VERSION"; exit 1
+            fi
+            git tag "$tag" "$GITHUB_SHA"     # local only: makes GIT_VERSION the tag
           fi
           desc=$(git describe --tags --always --dirty)
           if [ "$desc" != "$tag" ]; then
             echo "::error::git describe gives '$desc', not '$tag' (another tag on this commit?)"; exit 1
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
+        if: steps.tag.outputs.skip == 'false'
         with:
           python-version: "3.12"
       - name: Install PlatformIO
+        if: steps.tag.outputs.skip == 'false'
         run: pip install --upgrade platformio
       - name: Build
+        if: steps.tag.outputs.skip == 'false'
         run: pio run -d firmware/modular/indoor -e "$ENV"
       - name: Make the assets
+        if: steps.tag.outputs.skip == 'false'
         shell: bash
         run: |
           set -e
@@ -65,10 +110,13 @@ jobs:
             0xe000 "$boot_app0" 0x10000 "$b/firmware.bin"
           (cd dist && sha256sum *.bin | tee SHA256SUMS)
       - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: steps.tag.outputs.skip == 'false'
         shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.bin dist/SHA256SUMS \
-            --title "Modular indoor firmware ${GITHUB_REF_NAME#indoor-}" \
+          tag="${{ steps.tag.outputs.tag }}"
+          # Creates the tag on GitHub at this commit if it is not there yet.
+          gh release create "$tag" dist/*.bin dist/SHA256SUMS \
+            --target "$GITHUB_SHA" \
+            --title "Modular indoor firmware ${tag#indoor-}" \
             --generate-notes
+          echo "Released [$tag](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
