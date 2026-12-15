@@ -45,6 +45,10 @@ CC BY-SA 4.0 Attribution-ShareAlike 4.0 International License
 #include "AgFanController.h"
 #include "Libraries/airgradient-client/src/common.h"
 #include "LocalServer.h"
+#include "GitHubOta.h"
+#if defined(AG_GITHUB_OTA)
+#include <ArduinoJson.h>
+#endif
 #include "MqttClient.h"
 #include "OpenMetrics.h"
 #include "AgSerialCommands.h"
@@ -228,6 +232,18 @@ static uint32_t factoryBtnPressTime = 0;
 static AgFirmwareMode fwMode = FW_MODE_I_9PSL;
 static bool ledBarButtonTest = false;
 static String fwNewVersion;
+#if defined(AG_GITHUB_OTA)
+// Firmware updates from GitHub releases (GitHubOta.h). The check runs in the networking task at boot
+// and every FIRMWARE_CHECK_FOR_UPDATE_MS, whatever the AirGradient cloud setting; what it does is set
+// by the firmwareUpdateMode configuration ("auto", "notify" or "off"). The local server's
+// POST /firmware/update asks the networking task to install the newest release.
+static GitHubOta githubOta;
+static String githubOtaLatest;              /** newest release tag seen, "" if none yet */
+static bool githubOtaAvailable = false;     /** newer than the running firmware */
+static String githubOtaStatus = "not checked";
+static std::atomic<bool> githubOtaInstallRequested{false};
+static void githubFirmwareCheck(bool install);
+#endif
 static int lastCellSignalQuality = 99; // CSQ
 
 // Default value is 0, indicate its not started yet
@@ -518,10 +534,47 @@ static void modularUpdateSps(void) {
 #endif
 }
 
+#if defined(AG_MODULAR_INDOOR)
+static void modularIndoorUiInit(void) {
+  // ONE indoor user interface on the modular indoor: OLED, button (GPIO0) and the WS2812B LED bar
+  // (BoardDef ONE_INDOOR, AG_MODULAR_INDOOR). No external watchdog.
+  configuration.hasSensorPMS2 = false;
+  oledDisplay.begin();
+  Serial.println("Firmware Version: " + ag->getVersion());
+  oledDisplay.setText("AirGradient", "Modular indoor", ag->getVersion().c_str());
+  delay(DISPLAY_DELAY_SHOW_CONTENT_MS);
+
+  ag->ledBar.begin();
+  ag->button.begin();
+
+  /** Run LED test on start up if button pressed (as on the ONE) */
+  oledDisplay.setText("Press now for", "LED test", "");
+  ledBarButtonTest = false;
+  uint32_t stime = millis();
+  while (true) {
+    if (ag->button.getState() == ag->button.BUTTON_PRESSED) {
+      ledBarButtonTest = true;
+      stateMachine.executeLedBarPowerUpTest();
+      break;
+    }
+    delay(1);
+    if ((uint32_t)(millis() - stime) >= 3000) {
+      break;
+    }
+  }
+  ledBarEnabledUpdate();
+  oledDisplay.setText("Monitor", "initializing...", "");
+}
+#endif
+
 static void modularBoardInit(void) {
+#if defined(AG_MODULAR_INDOOR)
+  modularIndoorUiInit();
+#else
   // Open Air button is GPIO9, status LED GPIO10, watchdog GPIO2. Those are
   // the C3 board, not this harness (GPIO9 is SCL on the S3 variant).
   Serial.println("Modular I2C harness: skipping Open Air button, LED, and watchdog pins");
+#endif
   configuration.hasSensorS8 = false;
   configuration.hasSensorSHT = false;
   configuration.hasSensorSGP = false;
@@ -550,9 +603,14 @@ static void modularBoardInit(void) {
   modularInitSps();
   modularBus100kHz();
 
+#if defined(AG_MODULAR_INDOOR)
+  // ONE indoor payload (I-9PSL): one PM channel, SHT, SGP41 and CO2 (SCD4x here, S8 on the ONE).
+  fwMode = FW_MODE_I_9PSL;
+#else
   // Single PM channel payload. O-1PST/O-1PS keep getClientPayloadType() on the
   // one-channel Open Air payload even though CO2 is SCD3x/SCD4x rather than S8.
   fwMode = configuration.hasSensorSGP ? FW_MODE_O_1PST : FW_MODE_O_1PS;
+#endif
   Serial.printf("Firmware Mode: %s\r\n", AgFirmwareModeName(fwMode));
   Serial.println("Firmware Version: " + ag->getVersion());
 }
@@ -1260,6 +1318,59 @@ static bool sgp41Init(void) {
   return false;
 }
 
+#if defined(AG_GITHUB_OTA)
+static void githubFirmwareCheck(bool install) {
+  String mode = configuration.getFirmwareUpdateMode();
+  if (mode == "off" && !install) {
+    githubOtaStatus = "off";
+    return;
+  }
+  if (networkOption != UseWifi) {
+    return;
+  }
+  GitHubOta::Release rel;
+  if (!githubOta.fetchLatest(rel)) {
+    githubOtaStatus = "check failed: " + githubOta.lastError();
+    Serial.println("GitHub OTA: " + githubOtaStatus);
+    return;
+  }
+  bool comparable = false;
+  int cmp = GitHubOta::compareVersions(rel.tag, GIT_VERSION, comparable);
+  githubOtaLatest = rel.tag;
+  githubOtaAvailable = comparable && cmp > 0;
+  githubOtaStatus = githubOtaAvailable ? "update available"
+                    : comparable       ? "up to date"
+                                       : "running a development build";
+  Serial.printf("GitHub OTA: running %s, newest release %s: %s\n", GIT_VERSION, rel.tag.c_str(),
+                githubOtaStatus.c_str());
+  // Automatic mode installs only a newer release; a request from the local server also installs it
+  // over a development build (whose version cannot be compared), but never an older release.
+  bool go = install ? (githubOtaAvailable || !comparable) : (mode == "auto" && githubOtaAvailable);
+  if (!go) {
+    return;
+  }
+
+  firmwareUpdateInProgress = true;
+  fwNewVersion = rel.tag;
+  displayExecuteOta(AirgradientOTA::Starting, fwNewVersion, 0);
+  bool ok = githubOta.install(rel, [](int pct) {
+    Serial.printf("GitHub OTA: %d%%\n", pct);
+    displayExecuteOta(AirgradientOTA::InProgress, "", pct);
+  });
+  if (ok) {
+    Serial.println("GitHub OTA: installed " + rel.tag + ", restarting");
+    displayExecuteOta(AirgradientOTA::Success, "", 0);
+    delay(1000);
+    esp_restart();
+  }
+  githubOtaStatus = "install failed: " + githubOta.lastError();
+  Serial.println("GitHub OTA: " + githubOtaStatus);
+  displayExecuteOta(AirgradientOTA::Failed, "", 0);
+  firmwareUpdateInProgress = false;
+}
+
+void checkForFirmwareUpdate(void) { githubFirmwareCheck(false); }
+#else
 void checkForFirmwareUpdate(void) {
   if (configuration.isCloudConnectionDisabled()) {
     Serial.println("Cloud connection is disabled, skip firmware update");
@@ -1296,6 +1407,7 @@ void checkForFirmwareUpdate(void) {
   delete agOta;
   Serial.println();
 }
+#endif // AG_GITHUB_OTA
 
 void otaHandlerCallback(AirgradientOTA::OtaResult result, const char *msg) {
   switch (result) {
@@ -1705,6 +1817,29 @@ static void boardInit(void) {
   }
 
   localServer.setFwMode(fwMode);
+#if defined(AG_GITHUB_OTA)
+  localServer.setFirmwareHandlers(
+      []() {
+        JsonDocument doc;
+        doc["current"] = GIT_VERSION;
+        doc["latest"] = githubOtaLatest;
+        doc["updateAvailable"] = githubOtaAvailable;
+        doc["status"] = githubOtaStatus;
+        doc["mode"] = configuration.getFirmwareUpdateMode();
+        doc["repository"] = AG_GITHUB_OTA_REPO;
+        doc["inProgress"] = firmwareUpdateInProgress;
+        String out;
+        serializeJson(doc, out);
+        return out;
+      },
+      []() {
+        if (firmwareUpdateInProgress) {
+          return false;
+        }
+        githubOtaInstallRequested = true;
+        return true;
+      });
+#endif
 }
 
 static void failedHandler(String msg) {
@@ -2047,7 +2182,12 @@ static void configUpdateHandle() {
 }
 
 static BoardType getBoardType() {
+#if defined(AG_MODULAR_INDOOR)
+  // Modular indoor monitor (LOLIN S2 Mini): always the ONE indoor code paths, OLED or not.
+  return BoardType::ONE_INDOOR;
+#else
   return hardwareIdentity.resolve(oledDetected, configuration.getModel());
+#endif
 }
 
 static void requestBoardSelectionReboot() {
@@ -2514,10 +2654,15 @@ void restartIfCeClientIssueOverTwoHours() {
 }
 
 void networkingTask(void *args) {
+#if defined(AG_GITHUB_OTA)
+  // GitHub release check on boot, cloud connection or not
+  checkForFirmwareUpdate();
+  checkForUpdateSchedule.update();
+#endif
   // If cloud connection enabled, run first transmission to server at boot
   if (configuration.isCloudConnectionDisabled() == false) {
     // OTA check on boot
-#ifndef ESP8266
+#if !defined(ESP8266) && !defined(AG_GITHUB_OTA)
     checkForFirmwareUpdate();
     checkForUpdateSchedule.update();
 #endif
@@ -2588,6 +2733,14 @@ void networkingTask(void *args) {
       }
     }
 
+#if defined(AG_GITHUB_OTA)
+    // GitHub releases: periodic check, and an install asked for from the local server
+    checkForUpdateSchedule.run();
+    if (githubOtaInstallRequested.exchange(false)) {
+      githubFirmwareCheck(true);
+    }
+#endif
+
     // If connection to AirGradient server disable don't run config and transmission schedule
     if (configuration.isCloudConnectionDisabled()) {
       delay(1000);
@@ -2598,7 +2751,9 @@ void networkingTask(void *args) {
     networkSignalCheckSchedule.run();
     transmissionSchedule.run();
     configSchedule.run();
+#if !defined(AG_GITHUB_OTA)
     checkForUpdateSchedule.run();
+#endif
 
     delay(50);
   }

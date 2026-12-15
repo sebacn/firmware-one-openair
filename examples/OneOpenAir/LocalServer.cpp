@@ -13,6 +13,18 @@ bool LocalServer::begin(void) {
   server.on(openMetrics.getApi(), HTTP_GET, [this]() { _GET_metrics(); });
   server.on("/config", HTTP_GET, [this]() { _GET_config(); });
   server.on("/config", HTTP_PUT, [this]() { _PUT_config(); });
+#if defined(AG_GITHUB_OTA)
+  server.on("/firmware", HTTP_GET, [this]() {
+    server.send(200, "application/json", fwStatus ? fwStatus() : String("{}"));
+  });
+  server.on("/firmware/update", HTTP_POST, [this]() {
+    if (fwRequest && fwRequest()) {
+      server.send(202, "text/plain", "Update check and install started; the monitor restarts when done");
+    } else {
+      server.send(409, "text/plain", "An update is already running");
+    }
+  });
+#endif
   server.begin();
 
   if (xTaskCreate(
@@ -69,3 +81,11 @@ void LocalServer::_GET_measure(void) {
 }
 
 void LocalServer::setFwMode(AgFirmwareMode fwMode) { this->fwMode = fwMode; }
+
+#if defined(AG_GITHUB_OTA)
+void LocalServer::setFirmwareHandlers(std::function<String(void)> status,
+                                      std::function<bool(void)> request) {
+  fwStatus = status;
+  fwRequest = request;
+}
+#endif

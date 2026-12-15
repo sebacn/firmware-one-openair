@@ -58,6 +58,9 @@ private:
 #endif
 
   String ssid;
+#ifdef AG_GITHUB_OTA
+  String fwUpdateSelectHtml; /** custom HTML of the portal's firmware update select (must outlive it) */
+#endif
   void *wifi = NULL;
   bool hasConfig = false;
   uint32_t lastRetry = 0;

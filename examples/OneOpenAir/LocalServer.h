@@ -8,6 +8,7 @@
 #include "AgWiFiConnector.h"
 #include <Arduino.h>
 #include <WebServer.h>
+#include <functional>
 
 class LocalServer : public PrintLog {
 private:
@@ -33,6 +34,15 @@ public:
   void _PUT_config(void);
   void _GET_metrics(void);
   void _GET_measure(void);
+#if defined(AG_GITHUB_OTA)
+  /** GET /firmware answers status() (JSON); POST /firmware/update calls request(), which returns false
+   * when an update cannot start now. */
+  void setFirmwareHandlers(std::function<String(void)> status, std::function<bool(void)> request);
+
+private:
+  std::function<String(void)> fwStatus;
+  std::function<bool(void)> fwRequest;
+#endif
 };
 
 #endif /** _LOCAL_SERVER_H_ */

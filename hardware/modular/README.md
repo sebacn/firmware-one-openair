@@ -17,6 +17,6 @@ This is new work in this fork, not a redraw of an AirGradient board. The firmwar
 | `indoor/` | Indoor version: README (parts, wiring, firmware), `schematic/` (KiCad sheet), `docs/` (printable wiring PDF), `tools/` (their generators) and `enclosure/` (STLs, drawings, 3D viewer and the module layout editor) |
 | `common/docs/images/` | Photos of the modules and boards in hand, used by both versions |
 
-Firmware lives at the repository root, not here: [`/firmware/modular/`](../../firmware/modular/README.md) holds one PlatformIO project per version. They share [`common.ini`](../../firmware/modular/common.ini) and the library in `src/`; the outdoor version builds `examples/OneOpenAir`, the indoor version `examples/DiyProIndoorV4_2`.
+Firmware lives at the repository root, not here: [`/firmware/modular/`](../../firmware/modular/README.md) holds one PlatformIO project per version. They share [`common.ini`](../../firmware/modular/common.ini) and the library in `src/`; the outdoor version builds `examples/OneOpenAir`, the indoor version also `examples/OneOpenAir` (as an AirGradient ONE, with firmware updates from GitHub releases), with `examples/DiyProIndoorV4_2` kept as a fallback.
 
 New work for one version goes in its folder (a carrier PCB as its own KiCad project under `<version>/pcb/<name>/`, enclosure changes under `<version>/enclosure/`). Anything both versions use, such as module photos, goes under `common/`.
