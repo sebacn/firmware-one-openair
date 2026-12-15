@@ -561,72 +561,82 @@ USB_SLASHES = dict(w=2.0, pitch=4.5, phase=3.0, min_len=2.0,
                           (-85.35, -74.3, -10.5, 2.8)])         # right of it
 
 
-# Button-0 plunger: the S2 Mini's button 0 is side-pressed (along the bottom wall), at its USB-C-end corner on
-# the SPS30 side. A separately printed plunger, a 5 x 5 mm stem centred on the button's actuator (z -7.0),
-# goes through a hole in the bottom wall beside the button. Pushed in, a 45-degree wedge on its S2 Mini side
-# meets the actuator's corner and presses it sideways: the first 0.3 mm of travel takes up the 0.15 mm gap,
-# the next 0.4 mm presses the button. Its end stands 0.7 mm out of the wall at rest, so pushed home it is
-# flush with the wall: a finger can't push it further. The button's own spring pushes the wedge back. Below
-# the ramp the wedge is a solid block (its left face can be filed to fit) down to the wall's inside face,
-# which it rests on: the plunger can't fall out. It slides on a floor with a ridge in a groove under the
-# stem (that takes the button's push back); a hook on the wall over the wedge block keeps it down.
-# Fitted before the S2 Mini, back case off: lower it onto the floor 2.7 mm short of the wall, then slide it
-# to the wall (the end goes out through the hole, the wedge block under the hook). Nothing at its inner end
-# is in the way, so it goes in straight.
-PLUNGER = dict(y=(-78.6, -73.6), z=(-9.5, -4.5), x_top=57.0, x_out=65.5, travel=0.7,     # out: 0.7 past the wall
-               wedge=dict(x_top=59.95, out=1.65, x_bot=62.6),       # out 1.65: 0.1 clear of the button's body
-               groove=dict(w=1.4, d=0.8), hole=dict(clr=0.2, r=0.4),
-               floor=dict(x=(57.2, 62.85), z=(-12.9, -9.7)),
-               ridge=dict(x=(57.2, 62.85), y=(-76.6, -75.6), z=(-9.75, -9.1)),
-               hook=dict(x=(60.6, 62.85), y=(-80.2, -78.6), z=(-4.3, -3.3)),   # on the wall, over the wedge block
-               slash_clear=1.2)                                       # wall kept round the hole and the floor
+# Button-0 door: the S2 Mini's button 0 is side-pressed (along the bottom wall), at its USB-C-end corner on
+# the SPS30 side. A separately printed door, a 2 mm plate standing beside the button, turns on a rod along
+# its lower edge, held in two clips on the front face's inside: one built onto the outer face of the S2 Mini's
+# side guide, one by the bottom wall (the door is cut away above it). The door's corner by the bottom wall
+# goes out through a slot as the knob, 2 mm out, higher than the button: sliding it toward the USB-C opening
+# swings the door's top onto the button's actuator. At the knob (z -3.2, 8.7 mm above the rod) that is
+# 1.8 x the movement at the button (z -7.0): 0.25 mm takes up the 0.15 mm gap, about 0.8 mm presses it, and
+# the slot's end stops it there. The button's own spring swings it back. Fitting, before the S2 Mini: the
+# knob out through the slot with the rod 2.35 mm above the clips, then the rod pressed down into both clips
+# (0.25 mm snap on each side); the slot is that much taller.
+DOOR = dict(y0=-78.6, t=2.0, x=(56.2, 62.6), ztop=-1.2,                 # plate; its face toward the button at y0
+            rod=dict(x=(52.1, 62.6), z=-11.9, d=2.0),
+            notch=dict(x=(60.2, 62.8), z=-9.5),                          # plate cut away above the wall-side clip
+            arm=dict(x=(61.4, 66.8), z=(-5.2, -1.2)),                    # the knob, 2 mm out of the wall (64.8)
+            travel=0.8,                                                  # knob travel to the slot's end
+            clips=dict(x=((52.1, 55.6), (60.4, 62.6)), wall=1.0, clr=0.15, gap=1.5, top=1.25),
+            slot=dict(clr=0.15, r=0.5),
+            slash_clear=1.2)                                             # wall kept round the slot
+DOOR_HY = DOOR["y0"] + DOOR["t"] / 2                                     # the rod's axis: y DOOR_HY, z rod z
+DOOR_DROP = DOOR["clips"]["top"] + DOOR["rod"]["d"] / 2 + 0.1            # how far the door comes down to snap in
 
 
-def plunger_keepout():
-    """(y0, y1, z0, z1) areas of the bottom wall the USB-C slashes keep clear of: the hole and the roots of the
-    floor and the hook."""
-    g, c = PLUNGER, PLUNGER["hole"]["clr"]
-    return [(g["y"][0] - c, g["y"][1] + c, g["z"][0] - c, g["z"][1] + c), (*g["y"], *g["floor"]["z"]),
-            (*g["hook"]["y"], *g["hook"]["z"])]
+def door_angle(dy, z=None):
+    """The door's angle (deg) when a point at height z (default: the knob's middle) has moved dy toward -y."""
+    a, r = DOOR["arm"], DOOR["rod"]
+    return float(np.degrees(np.arctan(dy / ((sum(a["z"]) / 2 if z is None else z) - r["z"]))))
 
 
-def _slash_clear(y, z, r):
-    for y0, y1, z0, z1 in plunger_keepout():
-        if np.hypot(max(y0 - y, 0, y - y1), max(z0 - z, 0, z - z1)) < r + PLUNGER["slash_clear"]:
-            return False
-    return True
+def button_door_part(theta=0.0):
+    """The door in its place, turned theta degrees toward the button (0: at rest)."""
+    g, r, n, a = DOOR, DOOR["rod"], DOOR["notch"], DOOR["arm"]
+    y0, y1 = g["y0"], g["y0"] + g["t"]
+    plate = box(*g["x"], y0, y1, r["z"], g["ztop"]) - box(*n["x"], y0 - 0.1, y1 + 0.1, r["z"] - 1.5, n["z"])
+    rod = m3.Manifold.cylinder(r["x"][1] - r["x"][0], r["d"] / 2, r["d"] / 2, 32).rotate([0, 90, 0]) \
+        .translate([r["x"][0], DOOR_HY, r["z"]])
+    m = plate + rod + box(*a["x"], y0, y1, *a["z"])
+    return m.translate([0, -DOOR_HY, -r["z"]]).rotate([theta, 0, 0]).translate([0, DOOR_HY, r["z"]])
 
 
-def plunger_guides():
-    """Floor with its ridge, and the hook over the wedge block (added to the cover)."""
-    g = PLUNGER
-    f, rd, hk = g["floor"], g["ridge"], g["hook"]
-    return [box(*f["x"], *g["y"], *f["z"]), box(*rd["x"], *rd["y"], *rd["z"]), box(*hk["x"], *hk["y"], *hk["z"])]
+def door_clips():
+    """The rod's two C-clips on the front face, open toward the back (the rod snaps down into them)."""
+    r, c = DOOR["rod"], DOOR["clips"]
+    ro, ri = r["d"] / 2 + c["clr"] + c["wall"], r["d"] / 2 + c["clr"]
+    out = []
+    for xa, xb in c["x"]:
+        bore = m3.Manifold.cylinder(xb - xa + 0.2, ri, ri, 40).rotate([0, 90, 0]).translate([xa - 0.1, DOOR_HY, r["z"]])
+        ring = m3.Manifold.cylinder(xb - xa, ro, ro, 40).rotate([0, 90, 0]).translate([xa, DOOR_HY, r["z"]])
+        ring = ring + box(xa, xb, DOOR_HY - ro, DOOR_HY + ro, FACE - 0.2, r["z"])
+        ring = ring - bore - box(xa - 0.1, xb + 0.1, DOOR_HY - c["gap"] / 2, DOOR_HY + c["gap"] / 2, r["z"], r["z"] + 5)
+        out.append(ring - box(xa - 0.1, xb + 0.1, DOOR_HY - 5, DOOR_HY + 5, r["z"] + c["top"], r["z"] + 5))
+    return out
 
 
-def plunger_hole_rect():
-    """(y0, y1, z0, z1, r) of the plunger's hole in the bottom wall."""
-    g, h = PLUNGER, PLUNGER["hole"]
-    return g["y"][0] - h["clr"], g["y"][1] + h["clr"], g["z"][0] - h["clr"], g["z"][1] + h["clr"], h["r"]
+def door_slot_rect():
+    """(y0, y1, z0, z1, r) of the knob's slot in the bottom wall."""
+    g, a, s = DOOR, DOOR["arm"], DOOR["slot"]
+    return (g["y0"] - g["travel"] - s["clr"], g["y0"] + g["t"] + s["clr"] + 0.2,
+            a["z"][0] - 0.4, a["z"][1] + 0.4 + DOOR_DROP, s["r"])
 
 
-def plunger_hole_cut():
-    y0, y1, z0, z1, r = plunger_hole_rect()
+def door_slot_cut():
+    y0, y1, z0, z1, r = door_slot_rect()
     return m3.Manifold.batch_hull([m3.Manifold.cylinder(4.5, r, r, 20).rotate([0, 90, 0]).translate([61.5, y, z])
                                    for y in (y0 + r, y1 - r) for z in (z0 + r, z1 - r)])
 
 
-def plunger_part(t=0.0):
-    """The plunger in its place, pushed in by t mm (0: at rest, on the wall)."""
-    g, w, gr = PLUNGER, PLUNGER["wedge"], PLUNGER["groove"]
-    (y0, y1), (z0, z1) = g["y"], g["z"]
-    yc = (y0 + y1) / 2
-    stem = box(g["x_top"], g["x_out"], y0, y1, z0, z1) - box(g["x_top"] - 0.1, g["x_out"] + 0.1, yc - gr["w"] / 2,
-                                                            yc + gr["w"] / 2, z0 - 0.1, z0 + gr["d"])
-    xt, o = w["x_top"], w["out"]
-    wedge = m3.CrossSection([[(xt, y0 + 0.01), (xt + o, y0 - o), (w["x_bot"], y0 - o), (w["x_bot"], y0 + 0.01)]]) \
-        .extrude(z1 - z0).translate([0, 0, z0])
-    return (stem + wedge).translate([-t, 0, 0])
+def door_keepout():
+    """(y0, y1, z0, z1) of the bottom wall the USB-C slashes keep clear of: the slot."""
+    return [door_slot_rect()[:4]]
+
+
+def _slash_clear(y, z, r):
+    for y0, y1, z0, z1 in door_keepout():
+        if np.hypot(max(y0 - y, 0, y - y1), max(z0 - z, 0, z - z1)) < r + DOOR["slash_clear"]:
+            return False
+    return True
 
 
 def usb_slash_segments():
@@ -663,8 +673,8 @@ def usb_slash_segments():
                 continue
             kept.append(run)
         segs += [[tuple(map(float, p)) for p in seg] for _, seg in kept]
-    # cut each slash back where it would come closer than PLUNGER["slash_clear"] to the button plunger's hole
-    # or floor; keep the pieces at least min_len long
+    # cut each slash back where it would come closer than DOOR["slash_clear"] to the button door's slot;
+    # keep the pieces at least min_len long
     out = []
     for (ya, za), (yb, zb) in segs:
         ts = np.linspace(0.0, 1.0, 400)
@@ -1018,8 +1028,8 @@ def front_cover():
         parts.append(box(x0, x0 + tr["t"], y0 - tr["over"], y1 + tr["over"], FACE - 0.4, tr["z1"]) - pocket_room)
     ch_ribs, ch_slots = sps30_chambers() if not BARE else ([], [])
     if not BARE:
-        ch_slots += sps30_hole_fillets() + [plunger_hole_cut()]
-        ch_ribs = ch_ribs + plunger_guides()
+        ch_slots += sps30_hole_fillets() + [door_slot_cut()]
+        ch_ribs = ch_ribs + door_clips()
     parts += ch_ribs
     cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
                                                  front_mark_cut()]
@@ -1207,15 +1217,15 @@ def main():
     save_stl(OUT / "back-case.stl", bk, "Indoor back case, from AirGradient DIY PRO Lower Case")
     sps = np.vstack([tris_of(m) for m in sps30_model().values()])
     save_stl(OUT / "sps30.stl", sps, "Sensirion SPS30 after the datasheet outline, in its place in the enclosure")
-    plunger_t = tris_of(plunger_part())
-    # print orientation: lying on its 5 x 9 face with the wedge's profile flat on the bed, groove up
-    sp = plunger_t * np.array([-1.0, 1.0, -1.0])            # turned over about y: groove side up, no supports
-    sp[..., 0] -= sp[..., 0].min(); sp[..., 1] -= sp[..., 1].min(); sp[..., 2] -= sp[..., 2].min()
-    save_stl(OUT / "button-plunger.stl", sp, "Indoor enclosure button-0 plunger, flat, groove up (no supports)")
-    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, plunger_t] + [t for _, t in mods]), "Modular indoor assembly")
-    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, plunger_t] + [t for _, t in mods]),
+    door_t = tris_of(button_door_part())
+    # print orientation: lying flat on its SPS30-side face (the rod is as thick as the plate), no supports
+    dp = np.stack([door_t[..., 0], door_t[..., 2], -door_t[..., 1]], -1)
+    dp -= dp.reshape(-1, 3).min(0)
+    save_stl(OUT / "button-door.stl", dp, "Indoor enclosure button-0 door, lying flat (no supports)")
+    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, door_t] + [t for _, t in mods]), "Modular indoor assembly")
+    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, door_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, back=back_t, mods=mods, plunger=plunger_t)
+    return dict(cover=cover_t, back=back_t, mods=mods, door=door_t)
 
 
 if __name__ == "__main__":
