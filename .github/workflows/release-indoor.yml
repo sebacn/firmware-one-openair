@@ -11,7 +11,9 @@ name: Release indoor firmware
 #   modular-indoor-lolin-s2-mini-factory.bin  bootloader + partitions + app, for a
 #                                             first flash at offset 0x0 (esptool)
 #   SHA256SUMS
-# If the tag already exists, nothing is released. Pushing a tag indoor-vX.Y.Z by
+# If the release already exists, nothing is released; a version not above the
+# highest indoor-v* tag already there fails the run (the monitors install the
+# highest version, whatever the release date). Pushing a tag indoor-vX.Y.Z by
 # hand also releases that commit, and the Actions tab can run it for the current
 # VERSION (workflow_dispatch).
 # Monitors pick the newest release that is neither a draft nor a pre-release, so a
@@ -64,6 +66,12 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Never release below (or at) the highest indoor-v* tag already there: monitors
+          # install the highest version, so a lower one would be published for nothing.
+          highest=$(git tag -l 'indoor-v*' | grep -E '^indoor-v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$tag" | sort -V | tail -1 || true)
+          if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$tag" | sort -V | tail -1)" != "$tag" ]; then
+            echo "::error::$tag is not above the highest release tag $highest; set firmware/modular/indoor/VERSION (or the tag) higher"; exit 1
           fi
           if [ "${GITHUB_REF_TYPE}" != tag ]; then
             if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
