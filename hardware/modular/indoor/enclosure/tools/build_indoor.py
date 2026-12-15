@@ -578,6 +578,11 @@ DOOR = dict(y0=-78.6, t=2.0, x=(56.2, 62.6), ztop=-1.2,                 # plate;
             travel=0.8,                                                  # knob travel to the slot's end
             clips=dict(x=((52.1, 55.6), (60.4, 62.6)), wall=1.0, clr=0.15, gap=1.5, top=1.25),
             slot=dict(clr=0.15, r=0.5),
+            # door v2 only: a fitting pad on the door's button side, 6 x 6 mm, 2 mm thick, centred on the
+            # button's actuator. It is printed too thick on purpose: file or sand it down until the door, with
+            # the S2 Mini fitted, rests just clear of the actuator (as printed it overlaps it by 1.85 mm, and
+            # the button's body and the S2 Mini's edge by 0.25).
+            pad=dict(w=6.0, h=6.0, d=2.0, c=(58.8, -7.0)),
             slash_clear=1.2)                                             # wall kept round the slot
 DOOR_HY = DOOR["y0"] + DOOR["t"] / 2                                     # the rod's axis: y DOOR_HY, z rod z
 DOOR_DROP = DOOR["clips"]["top"] + DOOR["rod"]["d"] / 2 + 0.1            # how far the door comes down to snap in
@@ -589,14 +594,19 @@ def door_angle(dy, z=None):
     return float(np.degrees(np.arctan(dy / ((sum(a["z"]) / 2 if z is None else z) - r["z"]))))
 
 
-def button_door_part(theta=0.0):
-    """The door in its place, turned theta degrees toward the button (0: at rest)."""
+def button_door_part(theta=0.0, pad=False):
+    """The door in its place, turned theta degrees toward the button (0: at rest); pad: door v2."""
     g, r, n, a = DOOR, DOOR["rod"], DOOR["notch"], DOOR["arm"]
     y0, y1 = g["y0"], g["y0"] + g["t"]
     plate = box(*g["x"], y0, y1, r["z"], g["ztop"]) - box(*n["x"], y0 - 0.1, y1 + 0.1, r["z"] - 1.5, n["z"])
     rod = m3.Manifold.cylinder(r["x"][1] - r["x"][0], r["d"] / 2, r["d"] / 2, 32).rotate([0, 90, 0]) \
         .translate([r["x"][0], DOOR_HY, r["z"]])
+    pd = g["pad"]
+    pad_box = box(pd["c"][0] - pd["w"] / 2, pd["c"][0] + pd["w"] / 2, y0 - pd["d"], y0 + 0.01,
+              pd["c"][1] - pd["h"] / 2, pd["c"][1] + pd["h"] / 2)
     m = plate + rod + box(*a["x"], y0, y1, *a["z"])
+    if pad:
+        m = m + pad_box
     return m.translate([0, -DOOR_HY, -r["z"]]).rotate([theta, 0, 0]).translate([0, DOOR_HY, r["z"]])
 
 
@@ -1221,11 +1231,15 @@ def main():
     # print orientation: lying flat on its SPS30-side face (the rod is as thick as the plate), no supports
     dp = np.stack([door_t[..., 0], door_t[..., 2], -door_t[..., 1]], -1)
     dp -= dp.reshape(-1, 3).min(0)
-    save_stl(OUT / "button-door.stl", dp, "Indoor enclosure button-0 door, lying flat (no supports)")
+    save_stl(OUT / "button-door.stl", dp, "Indoor enclosure button-0 door v1, lying flat (no supports)")
+    door2_t = tris_of(button_door_part(pad=True))
+    dp2 = np.stack([door2_t[..., 0], door2_t[..., 2], -door2_t[..., 1]], -1)
+    dp2 -= dp2.reshape(-1, 3).min(0)                         # lying on the same face: the pad on top
+    save_stl(OUT / "button-door-v2.stl", dp2, "Indoor enclosure button-0 door v2 (fitting pad), lying flat (no supports)")
     save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, door_t] + [t for _, t in mods]), "Modular indoor assembly")
     save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, door_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, back=back_t, mods=mods, door=door_t)
+    return dict(cover=cover_t, back=back_t, mods=mods, door=door_t, door2=door2_t)
 
 
 if __name__ == "__main__":

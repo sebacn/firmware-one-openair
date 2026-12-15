@@ -1,6 +1,7 @@
 """Drawings of the button-0 door: cuts across it at rest and pressed (through the button and both clips),
-seen from inside, fitting, and the bottom wall from outside. Writes docs/button-door.pdf (4 pages),
-docs/button-door.png (page 1) and docs/button-door-fitting.png (page 3).
+seen from inside, fitting, the bottom wall from outside, and door v2. Writes docs/button-door.pdf (5 pages),
+docs/button-door.png (page 1), docs/button-door-fitting.png (page 3) and docs/button-door-v2.png (door v2 with
+its fitting pad, page 5).
 
     python3 hardware/modular/indoor/enclosure/tools/door_pdf.py
 """
@@ -22,7 +23,7 @@ class dp:                                    # the names the drawing code uses
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.path import Path
-from matplotlib.patches import PathPatch
+from matplotlib.patches import PathPatch, Rectangle
 from matplotlib.backends.backend_pdf import PdfPages
 cov = dp.cover()
 def man(t):
@@ -106,10 +107,62 @@ ax.set_xlim(-104, -56); ax.set_ylim(-15.5, 5); ax.set_aspect("equal")
 ax.set_title("Bottom wall from outside: the knob (yellow) in its slot; USB-C on the left", fontsize=10)
 ax.set_xlabel(f"y (mm). Slot {abs(dp.slot_cut().bounding_box()[4]-dp.slot_cut().bounding_box()[1]):.1f} × {abs(dp.slot_cut().bounding_box()[5]-dp.slot_cut().bounding_box()[2]):.1f} mm, R0.5; slash vent area {bi.usb_slash_section().area():.0f} mm²", fontsize=8.5)
 fig.tight_layout(); figs.append(fig)
+# page: door v2, the fitting pad
+pd = bi.DOOR["pad"]
+d_new = bi.button_door_part(0, pad=True)
+d_old = bi.button_door_part(0)
+YZ = lambda p: np.c_[p[:, 1], p[:, 0]]
+fig = plt.figure(figsize=(13, 13), dpi=110)
+cov_ = cov
+axs = [fig.add_subplot(2, 2, i + 1) for i in range(4)]
+for ax, d, t in ((axs[0], d_old, "Door v1: cut through the button (x 58.8)"), (axs[1], d_new, "Door v2 with its fitting pad, as printed")):
+    polys(sec_x(cov, 58.8), ax, YZ, fc="#d9d3c5", ec="#555", lw=0.6)
+    polys(sec_x(mcu, 58.8), ax, YZ, fc="#e9a07a", ec="#a04a1a", lw=0.6)
+    polys(sec_x(d, 58.8), ax, YZ, fc="#f0c419", ec="#8a6d00", lw=1.0, alpha=0.85)
+    if d is d_new:
+        polys(sec_x(d ^ mcu, 58.8), ax, YZ, fc="#d62728", ec="#8b0000", lw=0.8)
+    ax.set_xlim(-84, -72); ax.set_ylim(-13.5, -1); ax.set_aspect("equal"); ax.set_title(t, fontsize=10)
+    ax.set_xlabel("y (mm)   ← S2 Mini / USB-C side          SPS30 side →", fontsize=8); ax.set_ylabel("z (mm)", fontsize=8)
+axs[0].annotate("0.15 gap", (-78.68, -7.0), (-83.5, -3.0), fontsize=8.5, arrowprops=dict(arrowstyle="->"))
+axs[1].annotate("pad 2.0 thick, 6 high", (-79.6, -5.0), (-83.5, -2.0), fontsize=8.5, arrowprops=dict(arrowstyle="->"))
+axs[1].annotate("red: overlap as printed:\n1.85 into the actuator,\n0.25 into the button body\nand the PCB edge", (-79.6, -7.0), (-83.8, -12.6), fontsize=8, color="#b00", arrowprops=dict(arrowstyle="->", color="#b00"))
+# from inside, cut at the button's height
+ax = axs[2]
+F = lambda p: np.c_[p[:, 1], -p[:, 0]]
+reg = box(48, 70, -90, -66, -16, 6)
+polys((cov ^ reg).slice(-7.0), ax, F, fc="#d9d3c5", ec="#555", lw=0.6)
+polys((mcu ^ reg).slice(-8.4), ax, F, fc="#c9e6b8", ec="#4a8a2a", lw=0.6)
+polys((mcu ^ reg).slice(-7.0), ax, F, fc="#e9a07a", ec="#a04a1a", lw=0.6)
+polys(d_new.slice(-7.0), ax, F, fc="#f0c419", ec="#8a6d00", lw=1.0, alpha=0.85)
+polys((d_new ^ mcu).slice(-7.0), ax, F, fc="#d62728", ec="#8b0000", lw=0.8)
+ax.set_xlim(-86, -72); ax.set_ylim(-66, -50); ax.set_aspect("equal"); ax.set_title("From inside, cut at the button's height (z −7), as printed", fontsize=10)
+ax.set_xlabel("y (mm)", fontsize=8); ax.set_ylabel("−x (mm): up = toward the top wall", fontsize=8)
+ax.annotate("pad 6 wide, centred\non the actuator", (-79.6, -58.8), (-85.5, -51.5), fontsize=8.5, arrowprops=dict(arrowstyle="->"))
+# the door's button side, face on
+ax = axs[3]
+G = lambda p: np.c_[-p[:, 0], p[:, 1]]          # looking at the door from the S2 Mini side: x right->left? use (-x, z)
+polys((d_old ^ box(40, 70, -78.7, -78.5, -16, 6)).project(), ax, lambda p: np.c_[p[:, 0], p[:, 1]] if False else np.c_[-p[:, 0], p[:, 1]], fc="#f0c419", ec="#8a6d00", lw=1.0)
+x0, x1 = pd["c"][0] - pd["w"] / 2, pd["c"][0] + pd["w"] / 2; z0, z1 = pd["c"][1] - pd["h"] / 2, pd["c"][1] + pd["h"] / 2
+ax.add_patch(Rectangle((-x1, z0), x1 - x0, z1 - z0, fc="#d9a400", ec="k", lw=1.2))
+ax.add_patch(Rectangle((-59.8, -7.5), 2.0, 1.0, fill=False, ec="#a04a1a", lw=1.2, ls="--"))
+ax.text(-58.8, -8.0, "actuator", ha="center", va="top", fontsize=8, color="#a04a1a")
+def dim(p0, p1, t, off):
+    ax.annotate("", p0, p1, arrowprops=dict(arrowstyle="<->", color="r", lw=0.9)); ax.text((p0[0] + p1[0]) / 2 + off[0], (p0[1] + p1[1]) / 2 + off[1], t, color="r", fontsize=9, ha="center")
+dim((-x1, z1 + 0.6), (-x0, z1 + 0.6), "6.0", (0, 0.25))
+dim((-x1 - 0.7, z0), (-x1 - 0.7, z1), "6.0", (-0.6, 0))
+ax.text(-58.8, -5.0, "pad, 2.0 thick", ha="center", fontsize=8.5)
+ax.set_xlim(-68, -50); ax.set_ylim(-14, 0); ax.set_aspect("equal")
+ax.set_title("The door seen from the button side", fontsize=10)
+ax.set_xlabel("x (mm)   bottom wall ←          → top wall", fontsize=8); ax.set_ylabel("z (mm)", fontsize=8)
+fig.text(0.5, 0.008, "Door v2: sand or file the pad (flat, parallel to the door) until the door, with the S2 Mini fitted, rests just clear of the actuator "
+         "(in this model that is nearly all 2 mm of it). Both doors fit the same cover.", ha="center", fontsize=9)
+fig.tight_layout(rect=(0, 0.02, 1, 1)); figs.append(fig)
+
 DOCS = bi.ENC / "docs"
 figs[0].savefig(DOCS / "button-door.png")
 figs[2].savefig(DOCS / "button-door-fitting.png")
+figs[-1].savefig(DOCS / "button-door-v2.png")
 with PdfPages(DOCS / "button-door.pdf") as pdf:
     for f in figs:
         pdf.savefig(f)
-print(f"wrote {DOCS / 'button-door.pdf'}, button-door.png and button-door-fitting.png")
+print(f"wrote {DOCS / 'button-door.pdf'}, button-door.png, button-door-fitting.png and button-door-v2.png")
