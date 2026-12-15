@@ -813,12 +813,14 @@ def sps30_clip_vent():
 
 
 def sps30_hole_fillets():
-    """Round 1 mm fillets on the outside edges of the SPS30's two holes (cuts)."""
+    """Round 1 mm fillets on the outside edges of the SPS30's holes (cuts): its two ports and the third vent
+    through its fixation clip's pocket."""
     f, c = EDGE_FILLET, SPS30_CHAMBER
     rf, xo = f["r"], f["wall_out"]
+    holes = [(y0, y1, z0, z1, c["r"]) for _, y0, y1, z0, z1 in sps30_holes()]
+    holes.append((*sps30_clip_vent_rect(), SPS30_CLIP_VENT["r"]))
     out = []
-    for port, y0, y1, z0, z1 in sps30_holes():
-        r = c["r"]
+    for y0, y1, z0, z1, r in holes:
 
         def slab(d):
             g = rf - np.sqrt(max(rf * rf - (rf - d) ** 2, 0.0))       # growth at depth d into the wall
