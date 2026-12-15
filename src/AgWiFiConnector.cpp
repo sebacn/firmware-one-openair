@@ -124,6 +124,22 @@ bool WifiConnector::connect(String modelName) {
       "it if you are sure you don't want to use any AirGradient cloud "
       "features. As a result you will not receive automatic firmware updates, "
       "configuration settings from cloud and the measure data will not reach the AirGradient dashboard.</p>");
+#ifdef AG_GITHUB_OTA
+  // Firmware updates from this repository's GitHub releases: a select that writes the hidden
+  // "fwUpdate" field, which WiFiManager returns with the form.
+  String fwMode = config.getFirmwareUpdateMode();
+  fwUpdateSelectHtml =
+      String("<br/><label for='fwUpdateSel'>Firmware updates (GitHub releases)</label>"
+             "<select id='fwUpdateSel' onchange=\"document.getElementById('fwUpdate').value=this.value\">") +
+      "<option value='auto'" + (fwMode == "auto" ? " selected" : "") + ">Install automatically</option>" +
+      "<option value='notify'" + (fwMode == "notify" ? " selected" : "") +
+      ">Check only, install from the device's web page</option>" +
+      "<option value='off'" + (fwMode == "off" ? " selected" : "") + ">Off</option></select>";
+  WiFiManagerParameter fwUpdateSelect(fwUpdateSelectHtml.c_str());
+  WiFiManagerParameter fwUpdate("fwUpdate", "", fwMode.c_str(), 7, "type=\"hidden\"", WFM_NO_LABEL);
+  WIFI()->addParameter(&fwUpdateSelect);
+  WIFI()->addParameter(&fwUpdate);
+#endif
   setupProvisionByPortal(&disableCloud, &disableCloudInfo);
 
 #ifdef ESP32
@@ -304,6 +320,12 @@ bool WifiConnector::connect(String modelName) {
               String(config.isCloudConnectionDisabled() ? "True" : "False") + String(" to ") +
               String(result == "T" ? "True" : "False") + String(" successful"));
       config.setDisableCloudConnection(result == "T");
+#ifdef AG_GITHUB_OTA
+      String fw = String(fwUpdate.getValue());
+      if (Configuration::isFirmwareUpdateModeValid(fw)) {
+        config.setFirmwareUpdateMode(fw);
+      }
+#endif
     }
     hasPortalConfig = false;
     bleNotifyStatus(PROV_WIFI_CONNECT);

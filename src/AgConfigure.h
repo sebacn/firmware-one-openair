@@ -135,6 +135,11 @@ public:
   void setOfflineModeWithoutSave(bool offline);
   bool isCloudConnectionDisabled(void);
   void setDisableCloudConnection(bool disable);
+#ifdef AG_GITHUB_OTA
+  static bool isFirmwareUpdateModeValid(const String &mode);
+  String getFirmwareUpdateMode(void);
+  void setFirmwareUpdateMode(const String &mode);
+#endif
   bool isLedBarModeChanged(void);
   bool isMonitorDisplayCompensatedValues(void);
   bool isPMCorrectionChanged(void);

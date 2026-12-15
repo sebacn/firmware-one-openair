@@ -1,4 +1,13 @@
 #include "BoardDef.h"
+
+#if defined(AG_MODULAR_INDOOR)
+#ifndef LED_BAR_PIN
+#define LED_BAR_PIN 18 /** LOLIN S2 Mini GPIO18: data line of the WS2812B LED bar */
+#endif
+#ifndef LED_BAR_COUNT
+#define LED_BAR_COUNT 11
+#endif
+#endif
 #if defined(ESP32)
 #include "esp32-hal-log.h"
 #endif
@@ -164,7 +173,7 @@ const BoardDef bsps[_BOARD_MAX] = {
                 {
                     .uart_tx_pin = 1,
                     .uart_rx_pin = 0,
-#if defined(ESP8266)
+#if defined(ESP8266) || defined(AG_MODULAR_INDOOR)
                     .supported = false,
 #else
                     .supported = true,
@@ -175,7 +184,7 @@ const BoardDef bsps[_BOARD_MAX] = {
                 {
                     .uart_tx_pin = -1,
                     .uart_rx_pin = -1,
-#if defined(ESP8266)
+#if defined(ESP8266) || defined(AG_MODULAR_INDOOR)
                     .supported = false,
 #else
                     .supported = true,
@@ -183,8 +192,14 @@ const BoardDef bsps[_BOARD_MAX] = {
                 },
             .I2C =
                 {
+#if defined(AG_MODULAR_INDOOR)
+                    /** Modular indoor (LOLIN S2 Mini, OneOpenAir): pins from the PlatformIO env */
+                    .sda_pin = I2C_SDA_PIN,
+                    .scl_pin = I2C_SCL_PIN,
+#else
                     .sda_pin = 7,
                     .scl_pin = 6,
+#endif
 #if defined(ESP8266)
                     .supported = false,
 #else
@@ -197,6 +212,10 @@ const BoardDef bsps[_BOARD_MAX] = {
                     .pin = -1,
                     .activeLevel = 1,
                     .supported = false,
+#elif defined(AG_MODULAR_INDOOR)
+                    .pin = 0, /** LOLIN S2 Mini button 0 (GPIO0), active low */
+                    .activeLevel = 0,
+                    .supported = true,
 #else
                     .pin = 9,
                     .activeLevel = 0,
@@ -211,6 +230,13 @@ const BoardDef bsps[_BOARD_MAX] = {
                     .onState = 0,
                     .supported = false,
                     .rgbSupported = false,
+#elif defined(AG_MODULAR_INDOOR)
+                    /** Modular indoor: WS2812B LED bar, data pin and count from the env */
+                    .pin = LED_BAR_PIN,
+                    .rgbNum = LED_BAR_COUNT,
+                    .onState = 1,
+                    .supported = true,
+                    .rgbSupported = true,
 #else
                     .pin = 10,
                     .rgbNum = 11,
@@ -235,7 +261,8 @@ const BoardDef bsps[_BOARD_MAX] = {
                 },
             .WDG =
                 {
-#if defined(ESP8266)
+#if defined(ESP8266) || defined(AG_MODULAR_INDOOR)
+                    /** No external watchdog on the modular indoor */
                     .resetPin = -1,
                     .supported = false,
 #else

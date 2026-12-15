@@ -70,6 +70,12 @@ JSON_PROP_DEF(pps);
 JSON_PROP_DEF(cellOperators);
 JSON_PROP_DEF(cellOperatorId);
 JSON_PROP_DEF(cellOperatorFailCount);
+#ifdef AG_GITHUB_OTA
+/** Firmware updates from this repository's GitHub releases: "auto" (check and install), "notify" (check
+ * only; install on request from the local server) or "off". Set in the Wi-Fi setup portal or with PUT /config. */
+JSON_PROP_DEF(firmwareUpdateMode);
+#define jprop_firmwareUpdateMode_default              "auto"
+#endif
 
 #define jprop_model_default                           ""
 #define jprop_country_default                         "TH"
@@ -585,6 +591,9 @@ void Configuration::defaultConfig(bool persist) {
   jconfig[jprop_cellOperators] = jprop_cellOperators_default;
   jconfig[jprop_cellOperatorId] = jprop_cellOperatorId_default;
   jconfig[jprop_cellOperatorFailCount] = jprop_cellOperatorFailCount_default;
+#ifdef AG_GITHUB_OTA
+  jconfig[jprop_firmwareUpdateMode] = jprop_firmwareUpdateMode_default;
+#endif
 
   // PM2.5 default correction
   pmCorrection.algorithm = COR_ALGO_PM_NONE;
@@ -974,6 +983,29 @@ bool Configuration::parse(String data, bool isLocal) {
       }
     }
   }
+
+#ifdef AG_GITHUB_OTA
+  if (JSON.typeof_(root[jprop_firmwareUpdateMode]) == "string") {
+    String mode = root[jprop_firmwareUpdateMode];
+    String oldMode = jconfig[jprop_firmwareUpdateMode];
+    mode.toLowerCase();
+    if (isFirmwareUpdateModeValid(mode)) {
+      if (mode != oldMode) {
+        changed = true;
+        jconfig[jprop_firmwareUpdateMode] = mode;
+        configLogInfo(String(jprop_firmwareUpdateMode), oldMode, mode);
+      }
+    } else {
+      failedMessage = jsonValueInvalidMessage(String(jprop_firmwareUpdateMode), mode);
+      jsonInvalid();
+      return false;
+    }
+  } else if (jsonTypeInvalid(root[jprop_firmwareUpdateMode], "string")) {
+    failedMessage = jsonTypeInvalidMessage(String(jprop_firmwareUpdateMode), "string");
+    jsonInvalid();
+    return false;
+  }
+#endif
 
   if (JSON.typeof_(root[jprop_temperatureUnit]) == "string") {
     String unit = root[jprop_temperatureUnit];
@@ -1658,6 +1690,16 @@ void Configuration::toConfig(const char *buf) {
     logInfo("toConfig: httpDomain changed");
   }
 
+#ifdef AG_GITHUB_OTA
+  /** Validate firmware update mode */
+  if (JSON.typeof_(jconfig[jprop_firmwareUpdateMode]) != "string" ||
+      !isFirmwareUpdateModeValid(String((const char *)jconfig[jprop_firmwareUpdateMode]))) {
+    jconfig[jprop_firmwareUpdateMode] = jprop_firmwareUpdateMode_default;
+    changed = true;
+    logInfo("toConfig: firmwareUpdateMode changed");
+  }
+#endif
+
   /** Validate temperature unit */
   if (JSON.typeof_(jconfig[jprop_temperatureUnit]) != "string") {
     isConfigFieldInvalid = true;
@@ -1915,6 +1957,28 @@ void Configuration::setOfflineMode(bool offline) {
 void Configuration::setOfflineModeWithoutSave(bool offline) {
   _offlineMode = offline;
 }
+
+#ifdef AG_GITHUB_OTA
+bool Configuration::isFirmwareUpdateModeValid(const String &mode) {
+  return mode == "auto" || mode == "notify" || mode == "off";
+}
+
+String Configuration::getFirmwareUpdateMode(void) {
+  String mode = jconfig[jprop_firmwareUpdateMode];
+  return isFirmwareUpdateModeValid(mode) ? mode : String(jprop_firmwareUpdateMode_default);
+}
+
+void Configuration::setFirmwareUpdateMode(const String &mode) {
+  String m = mode;
+  m.toLowerCase();
+  if (!isFirmwareUpdateModeValid(m)) {
+    return;
+  }
+  logInfo("Set firmwareUpdateMode to " + m);
+  jconfig[jprop_firmwareUpdateMode] = m;
+  saveConfig();
+}
+#endif
 
 bool Configuration::isCloudConnectionDisabled(void) {
   bool disabled = jconfig[jprop_disableCloudConnection];
