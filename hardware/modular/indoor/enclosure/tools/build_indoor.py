@@ -882,11 +882,13 @@ def flatten_sides(cover):
 
 
 # "Ag" (AirGradient) engraved in the front face, read from the front: DejaVu Sans Bold (it comes with
-# matplotlib), capital 14 mm high, 0.6 mm deep (1.4 mm of the 2 mm face left), centred in the plain part of
+# matplotlib), capital 22 mm high, 0.6 mm deep (1.4 mm of the 2 mm face left), centred in the plain part of
 # the face left of the OLED window (over the SPS30 and S2 Mini: no openings there). It prints face down,
-# so the letters are recesses in the first layers: no supports. Paint or a paint marker rubbed into them
-# and wiped off the face gives contrast.
-FRONT_MARK = dict(text="Ag", cap=14.0, depth=0.6, centre=(38.2, -59.0))   # centre: (x, y) of the text's box
+# so the letters are recesses in the first layers: no supports. The islands inside the letters (the A's
+# triangle, the g's bowl) are separate patches on the bed in those layers; at this size they are 26 and
+# 52 mm^2 (11 and 21 at 14 mm), big enough to stick. Paint or a paint marker rubbed into the letters and
+# wiped off the face gives contrast.
+FRONT_MARK = dict(text="Ag", cap=22.0, depth=0.6, centre=(38.2, -59.0))   # centre: (x, y) of the text's box
 
 
 def front_mark_outline():
