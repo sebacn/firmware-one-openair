@@ -22,6 +22,7 @@ A wall-hung indoor air-quality monitor: a WEMOS LOLIN S2 Mini (ESP32-S2) or LOLI
 | 1.3" OLED | SH1106 128 × 64 display, driven by the firmware (as on the DIY PRO). | 0x3C | 3.3 V |
 | LED bar | 11 LEDs of a 2.7 mm wide WS2812B-2020 strip (160 LEDs/m, 6.25 mm pitch), as the ONE's LED bar: air quality colours by CO₂ or PM. It fits the front cover's LED bar channel ([enclosure](enclosure/README.md)). | — | 5 V from **VBUS** |
 | R3 | 330 Ω in series with the LED bar data line, close to the first LED. | — | — |
+| U1 (optional) | GY-302 light sensor module (ROHM BH1750), for the front cover variant with the light sensor window ([enclosure](enclosure/README.md)). Not read by the firmware yet. | 0x23 | 3V3 |
 | C1 | 470 µF (6.3 V or more) across the LED bar's 5 V and GND. | — | 5 V |
 | R1, R2 | I2C pull-ups, 4.7 kΩ from SDA and SCL to 3.3 V, as on the outdoor sheet. | — | 3.3 V |
 
@@ -31,11 +32,11 @@ Module photos and datasheet notes are in the outdoor README's parts table; the p
 
 | S2 Mini pin | S3 Mini pin | Goes to |
 | --- | --- | --- |
-| **33** (SDA) | **35** (SDA) | SDA of the SPS30, SCD41, SHT45, SGP41 and OLED; R1 to 3V3 |
+| **33** (SDA) | **35** (SDA) | SDA of the SPS30, SCD41, SHT45, SGP41, OLED and GY-302 (optional); R1 to 3V3 |
 | **35** (SCL) | **36** (SCL) | SCL of the same modules; R2 to 3V3 |
 | **18** | **18** | LED bar DIN, through R3 |
 | **VBUS** | **VBUS** | SPS30 VDD (5 V); LED bar 5 V, with C1 |
-| **3V3** | **3V3** | VIN / VCC of the SCD41, SHT45, SGP41 and OLED; R1, R2 |
+| **3V3** | **3V3** | VIN / VCC of the SCD41, SHT45, SGP41, OLED and GY-302 (optional); R1, R2 |
 | **GND** | **GND** | GND of every module and of the LED bar, and SPS30 SEL |
 
 These are the Arduino-ESP32 2.0.17 default Wire pins of each board (`lolin_s2_mini`, `lolin_s3_mini`); on the S2 Mini they are the same as the outdoor S2 Mini image. The board's VBUS pin is tied straight to the USB-C connector, which is fine here because nothing else feeds it (the outdoor version needs a Schottky there for its M8 supply). On the S2 Mini, leave GPIO0, 3, 4, 5, 7, 9, 11, 12, 15, 37 and 39 free; the outdoor README's variant C section says why. On the S3 Mini, leave GPIO0 (button 0), GPIO3 (strapping) and GPIO4 and 5 free (the sketch drives GPIO3/4/5 while it looks for a cellular card).
