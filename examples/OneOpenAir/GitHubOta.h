@@ -1,7 +1,8 @@
 /**
- * Firmware updates from GitHub releases (modular indoor monitor).
+ * Firmware updates from GitHub releases (modular monitors).
  *
- * Built only when AG_GITHUB_OTA is defined (firmware/modular/indoor/platformio.ini). The monitor asks
+ * Built only when AG_GITHUB_OTA is defined (firmware/modular/indoor and outdoor platformio.ini;
+ * each env names its own tag prefix and release asset). The monitor asks
  * the GitHub API for the newest release of AG_GITHUB_OTA_REPO whose tag starts with
  * AG_GITHUB_OTA_TAG_PREFIX and that carries the asset AG_GITHUB_OTA_ASSET (the firmware .bin), compares
  * its version with the running one (GIT_VERSION), and can download and install it. TLS is verified

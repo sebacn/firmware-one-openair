@@ -53,6 +53,24 @@ On these environments the sketch probes I2C for a CO2 sensor and reads the SPS30
 
 The sketch still drives GPIO3, GPIO4 and GPIO5 while it looks for a cellular card. Do not wire those pins on any of these boards.
 
+### Firmware updates from GitHub
+
+The outdoor images update themselves from this repository's GitHub releases (`AG_GITHUB_OTA`), the same way as the [indoor monitor](../indoor/README.md#firmware-updates-from-github). AirGradient's firmware server is not asked any more: it serves the stock Open Air image, which is built for the ESP32-C3 and which these boards reject.
+
+- **Releases:** tags `outdoor-vX.Y.Z`, separate from the indoor `indoor-v*` releases. Each release has one app image per board, and each image asks only for its own file:
+
+  | Image (env) | Release file |
+  | --- | --- |
+  | `modular-outdoor-lolin32`, `-esp32-d1mini`, `-lolin32-lite` | `modular-outdoor-lolin32.bin` |
+  | `modular-outdoor-esp32s3-n16r8` | `modular-outdoor-esp32s3-n16r8.bin` |
+  | `modular-outdoor-lolin-s2-mini` | `modular-outdoor-lolin-s2-mini.bin` |
+
+  Next to each is a `-factory.bin` (bootloader + partitions + app) to flash a new board at 0x0, plus `SHA256SUMS`.
+- **Setting:** *Firmware updates (GitHub releases)* on the Wi-Fi setup page (*Install automatically*, *Check only*, *Off*), stored as `firmwareUpdateMode`. A monitor set up over Bluetooth gets the default, automatic; change it with `PUT /config` on the local server.
+- **Check:** at start and every hour, with or without the AirGradient cloud connection; the highest `outdoor-vX.Y.Z` release that is not a draft or pre-release is installed if it is newer than the running one. `GET /firmware` and `POST /firmware/update` on the local server show the status and install now.
+- **Safety:** HTTPS verified against Mozilla's roots, SHA-256 of the file checked against GitHub's, and the ESP image check (which also refuses an image for another chip) before the new firmware is started.
+- **Release:** set [`/firmware/modular/outdoor/VERSION`](../../../firmware/modular/outdoor/VERSION) higher in a pull request and merge it into dev; [`.github/workflows/release-outdoor.yml`](../../../.github/workflows/release-outdoor.yml) tags the commit, builds the three images and publishes the release. Pushing an `outdoor-vX.Y.Z` tag by hand works too. The version must be above the highest `outdoor-v*` tag already there.
+
 ## Modules
 
 AliExpress listing pages did not return usable HTML to this environment (they block non-browser clients). Pinouts and voltages below are from the manufacturer's datasheet or the board pinout cited in the row. Confirm the silkscreen on the board you actually received before soldering.
@@ -419,15 +437,15 @@ pio run -d firmware/modular/outdoor -e modular-outdoor-lolin-s2-mini
 pio run -e esp32-c3
 ```
 
-A build on 2026-11-29, after the LOLIN S2 Mini env. Variant A is the LOLIN32 image (`lolin32`). `modular-outdoor-esp32-d1mini` uses the same flags, including the ADC pins. `modular-outdoor-lolin32-lite` extends that env and was not rebuilt separately. The S2 image is smaller because NimBLE is not linked.
+A build on 2026-12-16, with the GitHub firmware updates (about 42 KB more than before on each image). Variant A is the LOLIN32 image (`lolin32`). `modular-outdoor-esp32-d1mini` uses the same flags, including the ADC pins. `modular-outdoor-lolin32-lite` extends that env and was not rebuilt separately. The S2 image is smaller because NimBLE is not linked.
 
 | Environment | Result | RAM | Flash |
 | --- | --- | --- | --- |
-| `modular-outdoor-lolin32` | success | 78548 / 327680 bytes (24.0%) | 1793941 / 1966080 bytes (91.2%) |
-| `modular-outdoor-esp32-d1mini` | success | 78548 / 327680 bytes (24.0%) | 1794005 / 1966080 bytes (91.2%) |
-| `modular-outdoor-esp32s3-n16r8` | success | 73976 / 327680 bytes (22.6% of internal SRAM; the 8 MB PSRAM is not in this number) | 1684577 / 1966080 bytes (85.7%) |
-| `modular-outdoor-lolin-s2-mini` | success | 74244 / 327680 bytes (22.7% of internal SRAM; the FN4R2's 2 MB PSRAM is not in this number) | 1504994 / 1966080 bytes (76.5%) |
+| `modular-outdoor-lolin32` | success | 80780 / 327680 bytes (24.7%) | 1835525 / 1966080 bytes (93.4%) |
+| `modular-outdoor-esp32-d1mini` | success (same flags; not rebuilt) | — | — |
+| `modular-outdoor-esp32s3-n16r8` | success | 76204 / 327680 bytes (23.3% of internal SRAM; the 8 MB PSRAM is not in this number) | 1727721 / 1966080 bytes (87.9%) |
+| `modular-outdoor-lolin-s2-mini` | success | 76472 / 327680 bytes (23.3% of internal SRAM; the FN4R2's 2 MB PSRAM is not in this number) | 1547950 / 1966080 bytes (78.7%) |
 
-Those numbers are with `AG_MODULAR_I2C` (SCD30/SCD41 auto-detect and SPS30 over I2C), `VBAT_ADC_PIN`, `VSOL_ADC_PIN` and `USB_PRESENT_ADC_PIN`. The two variant A rows use the same flags on board `lolin32`. Their flash totals differ because the environment name is compiled into file paths. The `esp32-c3` environment was not changed and was not rebuilt. The S2 Mini flash is 4 MB, and `partitions.csv` already ends at `0x400000`, so the app slot is the same 1.9 MB Open Air OTA slot as variant A.
+Those numbers are with `AG_GITHUB_OTA`, `AG_MODULAR_I2C` (SCD30/SCD41 auto-detect and SPS30 over I2C), `VBAT_ADC_PIN`, `VSOL_ADC_PIN` and `USB_PRESENT_ADC_PIN`. The variant A envs use the same flags on board `lolin32`; their flash totals differ by a few dozen bytes because the environment name is compiled into file paths. The `esp32-c3` environment was not changed and was not rebuilt. The S2 Mini flash is 4 MB, and `partitions.csv` already ends at `0x400000`, so the app slot is the same 1.9 MB Open Air OTA slot as variant A.
 
 The S3 image was linked against the `qio_opi` SDK libraries and `esptool` was invoked with `--flash_size 16MB`. The app partition is still the 4 MB Open Air slot (`0x1E0000` bytes), which is why the flash percentage is against 1.9 MB rather than 16 MB. The S2 image uses the board's default DIO flash mode and `--flash_size 4MB`. NimBLE is not linked.
