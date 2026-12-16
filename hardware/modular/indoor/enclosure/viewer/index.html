@@ -75,7 +75,10 @@ const PARTS_UI = [
   ['oled', 'OLED (optional)', '#3f4247'], ['ledbar', 'LED bar', '#f0c040']];
 // the two button doors fit the same cover: one at a time, picked with radio buttons
 const DOORS = [['door', 'Button door v1', '#e0a030'], ['door2', 'Button door v2 (fitting pad)', '#e07a30']];
-const HOUSING = ['front', 'back'];
+// two front covers: without or with the optional GY-302 light sensor (and the sensor itself)
+const COVERS = [['front', 'Front cover', '#d8d2c4'], ['front_ls', 'Front cover with GY-302 light sensor', '#2f5fc4']];
+let cover = 'front';
+const HOUSING = ['front', 'front_ls', 'back'];
 const vis = Object.fromEntries(PARTS_UI.map(p => [p[0], true]));
 vis.door = true; vis.door2 = false;
 
@@ -118,7 +121,9 @@ function decode(p) {
 function applyVis() {
   for (const m of items) {
     const u = m.userData;
-    m.visible = vis[u.key];
+    if (u.key === 'front' || u.key === 'front_ls') m.visible = vis.front && cover === u.key;
+    else if (u.key === 'gy302') m.visible = cover === 'front_ls';
+    else m.visible = vis[u.key];
   }
 }
 function applyOpacity(v) {
@@ -198,6 +203,12 @@ async function load() {
     const l = document.createElement('label');
     l.innerHTML = `<input type="checkbox" checked><span class="sw" style="background:${col}"></span>${lab}`;
     l.querySelector('input').onchange = e => { vis[k] = e.target.checked; applyVis(); };
+    $('parts').append(l);
+  }
+  for (const [k, lab, col] of COVERS) {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="radio" name="cover"${cover === k ? ' checked' : ''}><span class="sw" style="background:${col}"></span>${lab}`;
+    l.querySelector('input').onchange = () => { cover = k; applyVis(); };
     $('parts').append(l);
   }
   for (const [k, lab, col] of DOORS) {

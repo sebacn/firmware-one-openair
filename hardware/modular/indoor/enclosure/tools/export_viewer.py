@@ -24,7 +24,7 @@ import build_indoor as bi  # noqa: E402
 
 OUT = bi.ENC / "viewer"
 COLORS = {"front": "#d8d2c4", "back": "#b8bec8", "sps30": "#7ab929",
-          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247", "door": "#e0a030", "door2": "#e07a30", "ledbar": "#f0c040"}
+          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247", "door": "#e0a030", "door2": "#e07a30", "ledbar": "#f0c040", "front_ls": "#d8d2c4", "gy302": "#2f5fc4"}
 
 
 def to_three(t):
@@ -47,10 +47,12 @@ def main():
             "SCD41": ("scd41", "SCD41 CO2"), "MCU": ("mcu", "LOLIN S2 Mini, USB-C down (outline)"),
             "OLED": ("oled", "Optional 1.3\" OLED in the front window (outline)")}
     items = [("front", "Front cover: AirGradient DIY PRO, with module clips and a USB opening", "front", r["cover"]),
+             ("front_ls", "Front cover with GY-302: the same cover with the light sensor's standoffs and window", "front", r["cover_ls"]),
              ("back", "Back case: AirGradient DIY PRO, hole closed, top keyhole only", "back", r["back"]),
              ("door", "Button-0 door v1 (separate print): turns on its rod in two clips, knob through the bottom wall", "mods", r["door"]),
              ("door2", "Button-0 door v2: v1 with a 6 x 6 x 2 mm fitting pad on its button side, to sand to fit", "mods", r["door2"]),
-             ("ledbar", "LED bar: 11 LEDs of a 2.7 mm WS2812B-2020 strip, LEDs in pockets behind a 0.4 mm skin", "mods", r["ledbar"])]
+             ("ledbar", "LED bar: 11 LEDs of a 2.7 mm WS2812B-2020 strip, LEDs in pockets behind a 0.4 mm skin", "mods", r["ledbar"]),
+             ("gy302", "GY-302 light sensor (BH1750), optional: flat under the S2 Mini, sensor behind the window", "mods", r["gy302"])]
     for name, t in r["mods"]:
         k, label = keys[name]
         if name == "SPS30":                    # the detailed model, one mesh per colour

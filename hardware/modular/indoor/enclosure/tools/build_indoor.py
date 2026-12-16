@@ -10,6 +10,8 @@ hardware/modular/indoor/enclosure/:
 
     stl/front-cover.stl     AirGradient's Upper Case with a USB opening, seven
                             extra vent slots and clips for every module
+    stl/front-cover-gy302.stl  the same front cover with the optional GY-302 light sensor
+                            mount and window (LIGHT_SENSOR)
     stl/back-case.stl       back case: AirGradient's Lower Case cut just above
                             the seam, a straight wall band, and a flat 2.5 mm
                             back out to the outer edges; one keyhole
@@ -953,6 +955,72 @@ def led_bar_model():
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
+# Optional light sensor (front cover variant stl/front-cover-gy302.stl): a GY-302 module (ROHM BH1750,
+# 18.5 x 13.9 mm, 1.6 mm PCB) lying flat on the inside face under the S2 Mini (which stands 4.1 mm off the
+# face), components and sensor toward the front, between the side of the "Ag" mark and the OLED. Its two
+# 3 mm mounting holes (2.6 mm from the end, 2.5 mm from the long edges) go over pegs on 1.2 mm standoffs,
+# its header end (5 pads) toward the bottom wall rests on two small corner standoffs; the BH1750 sits
+# centred across the board, 6.9 mm from the hole end, behind a cone through the front wall (2.5 mm across
+# inside, 5.5 mm outside). Fix it with a dot of hot glue; solder wires to the pads.
+LIGHT_SENSOR = dict(board=(18.5, 13.9, 1.6), x0=32.9, yc=-88.25, stand=1.2,
+                    holes=dict(end=2.6, edge=2.5, d=3.0), peg=dict(d=2.6, pad=4.0, above=1.2),
+                    chip=dict(from_end=6.9, size=(3.0, 1.6, 0.75)), ldo=(2.9, 1.6, 1.1),
+                    corner=1.0, window=dict(d_in=2.5, d_out=5.5))
+
+
+def light_sensor_rect():
+    ls = LIGHT_SENSOR
+    L, W, _ = ls["board"]
+    return ls["x0"], ls["x0"] + L, ls["yc"] - W / 2, ls["yc"] + W / 2
+
+
+def light_sensor_window_centre():
+    ls = LIGHT_SENSOR
+    return ls["x0"] + ls["chip"]["from_end"], ls["yc"]
+
+
+def light_sensor_parts():
+    """Standoffs with pegs through the two mounting holes, and two corner standoffs at the header end."""
+    ls = LIGHT_SENSOR
+    x0, x1, y0, y1 = light_sensor_rect()
+    h, g, st = ls["holes"], ls["peg"], ls["stand"]
+    out = []
+    for y in (y0 + h["edge"], y1 - h["edge"]):
+        x = x0 + h["end"]
+        out.append(m3.Manifold.cylinder(st + 0.4, g["pad"] / 2, g["pad"] / 2, 40).translate([x, y, FACE - 0.4]))
+        out.append(m3.Manifold.cylinder(st + g["above"] + 0.4, g["d"] / 2, g["d"] / 2, 32).translate([x, y, FACE - 0.4]))
+    c = ls["corner"]
+    out.append(box(x1 - c, x1, y0, y0 + c, FACE - 0.4, FACE + st))
+    out.append(box(x1 - c, x1, y1 - c, y1, FACE - 0.4, FACE + st))
+    return out
+
+
+def light_sensor_cut():
+    w = LIGHT_SENSOR["window"]
+    x, y = light_sensor_window_centre()
+    h = (FACE + 0.01) - (-15.1)
+    k = (w["d_out"] - w["d_in"]) / 2 / (FACE - (-15.0))                 # radius change per mm
+    r_lo = w["d_out"] / 2 + 0.1 * k
+    r_hi = w["d_in"] / 2 - 0.01 * k
+    return m3.Manifold.cylinder(h, r_lo, r_hi, 64).translate([x, y, -15.1])
+
+
+def light_sensor_model():
+    """The GY-302 in place: PCB on its standoffs, BH1750 and regulator toward the face (viewer and assembly)."""
+    ls = LIGHT_SENSOR
+    x0, x1, y0, y1 = light_sensor_rect()
+    t, st = ls["board"][2], ls["stand"]
+    pcb = box(x0, x1, y0, y1, FACE + st, FACE + st + t)
+    for y in (y0 + ls["holes"]["edge"], y1 - ls["holes"]["edge"]):
+        pcb = pcb - m3.Manifold.cylinder(t + 1, ls["holes"]["d"] / 2, ls["holes"]["d"] / 2, 32).translate([x0 + ls["holes"]["end"], y, FACE + st - 0.5])
+    cx, cy = light_sensor_window_centre()
+    cl, cw, ch = ls["chip"]["size"]
+    chip = box(cx - cw / 2, cx + cw / 2, cy - cl / 2, cy + cl / 2, FACE + st - ch, FACE + st)
+    ll, lw, lh = ls["ldo"]
+    ldo = box(x1 - 6.0, x1 - 6.0 + lw, y1 - 4.5 - ll, y1 - 4.5, FACE + st - lh, FACE + st)
+    return m3.Manifold.batch_boolean([pcb, chip, ldo], m3.OpType.Add)
+
+
 BARE = False        # True: front_cover() without the module clips, holders and the SPS30 holes (editor shell)
 
 
@@ -1062,8 +1130,9 @@ def outer_skin():
     return m3.Manifold.batch_boolean(layers, m3.OpType.Add)
 
 
-def front_cover():
-    """Front cover with its walls run straight up to SEAM: all the vents are in it."""
+def front_cover(light_sensor=False):
+    """Front cover with its walls run straight up to SEAM: all the vents are in it. light_sensor: the
+    variant with the GY-302 standoffs and window (LIGHT_SENSOR)."""
     cover_ag = front_cover_ag()
     outer = seam_outline()
     inner = outer.offset(-WALL, m3.JoinType.Round)
@@ -1085,7 +1154,9 @@ def front_cover():
         ch_slots += sps30_hole_fillets() + [door_slot_cut()]
         ch_ribs = ch_ribs + door_clips()
     parts += ch_ribs
-    cuts = led_bar_cuts() + seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
+    if light_sensor:
+        parts += light_sensor_parts()
+    cuts = ([light_sensor_cut()] if light_sensor else []) + led_bar_cuts() + seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
                                                  front_mark_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
     return cover ^ outer_skin()
@@ -1248,23 +1319,38 @@ def module_outlines():
 
 def main():
     cover = front_cover()
+    cover_ls = front_cover(light_sensor=True)
     back = back_case()
-    for name, man in (("front cover", cover), ("back case", back)):
+    for name, man in (("front cover", cover), ("front cover with GY-302", cover_ls), ("back case", back)):
         print(f"{name}: {man.num_tri()} triangles, genus {man.genus()}, volume {man.volume() / 1000:.2f} cm3, "
               f"status {man.status().name}")
     # the OLED window must be open: no faces (not even a zero-thickness skin) inside its viewing area
     o, v = OLED_MODULE, MODULES["OLED"]
     vx1, vyc = v["x1"] - o["va_from_pins"], (v["y0"] + v["y1"]) / 2
-    cen = tris_of(cover).mean(1)
-    inside = (abs(cen[:, 0] - (vx1 - o["va"][0] / 2)) < o["va"][0] / 2 - 0.5) & (abs(cen[:, 1] - vyc) < o["va"][1] / 2 - 0.5)
-    assert not inside.any(), f"OLED window closed: {inside.sum()} faces across it"
+    for cv in (cover, cover_ls):
+        cen = tris_of(cv).mean(1)
+        inside = (abs(cen[:, 0] - (vx1 - o["va"][0] / 2)) < o["va"][0] / 2 - 0.5) & (abs(cen[:, 1] - vyc) < o["va"][1] / 2 - 0.5)
+        assert not inside.any(), f"OLED window closed: {inside.sum()} faces across it"
+    # the GY-302 window must be open, and the module must not touch the cover
+    wx, wy = light_sensor_window_centre()
+    cen = tris_of(cover_ls).mean(1)
+    assert not ((abs(cen[:, 0] - wx) < 1.0) & (abs(cen[:, 1] - wy) < 1.0)).any(), "GY-302 window closed"
+    ls_man = light_sensor_model()
+    pegs = m3.Manifold.batch_boolean([m3.Manifold.cylinder(5, LIGHT_SENSOR["peg"]["d"] / 2, LIGHT_SENSOR["peg"]["d"] / 2, 32)
+                                      .translate([light_sensor_rect()[0] + LIGHT_SENSOR["holes"]["end"], y, FACE])
+                                      for y in (light_sensor_rect()[2] + 2.5, light_sensor_rect()[3] - 2.5)], m3.OpType.Add)
+    assert ((cover_ls - pegs) ^ ls_man).volume() < 1e-3, "GY-302 overlaps the cover"
     cover_t, back_t = tris_of(cover), tris_of(back)
+    cover_ls_t = tris_of(cover_ls)
     mods = module_outlines()
 
     # print orientations: front cover face down, back case outer face down
     c = cover_t.copy(); c[..., 2] -= c[..., 2].min()
     save_stl(OUT / "front-cover.stl", c,
              "Indoor front cover with module clips and USB opening, from AirGradient DIY PRO Upper Case")
+    c2 = cover_ls_t.copy(); c2[..., 2] -= c2[..., 2].min()
+    save_stl(OUT / "front-cover-gy302.stl", c2,
+             "Indoor front cover, variant with the GY-302 (BH1750) light sensor mount and window")
     bk = back_t.copy()
     bk = np.stack([bk[..., 0], -bk[..., 1], -bk[..., 2]], -1)       # 180 deg about x: outer face down
     bk[..., 2] -= bk[..., 2].min()
@@ -1284,7 +1370,8 @@ def main():
     save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, door_t, led_t] + [t for _, t in mods]), "Modular indoor assembly")
     save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, door_t, led_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, back=back_t, mods=mods, door=door_t, door2=door2_t, ledbar=led_t)
+    return dict(cover=cover_t, cover_ls=cover_ls_t, back=back_t, mods=mods, door=door_t, door2=door2_t, ledbar=led_t,
+                gy302=tris_of(ls_man))
 
 
 if __name__ == "__main__":
