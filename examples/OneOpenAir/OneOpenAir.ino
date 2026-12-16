@@ -565,6 +565,132 @@ static void modularIndoorUiInit(void) {
   ledBarEnabledUpdate();
   oledDisplay.setText("Monitor", "initializing...", "");
 }
+
+/**
+ * Optional ambient light sensor: a GY-302 (ROHM BH1750) on the shared I2C bus, at 0x23 (ADDR open)
+ * or 0x5C. It is looked for at start-up and, while it is missing, every AMBIENT_PROBE_MS, so the
+ * monitor runs the same with or without it. When it answers, the LED bar and OLED brightness follow
+ * the room light: the configured ledBarBrightness / displayBrightness is the brightness in daylight
+ * (AMBIENT_LUX_BRIGHT and above), and it is scaled down on a log scale to AMBIENT_MIN_PCT % of it in
+ * the dark (AMBIENT_LUX_DARK and below). A brightness of 0 or LED bar mode "off" still switches them
+ * off. If the sensor stops answering, both go back to their configured brightness.
+ */
+#ifndef AMBIENT_LUX_DARK
+#define AMBIENT_LUX_DARK 1.0f
+#endif
+#ifndef AMBIENT_LUX_BRIGHT
+#define AMBIENT_LUX_BRIGHT 300.0f
+#endif
+#ifndef AMBIENT_MIN_PCT
+#define AMBIENT_MIN_PCT 10
+#endif
+#define AMBIENT_READ_MS 2000
+#define AMBIENT_PROBE_MS 60000
+#define BH1750_POWER_ON 0x01
+#define BH1750_CONT_HRES2 0x11 // continuous, 0.5 lx resolution, 120 ms per measurement
+
+static uint8_t ambientAddr = 0;    /** I2C address of the sensor, 0 while it is not found */
+static float ambientLux = -1.0f;   /** smoothed reading, -1 before the first one */
+static uint8_t ambientFails = 0;
+static uint32_t ambientLastProbe = 0;
+static uint32_t ambientLastLog = 0;
+static int ambientScalePct = 100;  /** percent of the configured brightness now applied */
+static int ambientLedApplied = -1, ambientOledApplied = -1;
+
+static bool bh1750Command(uint8_t addr, uint8_t cmd) {
+  Wire.beginTransmission(addr);
+  Wire.write(cmd);
+  return Wire.endTransmission() == 0;
+}
+
+static void ambientDetect(void) {
+  ambientLastProbe = millis();
+  modularBus100kHz();
+  const uint8_t addrs[] = {0x23, 0x5C};
+  for (uint8_t addr : addrs) {
+    if (modularI2cProbe(addr) && bh1750Command(addr, BH1750_POWER_ON) &&
+        bh1750Command(addr, BH1750_CONT_HRES2)) {
+      ambientAddr = addr;
+      ambientFails = 0;
+      ambientLux = -1.0f;
+      Serial.printf("Ambient light sensor (BH1750 / GY-302) at 0x%02X: automatic brightness on\n", addr);
+      return;
+    }
+  }
+  ambientAddr = 0;
+}
+
+static int ambientScale(float lux) {
+  if (lux <= AMBIENT_LUX_DARK) {
+    return AMBIENT_MIN_PCT;
+  }
+  if (lux >= AMBIENT_LUX_BRIGHT) {
+    return 100;
+  }
+  const float f = log10f(lux / AMBIENT_LUX_DARK) / log10f(AMBIENT_LUX_BRIGHT / AMBIENT_LUX_DARK);
+  return AMBIENT_MIN_PCT + (int)lroundf((100 - AMBIENT_MIN_PCT) * f);
+}
+
+/** Apply scale % of the configured brightness to the LED bar and the OLED, if it changed. */
+static void ambientApply(int scale) {
+  ambientScalePct = scale;
+  const int led = configuration.getLedBarBrightness();
+  if (led > 0 && configuration.getLedBarMode() != LedBarMode::LedBarModeOff) {
+    const int eff = max(1, led * scale / 100);
+    if (eff != ambientLedApplied) {
+      ag->ledBar.setBrightness(eff);
+      ag->ledBar.show();
+      ambientLedApplied = eff;
+    }
+  } else {
+    ambientLedApplied = -1; // switched off by the configuration: left to ledBarEnabledUpdate()
+  }
+  const int disp = configuration.getDisplayBrightness();
+  if (disp > 0) {
+    const int eff = max(1, disp * scale / 100);
+    if (eff != ambientOledApplied) {
+      oledDisplay.setBrightness(eff);
+      ambientOledApplied = eff;
+    }
+  } else {
+    ambientOledApplied = -1;
+  }
+}
+
+static void ambientUpdate(void) {
+  if (ambientAddr == 0) {
+    if ((uint32_t)(millis() - ambientLastProbe) >= AMBIENT_PROBE_MS) {
+      ambientDetect();
+    }
+    return;
+  }
+  modularBus100kHz();
+  if (Wire.requestFrom(ambientAddr, (uint8_t)2) != 2) {
+    if (++ambientFails >= 5) {
+      Serial.println("Ambient light sensor lost: configured brightness");
+      ambientAddr = 0;
+      ambientLux = -1.0f;
+      ambientLastProbe = millis();
+      ambientLedApplied = ambientOledApplied = -1;
+      ambientApply(100);
+    }
+    return;
+  }
+  const uint16_t raw = ((uint16_t)Wire.read() << 8) | Wire.read();
+  const float lux = raw / 2.4f; // H-resolution mode 2: counts / 1.2 / 2
+  ambientFails = 0;
+  // smooth, but follow a light being switched on or off within a few seconds
+  ambientLux = ambientLux < 0 ? lux : ambientLux + 0.4f * (lux - ambientLux);
+  int scale = ambientScale(ambientLux);
+  if (abs(scale - ambientScalePct) < 3 && scale != 100 && scale != AMBIENT_MIN_PCT) {
+    scale = ambientScalePct; // small changes: keep the brightness steady
+  }
+  ambientApply(scale);
+  if ((uint32_t)(millis() - ambientLastLog) >= 30000) {
+    ambientLastLog = millis();
+    Serial.printf("Ambient light %.1f lx: brightness %d%% of the configured\n", ambientLux, ambientScalePct);
+  }
+}
 #endif
 
 static void modularBoardInit(void) {
@@ -602,6 +728,12 @@ static void modularBoardInit(void) {
   modularDetectCo2();
   modularInitSps();
   modularBus100kHz();
+#if defined(AG_MODULAR_INDOOR)
+  ambientDetect();
+  if (ambientAddr == 0) {
+    Serial.println("No ambient light sensor (GY-302): fixed brightness");
+  }
+#endif
 
 #if defined(AG_MODULAR_INDOOR)
   // ONE indoor payload (I-9PSL): one PM channel, SHT, SGP41 and CO2 (SCD4x here, S8 on the ONE).
@@ -618,6 +750,9 @@ static void modularBoardInit(void) {
 
 
 AgSchedule dispLedSchedule(DISP_UPDATE_INTERVAL, updateDisplayAndLedBar);
+#if defined(AG_MODULAR_INDOOR)
+AgSchedule ambientSchedule(AMBIENT_READ_MS, ambientUpdate);
+#endif
 AgSchedule configSchedule(WIFI_SERVER_CONFIG_SYNC_INTERVAL, configurationUpdateSchedule);
 AgSchedule transmissionSchedule(WIFI_TRANSMISSION_INTERVAL, sendDataToServer);
 AgSchedule measurementSchedule(WIFI_MEASUREMENT_INTERVAL, newMeasurementCycle);
@@ -872,6 +1007,9 @@ void loop() {
 
   // Schedule to update display and led
   dispLedSchedule.run();
+#if defined(AG_MODULAR_INDOOR)
+  ambientSchedule.run(); // optional GY-302: LED bar and OLED brightness from the room light
+#endif
 
   if (networkOption == UseCellular) {
     // Queue now only applied for cellular
@@ -1301,6 +1439,9 @@ static void ledBarEnabledUpdate(void) {
       ag->ledBar.setEnable(configuration.getLedBarMode() != LedBarModeOff);
     }
     ag->ledBar.show();
+#if defined(AG_MODULAR_INDOOR)
+    ambientLedApplied = -1; // configured brightness applied: the light sensor scales it again
+#endif
   }
 }
 
@@ -2162,6 +2303,10 @@ static void configUpdateHandle() {
     if (configuration.isDisplayBrightnessChanged()) {
       oledDisplay.setBrightness(configuration.getDisplayBrightness());
     }
+#if defined(AG_MODULAR_INDOOR)
+    // the configured brightness was just applied as it is: the light sensor scales it again
+    ambientLedApplied = ambientOledApplied = -1;
+#endif
   }
 
   if (configuration.isSatellitesChanged() && configuration.isSatellitesEnabled()) {
