@@ -101,7 +101,7 @@ def main() -> None:
         "SGP41 and SHT45 breakouts: VIN from 3.3 V; leave their 3.3V / 3Vo regulator outputs open. "
         "Their STEMMA QT sockets are not used (wires soldered to the pads).",
         "Leave open on the S2 Mini: GPIO3/4/5, GPIO7/9/11/12 (SPI), GPIO15 (LED), GPIO37/39 (Serial1), GPIO45/46 (strapping).",
-        "Firmware: examples/DiyProIndoorV4_2 built with  pio run -d firmware/modular/indoor -e modular-indoor-lolin-s2-mini.",
+        "Firmware: examples/OneOpenAir built with  pio run -d firmware/modular/indoor -e modular-indoor-lolin-s2-mini (or -s3-mini).",
     ]
     y = 46.0
     for line in notes:

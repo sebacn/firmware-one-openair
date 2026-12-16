@@ -28,7 +28,7 @@ def build() -> "gs.Sch":
     comments = [
         "Not an AirGradient PCB. Off-the-shelf modules on one I2C bus, no M8 connector.",
         "Power: the S2 Mini's USB-C socket only. VBUS pin feeds the SPS30; 3V3 pin feeds the I2C modules.",
-        "Firmware: examples/DiyProIndoorV4_2 built by firmware/modular/indoor (AG_MODULAR_INDOOR).",
+        "Firmware: examples/OneOpenAir built by firmware/modular/indoor (AG_MODULAR_INDOOR).",
         "Enclosure: hardware/modular/indoor/enclosure.",
         "A4 landscape 297 x 210 mm. Rev A, 2026-12-12.",
     ]

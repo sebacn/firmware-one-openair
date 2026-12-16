@@ -68,7 +68,7 @@ jobs:
           - { project: firmware/modular/outdoor, env: modular-outdoor-esp32s3-n16r8 }
           - { project: firmware/modular/outdoor, env: modular-outdoor-lolin-s2-mini }
           - { project: firmware/modular/indoor, env: modular-indoor-lolin-s2-mini }
-          - { project: firmware/modular/indoor-v42, env: modular-indoor-v42-lolin-s2-mini }
+          - { project: firmware/modular/indoor, env: modular-indoor-lolin-s3-mini }
     steps:
       - uses: actions/checkout@v4
         with:

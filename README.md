@@ -21,7 +21,7 @@ This fork adds DIY monitors wired from off-the-shelf modules instead of an AirGr
 | Version | Controller and power | Hardware | Firmware profile |
 | --- | --- | --- | --- |
 | Outdoor | WEMOS LOLIN32 / ESP32 D1 mini, ESP32-S3 N16R8 or WEMOS LOLIN S2 Mini. USB or M8 5 V, with battery and solar sense on the M8. | [`hardware/modular/outdoor/`](hardware/modular/outdoor/README.md): KiCad schematics, wiring, outdoor enclosure | [`firmware/modular/outdoor/`](firmware/modular/outdoor/platformio.ini) |
-| Indoor | WEMOS LOLIN S2 Mini, USB-C powered, 1.3" OLED, 11-LED bar. Runs the ONE sketch, updates itself from this repository's GitHub releases; DIY PRO 4.2 build kept as a fallback. | [`hardware/modular/indoor/`](hardware/modular/indoor/README.md): parts, wiring, wall enclosure with a 3D viewer and a module layout editor | [`firmware/modular/indoor/`](firmware/modular/indoor/platformio.ini) |
+| Indoor | WEMOS LOLIN S2 Mini, USB-C powered, 1.3" OLED, 11-LED bar. Runs the ONE sketch, updates itself from this repository's GitHub releases; LOLIN S2 Mini or S3 Mini. | [`hardware/modular/indoor/`](hardware/modular/indoor/README.md): parts, wiring, wall enclosure with a 3D viewer and a module layout editor | [`firmware/modular/indoor/`](firmware/modular/indoor/platformio.ini) |
 
 Each version is its own PlatformIO project, and both share [`firmware/modular/common.ini`](firmware/modular/common.ini). Build from the repository root:
 
