@@ -22,7 +22,7 @@ A wall-hung indoor air-quality monitor: a WEMOS LOLIN S2 Mini (ESP32-S2) or LOLI
 | 1.3" OLED | SH1106 128 × 64 display, driven by the firmware (as on the DIY PRO). | 0x3C | 3.3 V |
 | LED bar | 11 LEDs of a 2.7 mm wide WS2812B-2020 strip (160 LEDs/m, 6.25 mm pitch), as the ONE's LED bar: air quality colours by CO₂ or PM. It fits the front cover's LED bar channel ([enclosure](enclosure/README.md)). | — | 5 V from **VBUS** |
 | R3 | 330 Ω in series with the LED bar data line, close to the first LED. | — | — |
-| U1 (optional) | GY-302 light sensor module (ROHM BH1750), for the front cover variant with the light sensor window ([enclosure](enclosure/README.md)). Not read by the firmware yet. | 0x23 | 3V3 |
+| U1 (optional) | GY-302 light sensor module (ROHM BH1750), for the front cover variant with the light sensor window ([enclosure](enclosure/README.md)). The firmware finds it at start-up when it is fitted and dims the LED bar and the OLED with the room light. | 0x23 | 3V3 |
 | C1 | 470 µF (6.3 V or more) across the LED bar's 5 V and GND. | — | 5 V |
 | R1, R2 | I2C pull-ups, 4.7 kΩ from SDA and SCL to 3.3 V, as on the outdoor sheet. | — | 3.3 V |
 
@@ -58,6 +58,7 @@ Run these from the repository root. The firmware is AirGradient's ONE / Open Air
 - **Temperature, humidity, VOC, NOx:** the SHT45 and SGP41 as on the ONE.
 - **Display:** the 1.3" SH1106 OLED at 0x3C, on the same bus, with the ONE's screens. Before each sensor access the bus clock is set back to 100 kHz, because the display driver raises it.
 - **LED bar:** 11 LEDs on GPIO18, driven as on the ONE: the colour bands follow CO₂, PM2.5 or nothing (`ledBarMode` `co2`, `pm` or `off`, set from the dashboard or the local server), with `ledBarBrightness`.
+- **Automatic brightness (optional GY-302):** at start-up, and every minute while none is found, the firmware looks for a BH1750 light sensor (GY-302) on the I2C bus at 0x23 or 0x5C. Without one, the LED bar and OLED keep their configured brightness. With one, it reads the room light every 2 s (smoothed) and scales both: `ledBarBrightness` and `displayBrightness` are the brightness in daylight (300 lx and above), going down on a log scale to 10% of them in the dark (1 lx and below); for example about 46% at 10 lx and 82% at 100 lx. A brightness of 0, or LED bar mode `off`, still switches them off, and a change from the dashboard or `PUT /config` is scaled the same way within 2 s. If the sensor stops answering, both go back to their configured brightness. The serial log shows the light level every 30 s. The limits are the build flags `AMBIENT_LUX_DARK`, `AMBIENT_LUX_BRIGHT` and `AMBIENT_MIN_PCT`.
 - **Button:** button 0 (GPIO0) on the S2 or S3 Mini is the ONE's push button. At power-up, press it when the display says so for the LED test, then for offline mode; hold it for 8 s while running for a factory reset. It sits inside the enclosure, reached by the button door.
 - **No external watchdog:** the ONE's watchdog chip is not on this hardware.
 
