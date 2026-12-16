@@ -918,12 +918,10 @@ def front_mark_cut():
 # modules, centred left-right on the front. Each LED sits in its own pocket in the face, which locates the
 # strip and keeps the colours apart; window "skin": the pocket stops 0.4 mm short of the outer face (2 layers,
 # printed first, face down: the light shows through in white or light filament, the bar is hidden when off);
-# "open": the pocket goes through (any filament). Small hooks on the dust trays and on posts on the other
-# side hold the strip's FPC down, between the LEDs.
+# "open": the pocket goes through (any filament). The strip is held with dots of hot glue on its back
+# (no hooks).
 LED_BAR = dict(n=11, pitch=6.25, yc=-82.5, x=14.8, fpc=(2.7, 0.15), led=(2.0, 0.85), pocket=(2.4, 3.0),
-               window="skin", skin=0.4, lip=(0.5, 0.6),
-               tray_hooks=(-60.625, -85.625, -104.375), post_hooks=(-54.375, -79.375, -91.875),
-               post=(1.0, 1.5))
+               window="skin", skin=0.4)
 
 
 def led_bar_y():
@@ -943,22 +941,6 @@ def led_bar_cuts():
     px, py = lb["pocket"]
     z0 = -15.0 + lb["skin"] if lb["window"] == "skin" else -16.0
     return [box(lb["x"] - px / 2, lb["x"] + px / 2, y - py / 2, y + py / 2, z0, FACE + 0.01) for y in led_bar_y()]
-
-
-def led_bar_hooks():
-    lb = LED_BAR
-    x0, x1, _, _ = led_bar_fpc()
-    lip, lt = lb["lip"]
-    tray_in = TOP_IN + TRAY["gap"] + TRAY["t"]                  # the trays' face toward the strip
-    zl = FACE + lb["fpc"][1] + 0.1                                # lips 0.1 mm over the FPC
-    out = []
-    for y in lb["tray_hooks"]:                                    # lip off the tray, over the FPC's top edge
-        out.append(box(tray_in - 0.05, x0 + lip, y - 0.75, y + 0.75, zl, zl + lt))
-    pw, pl = lb["post"]
-    for y in lb["post_hooks"]:                                    # post beside the FPC's bottom edge, lip over it
-        out.append(box(x1 + 0.15, x1 + 0.15 + pw, y - pl / 2, y + pl / 2, FACE - 0.4, zl + lt))
-        out.append(box(x1 - lip, x1 + 0.2, y - pl / 2, y + pl / 2, zl, zl + lt))
-    return out
 
 
 def led_bar_model():
@@ -1103,8 +1085,6 @@ def front_cover():
         ch_slots += sps30_hole_fillets() + [door_slot_cut()]
         ch_ribs = ch_ribs + door_clips()
     parts += ch_ribs
-    if not BARE:
-        parts += led_bar_hooks()
     cuts = led_bar_cuts() + seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
                                                  front_mark_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)

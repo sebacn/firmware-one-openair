@@ -22,7 +22,7 @@ import build_indoor as bi  # noqa: E402
 def slices(cover):
     out = {("z", z): [np.array(p) for p in cover.slice(z).to_polygons()] for z in (-14.8, -14.0, -12.45)}
     turned = cover.rotate([-90, 0, 0])                       # (x, y, z) -> (x, z, -y): slice at -y
-    for y in (-82.5, -85.625):
+    for y in (-82.5,):
         out[("y", y)] = [np.array(p) for p in turned.slice(-y).to_polygons()]
     return out
 
@@ -56,17 +56,13 @@ def main():
     ax3.text(fy0-0.5,-lb['x']-3.2,'wires to the S2 Mini:\n5V, GND, DIN (GPIO18)',ha='left',fontsize=9,color='#8a6500')
     ax3.text(-82.5,-lb['x']+0.1,'',fontsize=1)
     ax3.text(fy1+0.8,-lb['x'],'strip FPC 2.7 mm wide\n(cut after LED 11)',va='center',fontsize=9,color='#8a6500')
-    for y in lb['tray_hooks']: ax3.annotate('',xy=(y,-13.6),xytext=(y,-9.5),arrowprops=dict(arrowstyle='->',color='C3'))
-    for y in lb['post_hooks']: ax3.annotate('',xy=(y,-16.0),xytext=(y,-20.5),arrowprops=dict(arrowstyle='->',color='C0'))
-    ax3.text(-60.6,-8.8,'hooks on the dust trays',color='C3',ha='center',fontsize=10)
-    ax3.text(-79.4,-21.6,'hooks on posts',color='C0',ha='center',fontsize=10)
     ax3.text(-123,-21,'OLED corner guide /\nflex bay: kept clear',fontsize=9,ha='center')
     ax3.set_xlim(-128,-40); ax3.set_ylim(-24,-7); ax3.set_aspect('equal'); ax3.grid(alpha=.25)
-    ax3.set_title('Inside, seen from behind (mirrored), 0.55 mm above the face: dust trays, strip channel, hooks, LED pockets (white)',fontsize=12,loc='left')
+    ax3.set_title('Inside, seen from behind (mirrored), 0.55 mm above the face: dust trays, the strip on the face, LED pockets (white); hold it with dots of hot glue',fontsize=12,loc='left')
     # sections
     sec=lambda X,Z:(Z,-X)   # horizontal = z (front at left), vertical up = -x
-    for i,(y,title) in enumerate([(-82.5,'Section through an LED (y −82.5)'),(-85.625,'Section through a tray hook (y −85.6) ')]):
-        a=fig.add_subplot(gs[2,i]); draw(a,S[('y',y)],sec)
+    for i,(y,title) in enumerate([(-82.5,'Section through an LED (y −82.5)')]):
+        a=fig.add_subplot(gs[2,0]); draw(a,S[('y',y)],sec)
         a.add_patch(Rectangle((bi.FACE,-fx1),lb['fpc'][1],fx1-fx0,fc='#f4d27a',ec='#b8860b'))   # placeholder
         if i==0:
             a.patches[-1].remove()
@@ -75,12 +71,20 @@ def main():
         a.set_xlim(-16,-4); a.set_ylim(-22,-6); a.set_aspect('equal'); a.grid(alpha=.25)
         a.set_title(title,fontsize=12,loc='left'); a.set_xlabel('z (front face at left)'); a.set_ylabel('−x (up)')
         a.text(-15.8,-6.8,'room',fontsize=9)
-    ax_=fig.axes[-2]
+    ax_=fig.axes[-1]
     ax_.annotate('0.4 mm skin',xy=(-14.8,-lb['x']),xytext=(-15.8,-19),fontsize=9,arrowprops=dict(arrowstyle='->'))
     ax_.annotate('LED 2.0 in pocket 2.4 × 3.0',xy=(-13.4,-lb['x']),xytext=(-11.5,-20.5),fontsize=9,arrowprops=dict(arrowstyle='->'))
     ax_.annotate('dust tray',xy=(-10,-12.5),xytext=(-8,-9),fontsize=9,arrowprops=dict(arrowstyle='->'))
     ax_.annotate('strip FPC',xy=(-12.9,-15.5),xytext=(-11,-17.5),fontsize=9,arrowprops=dict(arrowstyle='->'))
-    fig.axes[-1].annotate('lip 0.5 over the FPC',xy=(-12.5,-13.6),xytext=(-11,-18),fontsize=9,arrowprops=dict(arrowstyle='->'))
+    from matplotlib.patches import Ellipse
+    ax_.add_patch(Ellipse((bi.FACE + lb['fpc'][1] + 0.6, -lb['x'] - 1.6), 1.6, 3.0, fc='#e9eef7', ec='#6a7da8', lw=0.8))
+    ax_.annotate('hot glue dot', xy=(-12.2, -16.2), xytext=(-9.5, -16.5), fontsize=9, arrowprops=dict(arrowstyle='->'))
+    an = fig.add_subplot(gs[2, 1]); an.axis('off')
+    an.text(0, 0.95, "Fitting", fontsize=13, weight='bold', va='top')
+    an.text(0, 0.82, "1. Cut the strip after the 11th LED; solder 5 V, GND and DIN\n   (GPIO18) at its input end, on the OLED side.\n"
+            "2. Lay it LEDs-down with each LED in its pocket.\n"
+            "3. Press it flat and put a small dot of hot glue on its back\n   between the LEDs, every two or three LEDs, and at both ends,\n   onto the face and the dust trays beside it.\n"
+            "4. Keep the glue off the pockets: glue in front of an LED\n   shows as a blot in the light.", fontsize=11, va='top', linespacing=1.5)
     plt.tight_layout(); out=bi.ENC/'docs'/'led-bar.png'; plt.savefig(out,dpi=70); print('wrote',out)
 
 
