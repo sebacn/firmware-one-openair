@@ -913,6 +913,64 @@ def front_mark_cut():
     return m3.Manifold.extrude(front_mark_outline(), fm["depth"] + 0.1).translate([0, 0, -15.1])
 
 
+# LED bar (firmware LED_BAR_PIN GPIO18, LED_BAR_COUNT 11): 11 LEDs of a 2.7 mm wide WS2812B-2020 strip
+# (160 LEDs/m, 6.25 mm pitch), lying LEDs-down on the front face in the band between the dust trays and the
+# modules, centred left-right on the front. Each LED sits in its own pocket in the face, which locates the
+# strip and keeps the colours apart; window "skin": the pocket stops 0.4 mm short of the outer face (2 layers,
+# printed first, face down: the light shows through in white or light filament, the bar is hidden when off);
+# "open": the pocket goes through (any filament). Small hooks on the dust trays and on posts on the other
+# side hold the strip's FPC down, between the LEDs.
+LED_BAR = dict(n=11, pitch=6.25, yc=-82.5, x=14.8, fpc=(2.7, 0.15), led=(2.0, 0.85), pocket=(2.4, 3.0),
+               window="skin", skin=0.4, lip=(0.5, 0.6),
+               tray_hooks=(-60.625, -85.625, -104.375), post_hooks=(-54.375, -79.375, -91.875),
+               post=(1.0, 1.5))
+
+
+def led_bar_y():
+    lb = LED_BAR
+    return [lb["yc"] + (k - (lb["n"] - 1) / 2) * lb["pitch"] for k in range(lb["n"])]
+
+
+def led_bar_fpc():
+    lb = LED_BAR
+    w, _ = lb["fpc"]
+    ys = led_bar_y()
+    return lb["x"] - w / 2, lb["x"] + w / 2, min(ys) - 3.5, max(ys) + 3.5      # x0, x1, y0, y1 (pads past the ends)
+
+
+def led_bar_cuts():
+    lb = LED_BAR
+    px, py = lb["pocket"]
+    z0 = -15.0 + lb["skin"] if lb["window"] == "skin" else -16.0
+    return [box(lb["x"] - px / 2, lb["x"] + px / 2, y - py / 2, y + py / 2, z0, FACE + 0.01) for y in led_bar_y()]
+
+
+def led_bar_hooks():
+    lb = LED_BAR
+    x0, x1, _, _ = led_bar_fpc()
+    lip, lt = lb["lip"]
+    tray_in = TOP_IN + TRAY["gap"] + TRAY["t"]                  # the trays' face toward the strip
+    zl = FACE + lb["fpc"][1] + 0.1                                # lips 0.1 mm over the FPC
+    out = []
+    for y in lb["tray_hooks"]:                                    # lip off the tray, over the FPC's top edge
+        out.append(box(tray_in - 0.05, x0 + lip, y - 0.75, y + 0.75, zl, zl + lt))
+    pw, pl = lb["post"]
+    for y in lb["post_hooks"]:                                    # post beside the FPC's bottom edge, lip over it
+        out.append(box(x1 + 0.15, x1 + 0.15 + pw, y - pl / 2, y + pl / 2, FACE - 0.4, zl + lt))
+        out.append(box(x1 - lip, x1 + 0.2, y - pl / 2, y + pl / 2, zl, zl + lt))
+    return out
+
+
+def led_bar_model():
+    """The strip in place: FPC on the face, LEDs in their pockets (for the viewer and the assembly)."""
+    lb = LED_BAR
+    x0, x1, y0, y1 = led_bar_fpc()
+    lw, lh = lb["led"]
+    parts = [box(x0, x1, y0, y1, FACE, FACE + lb["fpc"][1])]
+    parts += [box(lb["x"] - lw / 2, lb["x"] + lw / 2, y - lw / 2, y + lw / 2, FACE - lh, FACE) for y in led_bar_y()]
+    return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
+
+
 BARE = False        # True: front_cover() without the module clips, holders and the SPS30 holes (editor shell)
 
 
@@ -1045,7 +1103,9 @@ def front_cover():
         ch_slots += sps30_hole_fillets() + [door_slot_cut()]
         ch_ribs = ch_ribs + door_clips()
     parts += ch_ribs
-    cuts = seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
+    if not BARE:
+        parts += led_bar_hooks()
+    cuts = led_bar_cuts() + seam_slot_cuts() + pilots + ch_slots + [usb_cut(), vent_cuts(), scd41_vent_cuts(), sgp41_grille_cut(), usb_slash_cut(),
                                                  front_mark_cut()]
     cover = m3.Manifold.batch_boolean(parts, m3.OpType.Add) - m3.Manifold.batch_boolean(cuts, m3.OpType.Add)
     return cover ^ outer_skin()
@@ -1240,10 +1300,11 @@ def main():
     dp2 = np.stack([door2_t[..., 0], door2_t[..., 2], -door2_t[..., 1]], -1)
     dp2 -= dp2.reshape(-1, 3).min(0)                         # lying on the same face: the pad on top
     save_stl(OUT / "button-door-v2.stl", dp2, "Indoor enclosure button-0 door v2 (fitting pad), lying flat (no supports)")
-    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, door_t] + [t for _, t in mods]), "Modular indoor assembly")
-    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, door_t] + [t for _, t in mods]),
+    led_t = tris_of(led_bar_model())
+    save_stl(OUT / "assembly.stl", np.vstack([cover_t, back_t, door_t, led_t] + [t for _, t in mods]), "Modular indoor assembly")
+    save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, door_t, led_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
-    return dict(cover=cover_t, back=back_t, mods=mods, door=door_t, door2=door2_t)
+    return dict(cover=cover_t, back=back_t, mods=mods, door=door_t, door2=door2_t, ledbar=led_t)
 
 
 if __name__ == "__main__":

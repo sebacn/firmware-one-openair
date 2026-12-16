@@ -20,7 +20,7 @@ A wall-hung indoor air-quality monitor: a WEMOS LOLIN S2 Mini (ESP32-S2) powered
 | SHT45 module | Temperature / humidity. Feed VIN from 3.3 V, leave 3Vo open. | 0x44 | 3.3 V |
 | SGP41 module | VOC / NOx. | 0x59 | 3.3 V into VIN |
 | 1.3" OLED | SH1106 128 × 64 display, driven by the firmware (as on the DIY PRO). | 0x3C | 3.3 V |
-| LED bar | 11 × WS2812B (or SK6812, GRB) on a strip or bar, as the ONE's LED bar: air quality colours by CO₂ or PM. The enclosure has no slot for it yet. | — | 5 V from **VBUS** |
+| LED bar | 11 LEDs of a 2.7 mm wide WS2812B-2020 strip (160 LEDs/m, 6.25 mm pitch), as the ONE's LED bar: air quality colours by CO₂ or PM. It fits the front cover's LED bar channel ([enclosure](enclosure/README.md)). | — | 5 V from **VBUS** |
 | R3 | 330 Ω in series with the LED bar data line, close to the first LED. | — | — |
 | C1 | 470 µF (6.3 V or more) across the LED bar's 5 V and GND. | — | 5 V |
 | R1, R2 | I2C pull-ups, 4.7 kΩ from SDA and SCL to 3.3 V, as on the outdoor sheet. | — | 3.3 V |
