@@ -93,6 +93,12 @@ def main():
     p = dict(x0=gx0 - c, x1=gx1 + c, y0=gy0 - c, y1=gy1 + c)
     ax.add_patch(Rectangle((p["y0"], -p["x1"]), p["y1"] - p["y0"], p["x1"] - p["x0"], fc="none", ec="k", ls="--"))
     ax.text((p["y0"] + p["y1"]) / 2, -p["x1"] - 1.5, "OLED glass pocket", ha="center", va="top", fontsize=8)
+    fx0, fx1, fy0, fy1 = bi.led_bar_fpc()                # LED strip, on the face under the dust trays
+    ax.add_patch(Rectangle((fy0, -fx1), fy1 - fy0, fx1 - fx0, fc="#f0c040", ec="#9a7a10", lw=0.8, zorder=5))
+    for ly in bi.led_bar_y():
+        ax.add_patch(Rectangle((ly - 1.0, -bi.LED_BAR["x"] - 1.0), 2.0, 2.0, fc="white", ec="#555", lw=0.5, zorder=6))
+    ax.text(fy0, -fx1 - 0.8, "LED bar: 11 LEDs, 2.7 mm WS2812B-2020 strip", ha="left", va="top", fontsize=9,
+            color="#7a5a00", zorder=7, bbox=dict(fc="white", ec="none", alpha=0.85, pad=1.0))
     u = bi.USB_CUT
     ax.add_patch(Rectangle((u["y0"], -64.8), u["y1"] - u["y0"], 2.0, fc="red", ec="red"))
     ax.text(u["y1"] + 1.0, -65.6, "USB-C opening", ha="left", va="center", color="red", fontsize=9)
@@ -117,7 +123,7 @@ def main():
     for y0, y1 in bi.SEAM_SLOTS:
         ax.add_patch(Rectangle((y0 - tr["over"], -(bi.TOP_IN + tr["gap"] + tr["t"])), y1 - y0 + 2 * tr["over"], tr["t"],
                                fc="#EF9F27", ec="#854F0B", lw=0.5))
-    ax.text(-62, -(bi.TOP_IN + tr["gap"] + tr["t"]) - 2.6, "dust trays under the top vents", ha="center", va="center",
+    ax.text(-55, -(bi.TOP_IN + tr["gap"] + tr["t"]) - 5.6, "dust trays under the top vents", ha="center", va="center",
             fontsize=8.5, color="#854F0B")
     ax.text(-93, -bi.TOP_IN + 3.7, "top wall: seam vents", fontsize=9)
     ax.add_patch(FancyArrow(-79.5, -34, 0, 11, width=1.2, head_width=4, color="k"))
