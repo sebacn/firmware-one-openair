@@ -5,12 +5,13 @@ name: Release indoor firmware
 #
 # To release: set firmware/modular/indoor/VERSION to the new MAJOR.MINOR.PATCH
 # (e.g. 1.0.1) in a pull request and merge it into dev. This workflow then tags
-# that dev commit indoor-v<VERSION>, builds firmware/modular/indoor with that tag
-# as GIT_VERSION and publishes the GitHub release with:
-#   modular-indoor-lolin-s2-mini.bin          app image, what the monitors download
-#   modular-indoor-lolin-s2-mini-factory.bin  bootloader + partitions + app, for a
-#                                             first flash at offset 0x0 (esptool)
-#   SHA256SUMS
+# that dev commit indoor-v<VERSION>, builds the firmware/modular/indoor images with
+# that tag as GIT_VERSION and publishes the GitHub release with, for each board:
+#   modular-indoor-<board>.bin          app image, what the monitors download
+#   modular-indoor-<board>-factory.bin  bootloader + partitions + app, for a first
+#                                       flash at offset 0x0 (esptool)
+# Boards: lolin-s2-mini, lolin-s3-mini. Each image asks only for its own file.
+# Plus SHA256SUMS.
 # If the release already exists, nothing is released; a version not above the
 # highest indoor-v* tag already there fails the run (the monitors install the
 # highest version, whatever the release date). Pushing a tag indoor-vX.Y.Z by
@@ -41,8 +42,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      ENV: modular-indoor-lolin-s2-mini
-      ASSET: modular-indoor-lolin-s2-mini
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -92,22 +91,27 @@ jobs:
       - name: Install PlatformIO
         if: steps.tag.outputs.skip == 'false'
         run: pip install --upgrade platformio
-      - name: Build
-        if: steps.tag.outputs.skip == 'false'
-        run: pio run -d firmware/modular/indoor -e "$ENV"
-      - name: Make the assets
+      - name: Build and make the assets
         if: steps.tag.outputs.skip == 'false'
         shell: bash
         run: |
           set -e
-          b="firmware/modular/indoor/.pio/build/$ENV"
           mkdir -p dist
-          cp "$b/firmware.bin" "dist/$ASSET.bin"
-          boot_app0=$(find ~/.platformio/packages/framework-arduinoespressif32/tools/partitions -name boot_app0.bin | head -1)
-          python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s2 merge_bin \
-            -o "dist/$ASSET-factory.bin" --flash_mode dio --flash_size 4MB \
-            0x1000 "$b/bootloader.bin" 0x8000 "$b/partitions.bin" \
-            0xe000 "$boot_app0" 0x10000 "$b/firmware.bin"
+          boot_app0=""
+          # board (asset name)  env  chip  bootloader offset
+          while read -r board env chip boot; do
+            pio run -d firmware/modular/indoor -e "$env"
+            b="firmware/modular/indoor/.pio/build/$env"
+            [ -n "$boot_app0" ] || boot_app0=$(find ~/.platformio/packages/framework-arduinoespressif32/tools/partitions -name boot_app0.bin | head -1)
+            cp "$b/firmware.bin" "dist/modular-indoor-$board.bin"
+            python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip "$chip" merge_bin \
+              -o "dist/modular-indoor-$board-factory.bin" --flash_mode keep --flash_size keep \
+              "$boot" "$b/bootloader.bin" 0x8000 "$b/partitions.bin" \
+              0xe000 "$boot_app0" 0x10000 "$b/firmware.bin"
+          done <<'BOARDS'
+          lolin-s2-mini modular-indoor-lolin-s2-mini esp32s2 0x1000
+          lolin-s3-mini modular-indoor-lolin-s3-mini esp32s3 0x0
+          BOARDS
           (cd dist && sha256sum *.bin | tee SHA256SUMS)
       - name: Create the release
         if: steps.tag.outputs.skip == 'false'
