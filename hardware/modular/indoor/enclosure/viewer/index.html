@@ -72,7 +72,8 @@ const stage = $('stage');
 const PARTS_UI = [
   ['front', 'Front cover', '#d8d2c4'], ['back', 'Back case', '#b8bec8'], ['sps30', 'SPS30', '#7ab929'], ['sht45', 'SHT45', '#3373d9'],
   ['sgp41', 'SGP41', '#8c59cc'], ['scd41', 'SCD41', '#33a64d'], ['mcu', 'S2 Mini', '#d9593f'],
-  ['oled', 'OLED (optional)', '#3f4247'], ['ledbar', 'LED bar', '#f0c040']];
+  ['oled', 'OLED (optional)', '#3f4247'], ['ledbar', 'LED bar', '#f0c040'],
+  ['gy302', 'GY-302 light sensor (with its cover)', '#2f5fc4']];
 // the two button doors fit the same cover: one at a time, picked with radio buttons
 const DOORS = [['door', 'Button door v1', '#e0a030'], ['door2', 'Button door v2 (fitting pad)', '#e07a30']];
 // two front covers: without or with the optional GY-302 light sensor (and the sensor itself)
@@ -122,7 +123,7 @@ function applyVis() {
   for (const m of items) {
     const u = m.userData;
     if (u.key === 'front' || u.key === 'front_ls') m.visible = vis.front && cover === u.key;
-    else if (u.key === 'gy302') m.visible = cover === 'front_ls';
+    else if (u.key === 'gy302') m.visible = vis.gy302 && cover === 'front_ls';
     else m.visible = vis[u.key];
   }
 }
