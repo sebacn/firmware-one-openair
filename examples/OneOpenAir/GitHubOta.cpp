@@ -8,7 +8,7 @@
 #include <WiFiClientSecure.h>
 #include <mbedtls/sha256.h>
 
-static const char *USER_AGENT = "airgradient-modular-indoor-ota";
+static const char *USER_AGENT = "airgradient-modular-ota";
 
 /** Version numbers after the tag prefix (or "v"): "indoor-v1.2.3-4-gabc" -> 1,2,3 with extra=true. */
 static bool parseVersion(const String &s, int out[3], bool &extra) {
@@ -110,7 +110,7 @@ bool GitHubOta::fetchLatest(Release &release) {
     int v[3];
     bool extra = false;
     if (!parseVersion(tag, v, extra) || extra) {
-      continue; // only plain indoor-vX.Y.Z releases
+      continue; // only plain <prefix>X.Y.Z releases
     }
     bool comparable = false;
     if (found && compareVersions(tag, release.tag, comparable) <= 0) {

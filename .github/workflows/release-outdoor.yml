@@ -1,0 +1,127 @@
+name: Release outdoor firmware
+
+# Publishes a firmware release of the modular outdoor monitor, which the monitors
+# install themselves (GitHub firmware updates, examples/OneOpenAir/GitHubOta.h).
+#
+# To release: set firmware/modular/outdoor/VERSION to the new MAJOR.MINOR.PATCH
+# (e.g. 1.0.1) in a pull request and merge it into dev. This workflow then tags
+# that dev commit outdoor-v<VERSION>, builds the three outdoor images with that tag
+# as GIT_VERSION and publishes the GitHub release with, for each board:
+#   modular-outdoor-<board>.bin          app image, what the monitors download
+#   modular-outdoor-<board>-factory.bin  bootloader + partitions + app, for a first
+#                                        flash at offset 0x0 (esptool)
+# Boards: lolin32 (also ESP32 D1 mini and LOLIN32 Lite), esp32s3-n16r8,
+# lolin-s2-mini. Each image asks only for its own file. Plus SHA256SUMS.
+# If the release already exists, nothing is released; a version not above the
+# highest outdoor-v* tag already there fails the run (the monitors install the
+# highest version, whatever the release date). Pushing a tag outdoor-vX.Y.Z by
+# hand also releases that commit, and the Actions tab can run it for the current
+# VERSION (workflow_dispatch).
+# Monitors pick the highest release that is neither a draft nor a pre-release, so a
+# release can be held back by marking it as a pre-release afterwards.
+
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - firmware/modular/outdoor/VERSION
+    tags:
+      - "outdoor-v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-outdoor
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0          # git describe sets GIT_VERSION
+      - name: Version and tag
+        id: tag
+        shell: bash
+        run: |
+          set -eu
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            version=$(tr -d ' \r\n' < firmware/modular/outdoor/VERSION)
+            tag="outdoor-v${version}"
+          fi
+          if ! [[ "$tag" =~ ^outdoor-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not outdoor-vMAJOR.MINOR.PATCH (check firmware/modular/outdoor/VERSION)"; exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Never release below (or at) the highest outdoor-v* tag already there: monitors
+          # install the highest version, so a lower one would be published for nothing.
+          highest=$(git tag -l 'outdoor-v*' | grep -E '^outdoor-v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$tag" | sort -V | tail -1 || true)
+          if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$tag" | sort -V | tail -1)" != "$tag" ]; then
+            echo "::error::$tag is not above the highest release tag $highest; set firmware/modular/outdoor/VERSION (or the tag) higher"; exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" != tag ]; then
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "::error::Tag $tag already exists on another commit; raise VERSION"; exit 1
+            fi
+            git tag "$tag" "$GITHUB_SHA"     # local only: makes GIT_VERSION the tag
+          fi
+          desc=$(git describe --tags --always --dirty)
+          if [ "$desc" != "$tag" ]; then
+            echo "::error::git describe gives '$desc', not '$tag' (another tag on this commit?)"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.tag.outputs.skip == 'false'
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        if: steps.tag.outputs.skip == 'false'
+        run: pip install --upgrade platformio
+      - name: Build and make the assets
+        if: steps.tag.outputs.skip == 'false'
+        shell: bash
+        run: |
+          set -e
+          mkdir -p dist
+          boot_app0=""
+          # board (asset name)  env  chip  bootloader offset
+          while read -r board env chip boot; do
+            pio run -d firmware/modular/outdoor -e "$env"
+            b="firmware/modular/outdoor/.pio/build/$env"
+            [ -n "$boot_app0" ] || boot_app0=$(find ~/.platformio/packages/framework-arduinoespressif32/tools/partitions -name boot_app0.bin | head -1)
+            cp "$b/firmware.bin" "dist/modular-outdoor-$board.bin"
+            python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip "$chip" merge_bin \
+              -o "dist/modular-outdoor-$board-factory.bin" --flash_mode keep --flash_size keep \
+              "$boot" "$b/bootloader.bin" 0x8000 "$b/partitions.bin" \
+              0xe000 "$boot_app0" 0x10000 "$b/firmware.bin"
+          done <<'BOARDS'
+          lolin32 modular-outdoor-lolin32 esp32 0x1000
+          esp32s3-n16r8 modular-outdoor-esp32s3-n16r8 esp32s3 0x0
+          lolin-s2-mini modular-outdoor-lolin-s2-mini esp32s2 0x1000
+          BOARDS
+          (cd dist && sha256sum *.bin | tee SHA256SUMS)
+      - name: Create the release
+        if: steps.tag.outputs.skip == 'false'
+        shell: bash
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          # Creates the tag on GitHub at this commit if it is not there yet.
+          gh release create "$tag" dist/*.bin dist/SHA256SUMS \
+            --target "$GITHUB_SHA" \
+            --title "Modular outdoor firmware ${tag#outdoor-}" \
+            --generate-notes
+          echo "Released [$tag](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
