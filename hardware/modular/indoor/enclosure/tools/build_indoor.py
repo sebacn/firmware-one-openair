@@ -578,13 +578,14 @@ DOOR = dict(y0=-78.6, t=2.0, x=(56.2, 62.6), ztop=-1.2,                 # plate;
             notch=dict(x=(60.2, 62.8), z=-9.5),                          # plate cut away above the wall-side clip
             arm=dict(x=(61.4, 66.8), z=(-5.2, -1.2)),                    # the knob, 2 mm out of the wall (64.8)
             travel=0.8,                                                  # knob travel to the slot's end
-            clips=dict(x=((52.1, 55.6), (60.4, 62.6)), wall=1.0, clr=0.15, gap=1.5, top=1.25),
+            clips=dict(x=((52.1, 55.6), (60.4, 62.6)), wall=1.0, clr=0.15, gap=1.5, top=1.25,
+                       sps30_side=1.5),                          # jaw on the SPS30 side (+y) made this much thicker
             slot=dict(clr=0.15, r=0.5),
             # door v2 only: a fitting pad on the door's button side, 6 x 6 mm, 2 mm thick, centred on the
             # button's actuator. It is printed too thick on purpose: file or sand it down until the door, with
             # the S2 Mini fitted, rests just clear of the actuator (as printed it overlaps it by 1.85 mm, and
             # the button's body and the S2 Mini's edge by 0.25).
-            pad=dict(w=6.0, h=6.0, d=2.0, c=(58.8, -7.0)),
+            pad=dict(w=6.0, h=6.0, d=1.0, c=(58.8, -7.0)),
             slash_clear=1.2)                                             # wall kept round the slot
 DOOR_HY = DOOR["y0"] + DOOR["t"] / 2                                     # the rod's axis: y DOOR_HY, z rod z
 DOOR_DROP = DOOR["clips"]["top"] + DOOR["rod"]["d"] / 2 + 0.1            # how far the door comes down to snap in
@@ -621,6 +622,8 @@ def door_clips():
         bore = m3.Manifold.cylinder(xb - xa + 0.2, ri, ri, 40).rotate([0, 90, 0]).translate([xa - 0.1, DOOR_HY, r["z"]])
         ring = m3.Manifold.cylinder(xb - xa, ro, ro, 40).rotate([0, 90, 0]).translate([xa, DOOR_HY, r["z"]])
         ring = ring + box(xa, xb, DOOR_HY - ro, DOOR_HY + ro, FACE - 0.2, r["z"])
+        if c.get("sps30_side"):                    # stiffer jaw toward the SPS30: its outer face moved out
+            ring = ring + box(xa, xb, DOOR_HY + ri + 0.1, DOOR_HY + ro + c["sps30_side"], FACE - 0.2, r["z"] + c["top"])
         ring = ring - bore - box(xa - 0.1, xb + 0.1, DOOR_HY - c["gap"] / 2, DOOR_HY + c["gap"] / 2, r["z"], r["z"] + 5)
         out.append(ring - box(xa - 0.1, xb + 0.1, DOOR_HY - 5, DOOR_HY + 5, r["z"] + c["top"], r["z"] + 5))
     return out
@@ -1058,6 +1061,37 @@ def front_cover_ag():
     return m3.Manifold.batch_boolean(parts, m3.OpType.Add)
 
 
+# Two 30 x 10 x 2 mm block magnets in the back, to hang the monitor on a steel surface. Each sits in a
+# pocket sunk into the back plate from the inside, 1 mm larger than the magnet (0.5 mm all round), that
+# stops MAGNETS["skin"] short of the outer face, so only that much plastic is between magnet and wall; the
+# plate is thinner than the magnet, so a low rim on the inner face (MAGNETS["wall"] wide) makes up the
+# rest and the magnet ends flush with it. Long side up-down, left and right of the keyhole, over the
+# SPS30 and over the OLED. Glue them in.
+MAGNETS = dict(l=30.0, w=10.0, t=2.0, clr=0.5, wall=1.2, skin=0.6, centres=((36.0, -40.5), (36.0, -124.5)))
+BACK_OUT_Z = OUTER["back_z"] - OUTER["back"]          # the back's outer face (8.3)
+MAGNET_TOP = BACK_OUT_Z - MAGNETS["skin"]               # the magnet's outer face (7.7)
+MAGNET_BOTTOM = MAGNET_TOP - MAGNETS["t"]               # its inner face, flush with the rim (5.7)
+
+
+def magnet_rims():
+    g = MAGNETS
+    L, W = g["l"] + 2 * g["clr"], g["w"] + 2 * g["clr"]
+    return [box(cx - L / 2 - g["wall"], cx + L / 2 + g["wall"], cy - W / 2 - g["wall"], cy + W / 2 + g["wall"],
+                MAGNET_BOTTOM, BACK_IN) for cx, cy in g["centres"]]
+
+
+def magnet_pockets():
+    g = MAGNETS
+    L, W = g["l"] + 2 * g["clr"], g["w"] + 2 * g["clr"]
+    return [box(cx - L / 2, cx + L / 2, cy - W / 2, cy + W / 2, MAGNET_BOTTOM - 0.1, MAGNET_TOP) for cx, cy in g["centres"]]
+
+
+def magnet_models():
+    g = MAGNETS
+    return [box(cx - g["l"] / 2, cx + g["l"] / 2, cy - g["w"] / 2, cy + g["w"] / 2, MAGNET_BOTTOM, MAGNET_TOP)
+            for cx, cy in g["centres"]]
+
+
 def back_case_ag():
     """Slim back case: AirGradient's Lower Case below z = BACK_CUT, closed by a flat back plate.
 
@@ -1081,13 +1115,13 @@ def back_case_ag():
               for sx, sy in CASE_SCREWS]                   # from the front cover's posts up to the back
     p, w = KEYHOLE_POCKET, KEYHOLE_WALL
     boss = box(p["x0"] - w, p["x1"] + w, p["y0"] - w, p["y1"] + w, p["z0"] - w, BACK_IN)
-    case = m3.Manifold.batch_boolean([keep, band, plate, boss] + bosses, m3.OpType.Add)
+    case = m3.Manifold.batch_boolean([keep, band, plate, boss] + bosses + magnet_rims(), m3.OpType.Add)
     k = KEYHOLE
     key = (m3.CrossSection.circle(k["head_r"], 64).translate([k["x"], k["y"]])
            + m3.CrossSection.square([k["slot_l"], k["slot_w"]]).translate([k["x"] - k["slot_l"], k["y"] - k["slot_w"] / 2])
            + m3.CrossSection.circle(k["slot_w"] / 2, 32).translate([k["x"] - k["slot_l"], k["y"]]))
     cuts = [key.extrude(BACK_T + 1).translate([0, 0, BACK_IN - 0.5]),
-            box(p["x0"], p["x1"], p["y0"], p["y1"], p["z0"], BACK_IN + 0.01)]
+            box(p["x0"], p["x1"], p["y0"], p["y1"], p["z0"], BACK_IN + 0.01)] + magnet_pockets()
     for sx, sy in CASE_SCREWS:
         cuts.append(m3.Manifold.cylinder(top + 5, SCREW_R, SCREW_R, 32).translate([sx, sy, -5]))
         cuts.append(m3.Manifold.cylinder(SCREW_HEAD_R - SCREW_R + 0.01, SCREW_R, SCREW_HEAD_R + 0.01, 48)
@@ -1371,7 +1405,7 @@ def main():
     save_stl(OUT / "assembly-open.stl", np.vstack([cover_t, door_t, led_t] + [t for _, t in mods]),
              "Modular indoor assembly without the back case")
     return dict(cover=cover_t, cover_ls=cover_ls_t, back=back_t, mods=mods, door=door_t, door2=door2_t, ledbar=led_t,
-                gy302=tris_of(ls_man))
+                gy302=tris_of(ls_man), magnets=tris_of(m3.Manifold.batch_boolean(magnet_models(), m3.OpType.Add)))
 
 
 if __name__ == "__main__":

@@ -124,8 +124,8 @@ for ax, d, t in ((axs[0], d_old, "Door v1: cut through the button (x 58.8)"), (a
     ax.set_xlim(-84, -72); ax.set_ylim(-13.5, -1); ax.set_aspect("equal"); ax.set_title(t, fontsize=10)
     ax.set_xlabel("y (mm)   ← S2 Mini / USB-C side          SPS30 side →", fontsize=8); ax.set_ylabel("z (mm)", fontsize=8)
 axs[0].annotate("0.15 gap", (-78.68, -7.0), (-83.5, -3.0), fontsize=8.5, arrowprops=dict(arrowstyle="->"))
-axs[1].annotate("pad 2.0 thick, 6 high", (-79.6, -5.0), (-83.5, -2.0), fontsize=8.5, arrowprops=dict(arrowstyle="->"))
-axs[1].annotate("red: overlap as printed:\n1.85 into the actuator,\n0.25 into the button body\nand the PCB edge", (-79.6, -7.0), (-83.8, -12.6), fontsize=8, color="#b00", arrowprops=dict(arrowstyle="->", color="#b00"))
+axs[1].annotate("pad 1.0 thick, 6 high", (-79.6, -5.0), (-83.5, -2.0), fontsize=8.5, arrowprops=dict(arrowstyle="->"))
+axs[1].annotate("red: overlap as printed:\n0.85 into the actuator;\n0.75 clear of the button\nbody and the PCB edge", (-79.6, -7.0), (-83.8, -12.6), fontsize=8, color="#b00", arrowprops=dict(arrowstyle="->", color="#b00"))
 # from inside, cut at the button's height
 ax = axs[2]
 F = lambda p: np.c_[p[:, 1], -p[:, 0]]
@@ -150,12 +150,12 @@ def dim(p0, p1, t, off):
     ax.annotate("", p0, p1, arrowprops=dict(arrowstyle="<->", color="r", lw=0.9)); ax.text((p0[0] + p1[0]) / 2 + off[0], (p0[1] + p1[1]) / 2 + off[1], t, color="r", fontsize=9, ha="center")
 dim((-x1, z1 + 0.6), (-x0, z1 + 0.6), "6.0", (0, 0.25))
 dim((-x1 - 0.7, z0), (-x1 - 0.7, z1), "6.0", (-0.6, 0))
-ax.text(-58.8, -5.0, "pad, 2.0 thick", ha="center", fontsize=8.5)
+ax.text(-58.8, -5.0, "pad, 1.0 thick", ha="center", fontsize=8.5)
 ax.set_xlim(-68, -50); ax.set_ylim(-14, 0); ax.set_aspect("equal")
 ax.set_title("The door seen from the button side", fontsize=10)
 ax.set_xlabel("x (mm)   bottom wall ←          → top wall", fontsize=8); ax.set_ylabel("z (mm)", fontsize=8)
 fig.text(0.5, 0.008, "Door v2: sand or file the pad (flat, parallel to the door) until the door, with the S2 Mini fitted, rests just clear of the actuator "
-         "(in this model that is nearly all 2 mm of it). Both doors fit the same cover.", ha="center", fontsize=9)
+         "(in this model 0.85 of its 1 mm). Both doors fit the same cover.", ha="center", fontsize=9)
 fig.tight_layout(rect=(0, 0.02, 1, 1)); figs.append(fig)
 
 DOCS = bi.ENC / "docs"
