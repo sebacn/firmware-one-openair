@@ -579,7 +579,8 @@ DOOR = dict(y0=-78.6, t=2.0, x=(56.2, 62.6), ztop=-1.2,                 # plate;
             arm=dict(x=(61.4, 66.8), z=(-5.2, -1.2)),                    # the knob, 2 mm out of the wall (64.8)
             travel=0.8,                                                  # knob travel to the slot's end
             clips=dict(x=((52.1, 55.6), (60.4, 62.6)), wall=1.0, clr=0.15, gap=1.5, top=1.25,
-                       sps30_side=1.5),                          # jaw on the SPS30 side (+y) made this much thicker
+                       sps30_side=1.5,                           # jaw on the SPS30 side (+y) made this much thicker
+                       wall_mcu_side=1.5),                       # the wall-side clip's other jaw (-y) too
             slot=dict(clr=0.15, r=0.5),
             # door v2 only: a fitting pad on the door's button side, 6 x 6 mm, 2 mm thick, centred on the
             # button's actuator. It is printed too thick on purpose: file or sand it down until the door, with
@@ -618,12 +619,14 @@ def door_clips():
     r, c = DOOR["rod"], DOOR["clips"]
     ro, ri = r["d"] / 2 + c["clr"] + c["wall"], r["d"] / 2 + c["clr"]
     out = []
-    for xa, xb in c["x"]:
+    for i, (xa, xb) in enumerate(c["x"]):
         bore = m3.Manifold.cylinder(xb - xa + 0.2, ri, ri, 40).rotate([0, 90, 0]).translate([xa - 0.1, DOOR_HY, r["z"]])
         ring = m3.Manifold.cylinder(xb - xa, ro, ro, 40).rotate([0, 90, 0]).translate([xa, DOOR_HY, r["z"]])
         ring = ring + box(xa, xb, DOOR_HY - ro, DOOR_HY + ro, FACE - 0.2, r["z"])
         if c.get("sps30_side"):                    # stiffer jaw toward the SPS30: its outer face moved out
             ring = ring + box(xa, xb, DOOR_HY + ri + 0.1, DOOR_HY + ro + c["sps30_side"], FACE - 0.2, r["z"] + c["top"])
+        if i == 1 and c.get("wall_mcu_side"):      # the clip by the bottom wall: its S2 Mini-side jaw as well
+            ring = ring + box(xa, xb, DOOR_HY - ro - c["wall_mcu_side"], DOOR_HY - ri - 0.1, FACE - 0.2, r["z"] + c["top"])
         ring = ring - bore - box(xa - 0.1, xb + 0.1, DOOR_HY - c["gap"] / 2, DOOR_HY + c["gap"] / 2, r["z"], r["z"] + 5)
         out.append(ring - box(xa - 0.1, xb + 0.1, DOOR_HY - 5, DOOR_HY + 5, r["z"] + c["top"], r["z"] + 5))
     return out
