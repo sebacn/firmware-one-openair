@@ -24,7 +24,7 @@ import build_indoor as bi  # noqa: E402
 
 OUT = bi.ENC / "viewer"
 COLORS = {"front": "#d8d2c4", "back": "#b8bec8", "sps30": "#7ab929",
-          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247", "door": "#e0a030", "door2": "#e07a30", "ledbar": "#f0c040", "front_ls": "#d8d2c4", "gy302": "#2f5fc4"}
+          "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "oled": "#3f4247", "door": "#e0a030", "door2": "#e07a30", "ledbar": "#f0c040", "front_ls": "#d8d2c4", "gy302": "#2f5fc4", "magnets": "#8f959c"}
 
 
 def to_three(t):
@@ -52,7 +52,8 @@ def main():
              ("door", "Button-0 door v1 (separate print): turns on its rod in two clips, knob through the bottom wall", "mods", r["door"]),
              ("door2", "Button-0 door v2: v1 with a 6 x 6 x 2 mm fitting pad on its button side, to sand to fit", "mods", r["door2"]),
              ("ledbar", "LED bar: 11 LEDs of a 2.7 mm WS2812B-2020 strip, LEDs in pockets behind a 0.4 mm skin", "mods", r["ledbar"]),
-             ("gy302", "GY-302 light sensor (BH1750), optional: flat under the S2 Mini, sensor behind the window", "mods", r["gy302"])]
+             ("gy302", "GY-302 light sensor (BH1750), optional: flat under the S2 Mini, sensor behind the window", "mods", r["gy302"]),
+             ("magnets", "Two 30 x 10 x 2 mm magnets in pockets in the back case, 0.6 mm from the outside", "back", r["magnets"])]
     for name, t in r["mods"]:
         k, label = keys[name]
         if name == "SPS30":                    # the detailed model, one mesh per colour
