@@ -64,6 +64,8 @@ RIB_HALF_W = 9.25       # half width at the arm; 45 deg flanks print on the side
 RIB_TIP_R = 3.0        # rounded bottom edge of the rib
 RIB_END_R = 15.0       # the rib's end at the U channel curves up into the arm
 FLANGE_R = 6.0         # rounded bottom corners of the wall flange
+CURVED_BASE_END = True  # the U base's end under the inner leg follows that leg's curve (no straight ledge)
+BASE_END_R = 2.0       # ...and its bottom edge is rounded
 
 
 def load_b():
@@ -315,7 +317,27 @@ def build_holder(Bt):
     zs = np.linspace(OUTER_TOP + 0.5, B_BOTTOM - 0.05, 40)
     face = float(outer(np.c_[np.zeros_like(zs), zs]).max())   # Part B's outer face at y = 0, furthest out
     x_wall = face + ARM_L
-    base_arm = cube(x_in, x_wall, -HALF_W, HALF_W, zb, zb + BASE_T)
+    if CURVED_BASE_END:
+        # the base starts flush with the inner leg's inside face at its bottom edge, so its end follows the
+        # same curve as the legs instead of standing out as a straight ledge
+        z_leg = B_BOTTOM - 0.05
+        r_e, z_bot = BASE_END_R, zb + BASE_T
+
+        def curve(y):
+            return inner(np.c_[y, np.full(len(y), z_leg)]) - CLR - LEG_T
+
+        def base_x0(P):
+            P = np.asarray(P)
+            dz = np.clip(P[:, 1] - (z_bot - r_e), 0.0, r_e)           # into the rounded bottom edge
+            return curve(P[:, 0]) + r_e - np.sqrt(np.maximum(r_e * r_e - dz * dz, 0.0))
+
+        base_arm = v.fix_winding(plate(base_x0, lambda P: np.full(len(P), x_wall), -HALF_W, HALF_W, zb, z_bot,
+                                       maxlen=0.25))
+        yy = np.linspace(-RIB_HALF_W - ov, RIB_HALF_W + ov, 25)
+        x_rib = float(curve(yy).max()) + r_e          # the rib starts behind the rounded edge
+    else:
+        base_arm = cube(x_in, x_wall, -HALF_W, HALF_W, zb, zb + BASE_T)
+        x_rib = x_in
     flange_holes = [(s * M5_Y, zb + M5_DOWN, M5_R) for s in (-1, 1)]
     flange = plate(lambda P: np.full(len(P), x_wall - FLANGE_T), lambda P: np.full(len(P), x_wall),
                    -FLANGE_HALF_W, FLANGE_HALF_W, zb, zb + FLANGE_H, flange_holes, outline=flange_outline())
@@ -323,9 +345,9 @@ def build_holder(Bt):
                   [x_wall - FLANGE_T + ov, zb + BASE_T + GUSSET]])
     gusset = prism_xz(g, -GUSSET_HALF_T, GUSSET_HALF_T)
     zr = zb + BASE_T
-    rib = rib_solid(x_in, x_wall - FLANGE_T + ov, zr, ov)
+    rib = rib_solid(x_rib, x_wall - FLANGE_T + ov, zr, ov)
     parts = [v.fix_winding(leg_out), v.fix_winding(leg_in), base_arm, v.fix_winding(flange), gusset, rib]
-    info = dict(x_wall=x_wall, face=face, x_in=x_in, zb=zb)
+    info = dict(x_wall=x_wall, face=face, x_in=x_in, zb=zb, x_rib=x_rib)
     return parts, info
 
 
