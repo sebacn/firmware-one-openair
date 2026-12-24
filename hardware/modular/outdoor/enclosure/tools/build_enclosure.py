@@ -56,6 +56,15 @@ CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5         # clip fit
 WALLS = [(-8.2, 20.2, 10.3, 11.5), (-11.3, -10.1, -5.5, 22.9), (-23.4, -12.2, -6.9, -5.7), (-5.6, -4.4, -31.9, -7.3)]
 WALL_H = 12.0
 M8 = dict(x=9.9, y=-26.0, r=4.1)
+# Vents under the flat sensors (SHT45, SGP41, SCD41), the same grille as under the indoor enclosure's
+# SGP41 (hardware/modular/indoor/enclosure, SGP41_GRILLE), centred under each sensor: four L-shaped
+# slits round the centre, an inner ring of four corner brackets and an outer ring of four corner
+# brackets and four side slits, about 13.6 mm square overall. Slits 1.2 mm wide with round ends, at
+# least 1.2 mm of plate between neighbours. VENT_STYLE "slots" gives the earlier three straight slots.
+VENT_STYLE = "grille"
+GRILLE = dict(w=1.2, gap=1.2, centre=dict(s=1.6, arm=0.6),
+              rings=[dict(a=3.8, b=3.8, r=2.5, gaps="sides"),
+                     dict(a=6.2, b=6.2, r=4.0, gaps="sides+corners")])
 
 # Part C
 H_IN, H_STRAIGHT, T_WALL = 70.0, 50.0, 2.5
@@ -131,6 +140,81 @@ def holders():
     return out
 
 
+def _stroke(points, r):
+    """2D round-ended stroke along a polyline (u, v), r = half its width."""
+    import manifold3d as m3
+    dots = [m3.CrossSection.circle(r, 20).translate([float(u), float(v)]) for u, v in points]
+    if len(dots) == 1:
+        return dots[0]
+    return m3.CrossSection.batch_boolean([m3.CrossSection.batch_hull([p, q]) for p, q in zip(dots, dots[1:])],
+                                         m3.OpType.Add)
+
+
+def _rounded_rect_path(a, b_, r, step=0.25):
+    """Points round a rounded rectangle (half sizes a, b_, corner r) with their arc length, and the arc
+    lengths of the side middles and corner middles."""
+    corners = [(a - r, b_ - r, 0.0), (-(a - r), b_ - r, np.pi / 2), (-(a - r), -(b_ - r), np.pi),
+               (a - r, -(b_ - r), 1.5 * np.pi)]
+    side_mid = [(a, 0.0), (0.0, b_), (-a, 0.0), (0.0, -b_)]
+
+    def line(p, q):
+        n = max(2, int(np.hypot(q[0] - p[0], q[1] - p[1]) / step) + 1)
+        return [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for t in np.linspace(0, 1, n)]
+
+    def arc(cu, cv, t0):
+        n = max(3, int(r * np.pi / 2 / step) + 1)
+        return [(cu + r * np.cos(t), cv + r * np.sin(t)) for t in np.linspace(t0, t0 + np.pi / 2, n)]
+
+    out, start = [], side_mid[0]
+    for k, (cu, cv, t0) in enumerate(corners):
+        ar = arc(cu, cv, t0)
+        out += line(start, ar[0]) + ar + line(ar[-1], side_mid[(k + 1) % 4])
+        start = side_mid[(k + 1) % 4]
+    P = np.array(out)
+    P = P[np.r_[True, np.hypot(*np.diff(P, axis=0).T) > 1e-6]]
+    S = np.r_[0.0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    near = lambda q: S[np.argmin(np.hypot(P[:, 0] - q[0], P[:, 1] - q[1]))]
+    sides = sorted([0.0] + [near(q) for q in side_mid[1:]])
+    cmid = sorted(near((cu + r * np.cos(t0 + np.pi / 4), cv + r * np.sin(t0 + np.pi / 4))) for cu, cv, t0 in corners)
+    return P[:-1], S[:-1], S[-1], sides, cmid
+
+
+def grille_polys(cx, cy):
+    """The grille's slits as closed outlines in plan coordinates, centred on (cx, cy)."""
+    import manifold3d as m3
+    g = GRILLE
+    hw = g["w"] / 2
+    shapes = []
+    c = g["centre"]
+    for su in (-1, 1):
+        for sv in (-1, 1):
+            shapes.append(_stroke([(su * (c["s"] - c["arm"]), sv * c["s"]), (su * c["s"], sv * c["s"]),
+                                   (su * c["s"], sv * (c["s"] - c["arm"]))], hw))
+    for ring in g["rings"]:
+        P, S, total, sides, cmid = _rounded_rect_path(ring["a"], ring["b"], ring["r"])
+        gaps = sorted(sides + (cmid if "corners" in ring["gaps"] else []))
+        half = (g["gap"] + g["w"]) / 2
+        for k, gs in enumerate(gaps):
+            ge = gaps[(k + 1) % len(gaps)] + (total if k + 1 == len(gaps) else 0.0)
+            a0, a1 = gs + half, ge - half
+            sel = [P[i % len(P)] for i in range(len(P) * 2)
+                   if a0 <= S[i % len(P)] + (total if i >= len(P) else 0.0) <= a1]
+            if sel:
+                shapes.append(_stroke(sel, hw))
+    sec = m3.CrossSection.batch_boolean(shapes, m3.OpType.Add).translate([cx, cy])
+    out = []
+    for p in sec.to_polygons():
+        p = np.asarray(p)
+        keep = [p[0]]
+        for q in p[1:]:                            # drop points closer than 0.08 mm to the last one kept
+            if np.hypot(*(q - keep[-1])) > 0.08:
+                keep.append(q)
+        if np.hypot(*(keep[0] - keep[-1])) <= 0.08:
+            keep.pop()
+        out.append(np.array(keep))
+    return out
+
+
 def holes():
     holes = []
     s = SPS
@@ -140,6 +224,9 @@ def holes():
         xc = xa + 1.0 + i * (xb - xa - 2.0) / (n - 1)
         holes.append(rect_hole(xc - 1.0, xc + 1.0, s["y0"] + COLLAR_W + 0.6, s["y1"] - COLLAR_W - 0.6))
     for v in SENSORS.values():
+        if VENT_STYLE == "grille":
+            holes += [np.c_[p[:, 0], fy(p[:, 1])] for p in grille_polys(v["cx"], v["cy"])]
+            continue
         along_x = v["w"] >= v["d"]
         L = min(16.0, (v["w"] if along_x else v["d"]) - 6.0)
         for k in (-4.0, 0.0, 4.0):
