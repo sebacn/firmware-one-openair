@@ -69,7 +69,7 @@ def label(x, y, tx, ty, s):
     ax.annotate(s, (x, y), (tx, ty), fontsize=6.5, ha="center", va="center",
                 arrowprops=dict(arrowstyle="-", lw=0.4, color="#c0392b", shrinkA=0, shrinkB=0), color="#c0392b")
 S = v.SPS
-label((S["x0"] + S["x1"]) / 2, (S["y0"] + S["y1"]) / 2, 10, -58, "SPS30 collar + side walls\n41.4 x 12.6 opening, 11 vents 2 x 9")
+label((S["x0"] + S["x1"]) / 2, (S["y0"] + S["y1"]) / 2, 10, -58, "SPS30 on the plate, side walls, end stops\n41.4 x 12.6 opening, outlet + inlet holes, clip vent")
 label(10, v.MCU["plane"], 52, -42, "LOLIN32 guides, board plane y = -14.5\nseat 1.2, slot 1.8, board 25.4 wide")
 for n, (tx, ty) in {"SHT45": (40, 46), "SGP41": (-58, 34), "SCD41": (-58, -46)}.items():
     s_ = v.SENSORS[n]
