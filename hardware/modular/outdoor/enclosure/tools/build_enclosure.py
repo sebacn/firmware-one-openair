@@ -62,6 +62,20 @@ M8 = dict(x=9.9, y=-26.0, r=4.1)
 # brackets and four side slits, about 13.6 mm square overall. Slits 1.2 mm wide with round ends, at
 # least 1.2 mm of plate between neighbours. VENT_STYLE "slots" gives the earlier three straight slots.
 VENT_STYLE = "grille"
+# SPS30 vents, as in the indoor enclosure: SPS30_VENTS "ports" stands it right on the plate (no collar), so
+# its own face seals the plate round two holes, one per port (its outlet and its inlets, from the
+# datasheet's fig. 7, 0.5 mm bigger all round, R1 corners), and its air can't go straight from the outlet
+# back to the inlets. Its fixation clip (0.6 mm proud of the face) drops into a third, through-hole vent
+# (10.6 x 1.8 mm, R0.5) like the indoor one. Positions in mm along the face from the outlet end and across
+# it from the lid; SPS30_OUTLET_END is which end of the opening the outlet is at, SPS30_LID_SIDE which side
+# the lid faces. "slots": the earlier 3 mm collar over 11 slots.
+SPS30_VENTS = "ports"
+SPS30_OUTLET_END = "-x"            # the small outlet hole toward the plate's centre
+SPS30_LID_SIDE = "-y"              # lid toward the LOLIN32 ("+y": toward the SHT45)
+SPS30_BODY = dict(l=40.6, t=12.2)
+SPS30_PORTS = dict(outlet=((2.2, 8.8), (7.2, 10.7)), inlet=((20.4, 35.2), (4.8, 9.55)))
+SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
+SPS30_HOLE = dict(grow=0.5, r=1.0, clip_r=0.5, clip_clr=0.3)
 GRILLE = dict(w=1.2, gap=1.2, centre=dict(s=1.6, arm=0.6),
               rings=[dict(a=3.8, b=3.8, r=2.5, gaps="sides"),
                      dict(a=6.2, b=6.2, r=4.0, gaps="sides+corners")])
@@ -94,10 +108,16 @@ def holders():
     out = []
     s = SPS
     # collar: the SPS30 inlet/outlet face rests on it
-    out += [box(s["x0"], s["x1"], s["y0"], s["y0"] + COLLAR_W, 0, COLLAR_H),
+    if SPS30_VENTS == "slots":
+        out += [box(s["x0"], s["x1"], s["y0"], s["y0"] + COLLAR_W, 0, COLLAR_H),
             box(s["x0"], s["x1"], s["y1"] - COLLAR_W, s["y1"], 0, COLLAR_H),
             box(s["x0"], s["x0"] + COLLAR_W, s["y0"] + COLLAR_W, s["y1"] - COLLAR_W, 0, COLLAR_H),
-            box(s["x1"] - COLLAR_W, s["x1"], s["y0"] + COLLAR_W, s["y1"] - COLLAR_W, 0, COLLAR_H)]
+                box(s["x1"] - COLLAR_W, s["x1"], s["y0"] + COLLAR_W, s["y1"] - COLLAR_W, 0, COLLAR_H)]
+    if SPS30_VENTS == "ports":
+        # low end stops, so the ports stay over their holes (0.4 mm play each end); the +x one stays inside
+        # the rebuilt plate (R_HALF)
+        out += [box(s["x0"] - 1.2, s["x0"], s["y0"], s["y1"], 0, 3.0),
+                box(s["x1"], b.R_HALF - 0.05, s["y0"], s["y1"], 0, 3.0)]
     # side walls (no end walls), two zip-tie windows at 11-15 mm
     win = [(1.0, 5.0), (19.0, 23.0)]
     for ya, yb in ((s["y0"] - SPS_WALL, s["y0"]), (s["y1"], s["y1"] + SPS_WALL)):
@@ -215,11 +235,50 @@ def grille_polys(cx, cy):
     return out
 
 
+def sps30_seat():
+    """Height of the SPS30's opening face above the plate."""
+    return COLLAR_H if SPS30_VENTS == "slots" else 0.0
+
+
+def sps30_xy(along, across):
+    """Plan (x, y) of a point on the SPS30's opening face, along it from the outlet end, across it from the lid."""
+    s, B = SPS, SPS30_BODY
+    xc, yc = (s["x0"] + s["x1"]) / 2, (s["y0"] + s["y1"]) / 2
+    x = xc + (B["l"] / 2 - along) * (1 if SPS30_OUTLET_END == "+x" else -1)
+    y = yc + (B["t"] / 2 - across) * (1 if SPS30_LID_SIDE == "+y" else -1)
+    return x, y
+
+
+def rounded_rect(x0, x1, y0, y1, r, n=8):
+    """Closed outline of a rounded rectangle, counter-clockwise."""
+    pts = []
+    for cx, cy, a0 in ((x1 - r, y0 + r, -np.pi / 2), (x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, np.pi / 2), (x0 + r, y0 + r, np.pi)):
+        for a in np.linspace(a0, a0 + np.pi / 2, n):
+            pts.append((cx + r * np.cos(a), cy + r * np.sin(a)))
+    return np.array(pts)
+
+
+def sps30_port_rects():
+    """[(name, x0, x1, y0, y1, r)] of the SPS30's plate holes, in plan coordinates."""
+    g = SPS30_HOLE
+    out = []
+    for name, ((a0, a1), (h0, h1)) in SPS30_PORTS.items():
+        (xa, ya), (xb, yb) = sps30_xy(a0, h0), sps30_xy(a1, h1)
+        out.append((name, min(xa, xb) - g["grow"], max(xa, xb) + g["grow"], min(ya, yb) - g["grow"], max(ya, yb) + g["grow"], g["r"]))
+    f, c = SPS30_FIX_CLIP, g["clip_clr"]
+    (xa, ya), (xb, yb) = sps30_xy(f["d"][0] - c, -0.2), sps30_xy(f["d"][1] + c, f["depth"] + c)   # up to the side wall
+    out.append(("clip", min(xa, xb), max(xa, xb), min(ya, yb), max(ya, yb), g["clip_r"]))
+    return out
+
+
 def holes():
     holes = []
     s = SPS
     xa, xb = s["x0"] + COLLAR_W + 0.8, s["x1"] - COLLAR_W - 0.8
-    n = 11
+    n = 11 if SPS30_VENTS == "slots" else 0
+    for _, x0, x1, y0, y1, r in (sps30_port_rects() if SPS30_VENTS == "ports" else []):
+        o = rounded_rect(x0, x1, y0, y1, r)
+        holes.append(np.c_[o[:, 0], fy(o[:, 1])])
     for i in range(n):
         xc = xa + 1.0 + i * (xb - xa - 2.0) / (n - 1)
         holes.append(rect_hole(xc - 1.0, xc + 1.0, s["y0"] + COLLAR_W + 0.6, s["y1"] - COLLAR_W - 0.6))
@@ -346,7 +405,7 @@ def bosses_c():
 def module_outlines():
     m = []
     s = SPS
-    m.append(("SPS30", box(s["x0"] + 0.2, s["x1"] - 0.2, s["y0"] + 0.2, s["y1"] - 0.2, COLLAR_H, COLLAR_H + 41.0)))
+    m.append(("SPS30", box(s["x0"] + 0.2, s["x1"] - 0.2, s["y0"] + 0.2, s["y1"] - 0.2, max(sps30_seat(), 0.01), sps30_seat() + 41.0)))
     pl = MCU["plane"]
     mcu = [box(-2.7, 22.7, pl - 0.8, pl + 0.8, MCU_SEAT, MCU_SEAT + 58.0),
            box(1.2, 19.2, pl + 0.8, pl + 4.0, MCU_SEAT + 33.0, MCU_SEAT + 58.0),     # ESP32 module, antenna at the top
