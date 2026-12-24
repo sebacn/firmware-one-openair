@@ -66,6 +66,10 @@ RIB_END_R = 15.0       # the rib's end at the U channel curves up into the arm
 FLANGE_R = 6.0         # rounded bottom corners of the wall flange
 CURVED_BASE_END = True  # the U base's end under the inner leg follows that leg's curve (no straight ledge)
 BASE_END_R = 2.0       # ...and its bottom edge is rounded
+# Part B's bottom edge is rounded off on both sides from about z 21.25 down. The legs' faces toward Part B
+# follow that, but their other faces (the inner leg's inside, the outer leg's outside) are kept straight
+# below LEG_STRAIGHT_Z, so they meet the base without a notch at their roots.
+LEG_STRAIGHT_Z = 21.0
 
 
 def load_b():
@@ -311,8 +315,12 @@ def build_holder(Bt):
     zb = B_BOTTOM + CLR                     # top of the U base
     holes = [(s * HOLE_Y, HOLE_Z, M4_R) for s in (-1, 1)]
     ov = 0.4                                # legs run into the base, for the slicer to merge
-    leg_out = plate(f(outer, CLR), f(outer, CLR + LEG_T), -HALF_W, HALF_W, OUTER_TOP, zb + ov, holes)
-    leg_in = plate(f(inner, -CLR - LEG_T), f(inner, -CLR), -HALF_W, HALF_W, INNER_TOP, zb + ov, holes)
+    def straight(interp, off):
+        """Offset face that stops following Part B below LEG_STRAIGHT_Z."""
+        return lambda P: interp(np.c_[np.asarray(P)[:, 0], np.minimum(np.asarray(P)[:, 1], LEG_STRAIGHT_Z)]) + off
+
+    leg_out = plate(f(outer, CLR), straight(outer, CLR + LEG_T), -HALF_W, HALF_W, OUTER_TOP, zb + ov, holes)
+    leg_in = plate(straight(inner, -CLR - LEG_T), f(inner, -CLR), -HALF_W, HALF_W, INNER_TOP, zb + ov, holes)
     x_in = min(leg_in[..., 0].min(), 1e9)
     zs = np.linspace(OUTER_TOP + 0.5, B_BOTTOM - 0.05, 40)
     face = float(outer(np.c_[np.zeros_like(zs), zs]).max())   # Part B's outer face at y = 0, furthest out
@@ -320,7 +328,7 @@ def build_holder(Bt):
     if CURVED_BASE_END:
         # the base starts flush with the inner leg's inside face at its bottom edge, so its end follows the
         # same curve as the legs instead of standing out as a straight ledge
-        z_leg = B_BOTTOM - 0.05
+        z_leg = LEG_STRAIGHT_Z                 # the inner leg's inside face, straight from here down
         r_e, z_bot = BASE_END_R, zb + BASE_T
 
         def curve(y):
