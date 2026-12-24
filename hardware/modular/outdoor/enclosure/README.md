@@ -37,10 +37,11 @@ Coordinates in mm, as on the 1:1 drawing: looking down on Part A from inside, or
 | --- | --- | --- |
 | SPS30 | Standing, inlets and outlet down, on a 3 mm collar over 11 vent slots (2 × 9 mm). Two 18 mm side walls with zip-tie windows, no end walls. | x −9.2 to 32.2, y −4.7 to 7.9 |
 | LOLIN32 | Standing on its USB end, antenna at the top, ESP32 side toward the SPS30. No header pins: wires are soldered to the pads. Two 1.2 mm seat pads at the corners lift the board over the USB and battery sockets. A back jaw along the bottom edge, front jaws only at the corners, end stops at both long edges, all 3 mm tall. | board x −2.8 to 22.6, board plane y −14.5 |
-| SHT45 | Flat, sensor down, 4 mm above the plate on four corner clips with snap lips. Three vent slots below. | centre (6.0, 21.9) |
+| SHT45 | Flat, sensor down, 4 mm above the plate on four corner clips with snap lips. A vent grille below, centred under the sensor ([drawing](docs/sensor-vents.png)). | centre (6.0, 21.9) |
 | SGP41 | The same, turned 90°. | centre (−22.6, 8.7) |
-| SCD41 | Flat, sensor down, 8.5 mm above the plate (the sensor can is 6.5 mm tall). Three vent slots below. | centre (−15.2, −19.6) |
+| SCD41 | Flat, sensor down, 8.5 mm above the plate (the sensor can is 6.5 mm tall). The same vent grille below. | centre (−15.2, −19.6) |
 | M8 connector | 8.2 mm hole for an M8 × 0.5 panel thread, behind the LOLIN32 | (9.9, −26.0) |
+| Sensor vents | Under the SHT45, SGP41 and SCD41: the grille used under the indoor enclosure's SGP41, about 13.6 mm square: four L-shaped slits round the centre, an inner ring of four corner brackets, an outer ring of four corner brackets and four side slits. Slits 1.2 mm wide with round ends, at least 1.2 mm of plate between them. `VENT_STYLE = "slots"` in `build_enclosure.py` gives the earlier three straight slots. | |
 | Walls | 1.2 mm thick, 12 mm tall, between the flat sensors and between them and the SPS30 and LOLIN32 | |
 
 ![Part A](docs/part-a.png)
