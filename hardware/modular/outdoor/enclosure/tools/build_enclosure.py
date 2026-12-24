@@ -70,8 +70,8 @@ VENT_STYLE = "grille"
 # it from the lid; SPS30_OUTLET_END is which end of the opening the outlet is at, SPS30_LID_SIDE which side
 # the lid faces. "slots": the earlier 3 mm collar over 11 slots.
 SPS30_VENTS = "ports"
-SPS30_OUTLET_END = "+x"            # toward +x, away from the SGP41 and SCD41
-SPS30_LID_SIDE = "+y"              # lid toward the SHT45, label side toward the LOLIN32 is "-y"
+SPS30_OUTLET_END = "-x"            # the small outlet hole toward the plate's centre
+SPS30_LID_SIDE = "-y"              # lid toward the LOLIN32 ("+y": toward the SHT45)
 SPS30_BODY = dict(l=40.6, t=12.2)
 SPS30_PORTS = dict(outlet=((2.2, 8.8), (7.2, 10.7)), inlet=((20.4, 35.2), (4.8, 9.55)))
 SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
