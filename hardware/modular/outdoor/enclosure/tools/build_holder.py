@@ -70,6 +70,7 @@ BASE_END_R = 2.0       # ...and its bottom edge is rounded
 # follow that, but their other faces (the inner leg's inside, the outer leg's outside) are kept straight
 # below LEG_STRAIGHT_Z, so they meet the base without a notch at their roots.
 LEG_STRAIGHT_Z = 21.0
+LEG_TOP_R = 2.0        # the legs' top edges on those outer faces are rounded
 
 
 def load_b():
@@ -315,12 +316,22 @@ def build_holder(Bt):
     zb = B_BOTTOM + CLR                     # top of the U base
     holes = [(s * HOLE_Y, HOLE_Z, M4_R) for s in (-1, 1)]
     ov = 0.4                                # legs run into the base, for the slicer to merge
-    def straight(interp, off):
-        """Offset face that stops following Part B below LEG_STRAIGHT_Z."""
-        return lambda P: interp(np.c_[np.asarray(P)[:, 0], np.minimum(np.asarray(P)[:, 1], LEG_STRAIGHT_Z)]) + off
+    def straight(interp, off, top, sign):
+        """Offset face that stops following Part B below LEG_STRAIGHT_Z, with its top edge (z = top) rounded
+        by LEG_TOP_R; sign is the direction the rounding moves the face (toward the leg's middle)."""
+        r = LEG_TOP_R
 
-    leg_out = plate(f(outer, CLR), straight(outer, CLR + LEG_T), -HALF_W, HALF_W, OUTER_TOP, zb + ov, holes)
-    leg_in = plate(straight(inner, -CLR - LEG_T), f(inner, -CLR), -HALF_W, HALF_W, INNER_TOP, zb + ov, holes)
+        def face(P):
+            P = np.asarray(P)
+            x = interp(np.c_[P[:, 0], np.minimum(P[:, 1], LEG_STRAIGHT_Z)]) + off
+            d = np.clip(top + r - P[:, 1], 0.0, r)                      # into the rounded edge
+            return x + sign * (r - np.sqrt(np.maximum(r * r - d * d, 0.0)))
+        return face
+
+    leg_out = plate(f(outer, CLR), straight(outer, CLR + LEG_T, OUTER_TOP, -1.0), -HALF_W, HALF_W, OUTER_TOP, zb + ov,
+                    holes, maxlen=0.35)
+    leg_in = plate(straight(inner, -CLR - LEG_T, INNER_TOP, 1.0), f(inner, -CLR), -HALF_W, HALF_W, INNER_TOP, zb + ov,
+                   holes, maxlen=0.35)
     x_in = min(leg_in[..., 0].min(), 1e9)
     zs = np.linspace(OUTER_TOP + 0.5, B_BOTTOM - 0.05, 40)
     face = float(outer(np.c_[np.zeros_like(zs), zs]).max())   # Part B's outer face at y = 0, furthest out
