@@ -9,6 +9,7 @@ Run from the repository root:
 Needs numpy, scipy and matplotlib. Writes, under hardware/modular/outdoor/enclosure/:
 
     stl/part-a-lolin32.stl        Part A, print with the outer face on the bed
+    stl/part-a-lolin32-ribs.stl   the same with ribs across the SPS30 holes (SPS30_RIBS)
     stl/part-c-egg.stl            Part C, print with the opening on the bed
     stl/assembly.stl              Part A + Part B + module outlines
     stl/assembly-closed.stl       the same with Part C
@@ -76,6 +77,12 @@ SPS30_BODY = dict(l=40.6, t=12.2)
 SPS30_PORTS = dict(outlet=((2.2, 8.8), (7.2, 10.7)), inlet=((20.4, 35.2), (4.8, 9.55)))
 SPS30_FIX_CLIP = dict(d=(5.2, 15.2), depth=1.2, proud=0.6)
 SPS30_HOLE = dict(grow=0.5, r=1.0, clip_r=0.5, clip_clr=0.3)
+# Part A variant with ribs (stl/part-a-lolin32-ribs.stl): ribs across the SPS30's two holes, flush with
+# the outer face, 0.4 mm wide and 0.6 mm thick (the first three layers on the bed), evenly spaced so the
+# openings between them are equal: 6 across the inlets hole (1.91 mm openings), 2 across the outlet hole
+# (2.27 mm). They keep larger insects and debris out; the holes keep about 1.6 x the SPS30's own slit
+# area open. None across the fixation clip's vent.
+SPS30_RIBS = dict(w=0.4, t=0.6, n=dict(inlet=6, outlet=2), into=0.4)
 GRILLE = dict(w=1.2, gap=1.2, centre=dict(s=1.6, arm=0.6),
               rings=[dict(a=3.8, b=3.8, r=2.5, gaps="sides"),
                      dict(a=6.2, b=6.2, r=4.0, gaps="sides+corners")])
@@ -271,6 +278,42 @@ def sps30_port_rects():
     return out
 
 
+def raw_box(x0, x1, y0, y1, z0, z1):
+    """Closed box in file coordinates, outward normals."""
+    v = np.array([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+                  [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]])
+    f = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+         (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    return v[np.array(f)]
+
+
+def sps30_rib_rects():
+    """[(port, x0, x1, y0, y1)] of the ribs across the SPS30's holes, in plan coordinates (each reaches
+    SPS30_RIBS["into"] into the plate at both sides of its hole)."""
+    g = SPS30_RIBS
+    out = []
+    for port, x0, x1, y0, y1, r in sps30_port_rects():
+        k = g["n"].get(port, 0)
+        if not k:
+            continue
+        gap = (x1 - x0 - k * g["w"]) / (k + 1)
+        assert gap > r, f"{port}: first rib inside the hole's corner radius"
+        for i in range(k):
+            xa = x0 + gap * (i + 1) + g["w"] * i
+            out.append((port, xa, xa + g["w"], y0 - g["into"], y1 + g["into"]))
+    return out
+
+
+def sps30_ribs():
+    """The ribs as closed boxes, from the outer face (b.Z_TOP) SPS30_RIBS["t"] into the plate."""
+    t = SPS30_RIBS["t"]
+    out = []
+    for _, x0, x1, y0, y1 in sps30_rib_rects():
+        ya, yb = sorted((fy(y0), fy(y1)))
+        out.append(raw_box(x0, x1, ya, yb, b.Z_TOP - t, b.Z_TOP))
+    return out
+
+
 def holes():
     holes = []
     s = SPS
@@ -454,6 +497,11 @@ def main():
     lift = -b.rot_x180(part_a)[..., 2].min()
     b.save_stl(OUT / "part-a-lolin32.stl", oriented(part_a, lift),
                "Modular Part A (LOLIN32 standing), from AirGradient Outdoor DIY Part A, CC BY-SA 4.0")
+    if SPS30_VENTS == "ports":
+        ribs = sps30_ribs()
+        print("Part A with ribs: %d ribs across the SPS30 holes" % len(ribs))
+        b.save_stl(OUT / "part-a-lolin32-ribs.stl", oriented(np.vstack([part_a] + ribs), lift),
+                   "Modular Part A, ribs across the SPS30 holes, from AirGradient Outdoor DIY Part A, CC BY-SA 4.0")
 
     shell, bosses = build_part_c()
     shell = fix_winding(shell)
