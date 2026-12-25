@@ -77,7 +77,7 @@ LEG_TOP_R = 2.0        # the legs' top edges on those outer faces are rounded
 # SLIM["half"] * 2 wide between the U channel and the gusset, from x0 to x1, with R curves into the full
 # width at both ends. The rib under the arm (RIB_HALF_W) is untouched. Printed on its side like the
 # original, the cut part of the arm starts 10 mm above the bed: it needs supports there.
-SLIM = dict(x0=50.0, x1=118.0, half=12.0, r=8.0, corner_r=3.0)   # corner_r: the outside corners at the cut's ends
+SLIM = dict(x0=50.0, x1=118.0, half=12.0, r=8.0)   # with 45-degree chamfers at the cut's ends, tangent to the R curves
 
 
 def load_b():
@@ -391,11 +391,15 @@ def slim_holder(parts):
     side = m3.CrossSection.batch_hull([m3.CrossSection.circle(r, 64).translate([g["x0"] + r, g["half"] + r]),
                                        m3.CrossSection.circle(r, 64).translate([g["x1"] - r, g["half"] + r]),
                                        m3.CrossSection.square([g["x1"] - g["x0"], 1.0]).translate([g["x0"], HALF_W + 5.0])])
-    rc = g["corner_r"]
-    for xc, sx in ((g["x0"] - rc, -1), (g["x1"] + rc, 1)):          # round the outside corners at both ends
-        sq = m3.CrossSection.square([rc + 0.01, rc + 0.01]).translate([min(xc, xc - sx * rc) - (0.01 if sx < 0 else 0),
-                                                                      HALF_W - rc])
-        side = side + (sq - m3.CrossSection.circle(rc, 48).translate([xc, HALF_W - rc]))
+    # 45-degree chamfers at both ends instead of square outside corners: each runs from the arm's full-width
+    # edge straight into the R curve, tangent to it, so the cut ends as a chamfer plus a short arc
+    c = HALF_W - g["half"] - 2 * r + r * np.sqrt(2)                # chamfer leg along the edge (5.3 mm)
+    for xe, sx in ((g["x0"], -1), (g["x1"], 1)):
+        cx, cy = xe - sx * r, g["half"] + r                         # centre of that end's R curve
+        tx, ty = cx + sx * r / np.sqrt(2), cy - r / np.sqrt(2)      # where the chamfer meets the curve
+        pts = [(xe + sx * (c + 0.5), HALF_W + 0.5), (tx, ty), (cx, cy), (cx, HALF_W + 0.5)]
+        area = sum(pts[k][0] * pts[(k + 1) % 4][1] - pts[(k + 1) % 4][0] * pts[k][1] for k in range(4))
+        side = side + m3.CrossSection([pts if area > 0 else pts[::-1]])
     cut = side.extrude(100.0).translate([0, 0, -10.0])
     cut = cut + cut.mirror([0, 1, 0])
     out = []
