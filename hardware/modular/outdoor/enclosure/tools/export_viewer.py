@@ -27,7 +27,7 @@ import meshlib as b  # noqa: E402
 
 OUT = b.ENC / "viewer"
 
-COLORS = {"part_a": "#9aa3ad", "part_a_ribs": "#8e9aa6", "part_b": "#c9c6bd", "part_c": "#c9b48a", "sps30": "#2e9e99",
+COLORS = {"holder_slim": "#e08a26", "part_a": "#9aa3ad", "part_a_ribs": "#8e9aa6", "part_b": "#c9c6bd", "part_c": "#c9b48a", "sps30": "#2e9e99",
           "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "m8": "#3f4247",
           "holder": "#e08a26"}
 
@@ -82,6 +82,8 @@ def main():
         holder.drill_b(Bt, [(-holder.HOLE_Y, holder.HOLE_Z), (holder.HOLE_Y, holder.HOLE_Z)]), lift)
     hp, _ = holder.build_holder(Bt)
     add("holder", "holder", "Wall holder: U channel, 100 mm arm, wall flange with 2 M5", "b", np.vstack(hp), lift)
+    add("holder_slim", "holder_slim", "Slim wall holder: the arm cut to 24 mm between the U channel and the gusset", "b",
+        np.vstack(holder.slim_holder(hp)), lift)
 
     allv = np.concatenate([np.frombuffer(base64.b64decode(p["pos"]), np.int16).reshape(-1, 3) / 100 for p in parts])
     lo, hi = allv.min(0), allv.max(0)

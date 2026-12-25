@@ -21,6 +21,8 @@ The holder is one piece:
   section (45 degree flanks) and a rounded bottom edge, so the part still
   prints on its side; its end at the U channel curves up into the arm.
 The wall flange has rounded bottom corners.
+
+It also writes stl/holder-wall-slim.stl: the same holder with its arm cut on both sides (SLIM).
 """
 from __future__ import annotations
 
@@ -71,6 +73,11 @@ BASE_END_R = 2.0       # ...and its bottom edge is rounded
 # below LEG_STRAIGHT_Z, so they meet the base without a notch at their roots.
 LEG_STRAIGHT_Z = 21.0
 LEG_TOP_R = 2.0        # the legs' top edges on those outer faces are rounded
+# Slim holder (stl/holder-wall-slim.stl, the original holder-wall.stl stays): the arm cut on both sides to
+# SLIM["half"] * 2 wide between the U channel and the gusset, from x0 to x1, with R curves into the full
+# width at both ends. The rib under the arm (RIB_HALF_W) is untouched. Printed on its side like the
+# original, the cut part of the arm starts 10 mm above the bed: it needs supports there.
+SLIM = dict(x0=50.0, x1=118.0, half=12.0, r=8.0)   # with 45-degree chamfers at the cut's ends, tangent to the R curves
 
 
 def load_b():
@@ -370,6 +377,46 @@ def build_holder(Bt):
     return parts, info
 
 
+def to_manifold(t):
+    import manifold3d as m3
+    V, F = b.weld(v.fix_winding(t), dec=5)
+    return m3.Manifold(m3.Mesh(vert_properties=np.asarray(V, np.float32), tri_verts=np.asarray(F, np.uint32)))
+
+
+def slim_holder(parts):
+    """The holder's pieces with the arm cut on both sides (SLIM). Like the original, the pieces stay
+    separate closed solids that overlap, for the slicer to merge; only the ones the cut reaches change."""
+    import manifold3d as m3
+    g, r = SLIM, SLIM["r"]
+    side = m3.CrossSection.batch_hull([m3.CrossSection.circle(r, 64).translate([g["x0"] + r, g["half"] + r]),
+                                       m3.CrossSection.circle(r, 64).translate([g["x1"] - r, g["half"] + r]),
+                                       m3.CrossSection.square([g["x1"] - g["x0"], 1.0]).translate([g["x0"], HALF_W + 5.0])])
+    # 45-degree chamfers at both ends instead of square outside corners: each runs from the arm's full-width
+    # edge straight into the R curve, tangent to it, so the cut ends as a chamfer plus a short arc
+    c = HALF_W - g["half"] - 2 * r + r * np.sqrt(2)                # chamfer leg along the edge (5.3 mm)
+    for xe, sx in ((g["x0"], -1), (g["x1"], 1)):
+        cx, cy = xe - sx * r, g["half"] + r                         # centre of that end's R curve
+        tx, ty = cx + sx * r / np.sqrt(2), cy - r / np.sqrt(2)      # where the chamfer meets the curve
+        pts = [(xe + sx * (c + 0.5), HALF_W + 0.5), (tx, ty), (cx, cy), (cx, HALF_W + 0.5)]
+        area = sum(pts[k][0] * pts[(k + 1) % 4][1] - pts[(k + 1) % 4][0] * pts[k][1] for k in range(4))
+        side = side + m3.CrossSection([pts if area > 0 else pts[::-1]])
+    cut = side.extrude(100.0).translate([0, 0, -10.0])
+    cut = cut + cut.mirror([0, 1, 0])
+    out = []
+    for p in parts:
+        m = to_manifold(p)
+        if (m ^ cut).volume() < 1e-6:
+            out.append(p)
+            continue
+        m = m - cut
+        if m.status() != m3.Error.NoError:
+            raise RuntimeError(f"slim holder: {m.status()}")
+        mesh = m.to_mesh()
+        V = np.asarray(mesh.vert_properties)[:, :3].astype(float)
+        out.append(V[np.asarray(mesh.tri_verts)])
+    return out
+
+
 def check_closed(name, t):
     V, F = b.weld(t, dec=5)
     o, nm = b.edge_stats(F)
@@ -397,10 +444,19 @@ def main():
     hp = holder.copy()
     hp = np.stack([hp[..., 0], hp[..., 2], hp[..., 1]], -1)   # (x, y, z) -> (x, z, y): mirror, so flip faces
     hp = hp[:, [0, 2, 1]]
-    hp[..., 2] -= hp[..., 2].min()
-    hp[..., 0] -= hp[..., 0].min()
-    hp[..., 1] -= hp[..., 1].min()
+    hp_min = hp.reshape(-1, 3).min(0)
+    hp = hp - hp_min
     b.save_stl(OUT / "holder-wall.stl", hp, "Wall holder for the modular enclosure, print on its side")
+    slim_parts = slim_holder(parts)
+    for n, p in zip(["slim: outer leg", "inner leg", "base and arm", "wall flange", "gusset", "rib"], slim_parts):
+        ok &= check_closed(n, p)
+    slim = np.vstack(slim_parts)
+    sp = np.stack([slim[..., 0], slim[..., 2], slim[..., 1]], -1)[:, [0, 2, 1]]
+    sp[..., 0] -= hp_min[0]
+    sp[..., 1] -= hp_min[1]
+    sp[..., 2] -= hp_min[2]
+    b.save_stl(OUT / "holder-wall-slim.stl", sp,
+               "Slim wall holder (arm cut on both sides), print on its side with supports under the arm")
     shell, bosses = v.build_part_c()
     part_c = np.vstack([v.fix_winding(shell)] + [v.fix_winding(x) for x in bosses])
     b.save_stl(OUT / "assembly-wall.stl", v.oriented(np.vstack([part_a, Bh, part_c, holder]), lift),
