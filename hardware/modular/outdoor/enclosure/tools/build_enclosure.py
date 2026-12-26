@@ -20,9 +20,9 @@ origin at the plate centre):
     SPS30     standing, inlets/outlet down on a vented collar, x -9.2..32.2
     LOLIN32   standing on its USB end, antenna up, no header pins, board
               plane y = -14.5, ESP32 side toward the SPS30
-    SHT45     flat, sensor down, on corner clips, top centre (6.0, 21.9)
-    SGP41     flat, sensor down, on corner clips, left
-    SCD41     flat, sensor down, on 8.5 mm corner clips, bottom left
+    SHT45     flat, sensor down, on corner guides (no snap lips), top centre (6.0, 21.9)
+    SGP41     flat, sensor down, on corner guides, left
+    SCD41     flat, sensor down, on 8.5 mm corner guides, bottom left
     M8        8.2 mm hole at (9.9, -26.0), behind the LOLIN32
     walls     1.2 mm, 12 mm tall, between the sensors
 
@@ -54,6 +54,11 @@ SENSORS = {                                          # board size, centre, stand
     "SCD41": dict(w=13.4, d=21.6, cx=-15.2, cy=-19.6, hs=8.5),
 }
 CLR, ARM_T, ARM_L, LIP = 0.3, 1.2, 4.0, 0.5         # clip fit
+# As in the indoor enclosure (NO_SNAP / GUIDE_RISE): the flat sensors' corner guides have no snap lips (they
+# made fitting and removing the boards hard) and stand GUIDE_RISE above the board's top instead; the boards
+# are held with double-sided foam tape on the shelves or a dab of hot glue. SNAP_LIPS = True restores the lips.
+SNAP_LIPS = False
+GUIDE_RISE = 2.0
 WALLS = [(-8.2, 20.2, 10.3, 11.5), (-11.3, -10.1, -5.5, 22.9), (-23.4, -12.2, -6.9, -5.7), (-5.6, -4.4, -31.9, -7.3)]
 WALL_H = 12.0
 M8 = dict(x=9.9, y=-26.0, r=4.1)
@@ -145,11 +150,11 @@ def holders():
     out.append(box(m["x0"], m["x1"], yb_ - 1.4, yb_, 0, MCU_SEAT + MCU_JAW_H))
     out.append(box(m["x0"] - 1.2, m["x0"], yb_ - 1.4, yf_ + 1.4, 0, MCU_SEAT + 5.0))
     out.append(box(m["x1"], m["x1"] + 1.2, yb_ - 1.4, yf_ + 1.4, 0, MCU_SEAT + 5.0))
-    # flat sensors, sensor side down: four corner clips each (L arms, shelf, snap lip)
+    # flat sensors, sensor side down: four corner guides each (L arms, shelf; snap lips only with SNAP_LIPS)
     for v in SENSORS.values():
         x0, x1 = v["cx"] - v["w"] / 2 - CLR, v["cx"] + v["w"] / 2 + CLR
         y0, y1 = v["cy"] - v["d"] / 2 - CLR, v["cy"] + v["d"] / 2 + CLR
-        top = v["hs"] + 1.6 + 1.0
+        top = v["hs"] + 1.6 + (1.0 if SNAP_LIPS else GUIDE_RISE)
         for sx, xc in ((-1, x0), (1, x1)):
             for sy, yc in ((-1, y0), (1, y1)):
                 xo, yo = xc - sx * ARM_L, yc - sy * ARM_L      # arm ends, toward the board centre
@@ -158,6 +163,8 @@ def holders():
                 out.append(box(*sorted((xc, xc + sx * ARM_T)), *sorted((yc + sy * ARM_T, yo)), 0, top))
                 # shelf under the board corner
                 out.append(box(*sorted((xc, xc - sx * 2.5)), *sorted((yc, yc - sy * 2.5)), 0, v["hs"]))
+                if not SNAP_LIPS:
+                    continue
                 # snap lips over the board edge
                 lz0, lz1 = v["hs"] + 1.6 + 0.15, top
                 out.append(box(*sorted((xc, xo)), *sorted((yc, yc - sy * LIP)), lz0, lz1))
