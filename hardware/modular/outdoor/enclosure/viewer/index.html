@@ -79,8 +79,9 @@ const vis = Object.fromEntries(PARTS_UI.map(p => [p[0], true]));
 // two Part A versions: plain, or with ribs across the SPS30 holes; the Part A checkbox shows the chosen one
 const PART_AS = [['part_a', 'Part A', '#9aa3ad'], ['part_a_ribs', 'Part A with SPS30 hole ribs', '#8e9aa6']];
 let partA = 'part_a';
-// two wall holders: the original, or the slim one with its arm cut on both sides
-const HOLDERS = [['holder', 'Wall holder', '#e08a26'], ['holder_slim', 'Slim wall holder', '#e0a050']];
+// wall holders: the original, the slim one with its arm cut on both sides, or the slim one split in two halves
+const HOLDERS = [['holder', 'Wall holder', '#e08a26'], ['holder_slim', 'Slim wall holder', '#e0a050'],
+                 ['holder_split', 'Slim wall holder, split in 2', '#5a8fd0']];
 let holderSel = 'holder';
 
 const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
@@ -124,6 +125,7 @@ function applyVis() {
     const u = m.userData;
     if (u.key === 'part_a' || u.key === 'part_a_ribs') m.visible = vis.part_a && partA === u.key;
     else if (u.key === 'holder' || u.key === 'holder_slim') m.visible = vis.holder && holderSel === u.key;
+    else if (u.key.startsWith('holder_split')) m.visible = vis.holder && holderSel === 'holder_split';
     else m.visible = vis[u.key];
   }
 }
