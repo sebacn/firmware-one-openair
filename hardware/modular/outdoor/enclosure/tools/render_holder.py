@@ -37,7 +37,7 @@ def dim(ax, p, q, text, off=(0, 0), color="k", fs=9):
 
 def main():
     Bt = H.load_b()
-    Bh = H.drill_b(Bt, [(-H.HOLE_Y, H.HOLE_Z), (H.HOLE_Y, H.HOLE_Z)])
+    Bh = H.part_b(Bt)
     parts, info = H.build_holder(Bt)
     holder = np.vstack(parts)
     inner, outer = H.wall_surfaces(Bt)

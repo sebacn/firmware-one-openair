@@ -425,10 +425,51 @@ def check_closed(name, t):
     return o == 0 and nm == 0 and vol > 0
 
 
+# ------------------------------------------------------- Part B notch filled
+# AirGradient's Part B has its upper edge (the tongue that goes into Part C) 2.7 mm lower, without its inner
+# ledge, over about 21 mm on the -x side (y -27.5 to -6.5 here). Nothing in the modular build needs it, so it
+# is filled with a mirrored copy (y -> -y) of the same wall from the other end of that side. Where the ledge
+# would meet Part A's features (the SGP41's corner guide), it is cut back with NOTCH_FILL["clr"] clearance.
+# The fill is a separate closed solid overlapping Part B (a boolean union leaves near-coincident faces),
+# for the slicer to merge, like Part A's holders; Part B's own triangles stay AirGradient's.
+NOTCH_FILL = dict(x=(-42.0, -30.0), y=(-27.8, -6.2), z=(-5.0, -0.8), clr=0.3)
+
+
+def fill_notch(Bt):
+    import manifold3d as m3
+    g = NOTCH_FILL
+    M = to_manifold(Bt)
+    lo = np.array([g["x"][0], g["y"][0], g["z"][0]])
+    hi = np.array([g["x"][1], g["y"][1], g["z"][1]])
+    box = m3.Manifold.cube(list(hi - lo)).translate(list(lo))
+    add = M.mirror([0, 1, 0]) ^ box
+    _, feats = v.build_part_a()
+    for f in feats:                                   # keep clear of Part A's features
+        f = np.asarray(f).reshape(-1, 3)
+        flo, fhi = f.min(0) - g["clr"], f.max(0) + g["clr"]
+        if np.all(fhi > lo) and np.all(flo < hi):
+            add = add - m3.Manifold.cube(list(fhi - flo)).translate(list(flo))
+    r = add.to_mesh()
+    V = np.asarray(r.vert_properties)[:, :3].astype(float)
+    return V[np.asarray(r.tri_verts)]
+
+
+def part_b_pieces(Bt):
+    """Part B with the M4 holes for the wall holder, and the notch fill (separate, overlapping)."""
+    Bh = drill_b(Bt, [(-HOLE_Y, HOLE_Z), (HOLE_Y, HOLE_Z)])
+    return Bh, fill_notch(Bh)
+
+
+def part_b(Bt):
+    return np.vstack(part_b_pieces(Bt))
+
+
 def main():
     Bt = load_b()
-    Bh = drill_b(Bt, [(-HOLE_Y, HOLE_Z), (HOLE_Y, HOLE_Z)])
+    Bh, fill = part_b_pieces(Bt)
     ok = check_closed("Part B with M4 holes", Bh)
+    ok &= check_closed("Part B notch fill", fill)
+    Bh = np.vstack([Bh, fill])
     parts, info = build_holder(Bt)
     for n, p in zip(["outer leg", "inner leg", "base and arm", "wall flange", "gusset", "rib"], parts):
         ok &= check_closed(n, p)
@@ -439,7 +480,7 @@ def main():
     part_a = np.vstack([plate_a] + feats)
     lift = -b.rot_x180(part_a)[..., 2].min()
     b.save_stl(OUT / "part-b-holder-holes.stl", v.oriented(Bh, lift),
-               "Part B with 2x M4 holes for the wall holder, from AirGradient Outdoor DIY Part B, CC BY-SA 4.0")
+               "Part B with 2x M4 holes for the wall holder, notch filled, from AirGradient Outdoor DIY Part B, CC BY-SA 4.0")
     # print on its side: the y = -22 face on the bed
     hp = holder.copy()
     hp = np.stack([hp[..., 0], hp[..., 2], hp[..., 1]], -1)   # (x, y, z) -> (x, z, y): mirror, so flip faces
