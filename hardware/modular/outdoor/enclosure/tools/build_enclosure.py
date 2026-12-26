@@ -520,7 +520,8 @@ def main():
     pc = part_c.copy(); pc[..., 2] = pc[..., 2].max() - pc[..., 2]; pc[..., 1] *= -1  # rotate 180 deg about x
     b.save_stl(OUT / "part-c-egg.stl", pc, "Modular Part C (egg top), from AirGradient Outdoor DIY Part C, CC BY-SA 4.0")
 
-    Bt = b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl")
+    import build_holder  # Part B as printed: M4 holes and the notch filled (build_holder imports this module)
+    Bt = build_holder.part_b(b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl"))
     mods = module_outlines()
     b.save_stl(OUT / "assembly.stl", oriented(np.vstack([part_a, Bt] + [t for _, t in mods]), lift),
                "Modular assembly: Part A, Part B, module outlines")

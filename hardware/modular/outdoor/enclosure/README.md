@@ -2,7 +2,7 @@
 
 **[Interactive 3D view](https://sebacn.github.io/firmware-one-openair/hardware/modular/outdoor/enclosure/viewer/)**
 
-The modular monitor is built on AirGradient's 3D-printable Outdoor DIY enclosure. The LOLIN32 and SPS30 stand in the middle, the SHT45, SGP41 and SCD41 lie flat with their sensors facing the vents, and Part C has an egg-shaped top. Parts A and C are redrawn. Part B is AirGradient's with two extra M4 holes for the wall holder, which is a new part.
+The modular monitor is built on AirGradient's 3D-printable Outdoor DIY enclosure. The LOLIN32 and SPS30 stand in the middle, the SHT45, SGP41 and SCD41 lie flat with their sensors facing the vents, and Part C has an egg-shaped top. Parts A and C are redrawn. Part B is AirGradient's with two extra M4 holes for the wall holder, which is a new part, and a notch in its upper edge filled.
 
 ![Assembly](docs/assembly.png)
 
@@ -20,7 +20,7 @@ The modular monitor is built on AirGradient's 3D-printable Outdoor DIY enclosure
 | --- | --- | --- | --- |
 | [`stl/part-a-lolin32.stl`](stl/part-a-lolin32.stl) | Part A, bottom plate with all holders | 71.5 × 71.2 × 20.5 mm | Outer face on the bed |
 | [`stl/part-a-lolin32-ribs.stl`](stl/part-a-lolin32-ribs.stl) | Part A with ribs across the SPS30 holes: print this or `part-a-lolin32.stl` | 71.5 × 71.2 × 20.5 mm | Outer face on the bed |
-| [`stl/part-b-holder-holes.stl`](stl/part-b-holder-holes.stl) | Part B, AirGradient's with 2 M4 holes for the wall holder | 82.9 × 82.9 × 26.7 mm | As AirGradient's Part B |
+| [`stl/part-b-holder-holes.stl`](stl/part-b-holder-holes.stl) | Part B, AirGradient's with 2 M4 holes for the wall holder and the notch in its upper edge filled | 82.9 × 82.9 × 26.7 mm | As AirGradient's Part B |
 | [`stl/part-c-egg.stl`](stl/part-c-egg.stl) | Part C, housing with egg-shaped top | 85.2 × 85.0 × 91.5 mm | Opening on the bed, supports under the top |
 | [`stl/holder-wall.stl`](stl/holder-wall.stl) | Wall holder | 108.3 × 49.3 × 44 mm | On its side as exported, no supports |
 | [`stl/holder-wall-slim.stl`](stl/holder-wall-slim.stl) | Slim wall holder: the arm cut to 24 mm wide. Print this or `holder-wall.stl` | 108.3 × 49.3 × 44 mm | On its side as exported, with supports under the cut part of the arm |
@@ -65,6 +65,7 @@ Coordinates in mm, as on the 1:1 drawing: looking down on Part A from inside, or
 The enclosure stands upright, dome up, 100 mm out from a wall.
 
 - **Part B (changed):** two Ø4.3 holes through the wall, 24 mm apart, 4.5 mm above the bottom edge. They are on the side opposite Part B's existing screw hole, below Part C's edge.
+- **Part B notch filled:** on the side with the existing screw hole, AirGradient's Part B has its upper edge (the tongue that slides into Part C) 2.7 mm lower, without its inner ledge, over about 21 mm. Nothing in the modular build uses it, so it is filled with a mirrored copy of the same wall from the other end of that side, the same height and ledge as the rest. The ledge is cut back with 0.3 mm clearance round the SGP41's corner guide on Part A ([drawing](docs/part-b-notch.png)). The fill is a separate solid overlapping Part B (`NOTCH_FILL` in `build_holder.py`).
 - **U channel:** Part B's bottom rim drops into the holder's U channel: one leg outside, one inside the skirt, and the base under the rim carries the weight. The legs are 4 mm thick and follow Part B's wall with 0.3 mm clearance each side. The holder is 44 mm wide.
 - **Base end:** under the inner leg the base starts flush with the leg's inside face, so its end follows the same curve as the legs instead of standing out as a straight ledge, and its bottom edge is rounded (R2) ([drawing](docs/holder-base-end.png)). The legs' outer faces (the inner leg's inside, the outer leg's outside) run straight down to the base, without the notches that following Part B's rounded bottom edge left at their roots, and their top edges on those faces are rounded (R2) ([drawing](docs/holder-leg-roots.png)).
 - **Screws to Part B:** 2 × M4, 16 to 20 mm long, through the outer leg, Part B and the inner leg, with washers and nuts inside the skirt. Reach the nuts from below, through Part B's open bottom.
@@ -79,8 +80,8 @@ The enclosure stands upright, dome up, 100 mm out from a wall.
 
 - **Fit:** the modules, Part A, Part B and Part C were voxelized at 0.2 mm in their assembled positions. Nothing overlaps. Every module stays more than 1 mm from Part C's inside wall. The only contacts are the boards resting on their own shelves.
 - **Wall holder:** the holder, Part A, Part B and Part C were voxelized at 0.2 mm; nothing overlaps, and the screw axes are clear through Part B and both legs.
-- **Mesh:** Part A's plate, Part B with its new holes and Part C's shell are closed, manifold meshes with consistent faces. Part A's holders, Part C's bosses and the holder's six pieces are separate closed solids that overlap, for the slicer to merge (in Cura this is *Union Overlapping Volumes*, on by default). If your slicer warns about the mesh, use its repair option.
-- **AirGradient geometry kept:** Part A's rim and screw posts, Part B, and Part C's opening up to 4 mm above the plate are AirGradient's original triangles, so the fit between the parts is unchanged.
+- **Mesh:** Part A's plate, Part B with its new holes and Part C's shell are closed, manifold meshes with consistent faces. Part A's holders, Part B's notch fill, Part C's bosses and the holder's six pieces are separate closed solids that overlap, for the slicer to merge (in Cura this is *Union Overlapping Volumes*, on by default). If your slicer warns about the mesh, use its repair option.
+- **AirGradient geometry kept:** Part A's rim and screw posts, Part B (apart from its holes and the added notch fill), and Part C's opening up to 4 mm above the plate are AirGradient's original triangles, so the fit between the parts is unchanged.
 
 ## Before you print
 

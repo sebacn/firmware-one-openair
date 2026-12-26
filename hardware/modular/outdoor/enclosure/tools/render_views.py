@@ -69,7 +69,7 @@ def scene(with_c):
     part_a = np.vstack([plate] + feats)
     lift = -b.rot_x180(part_a)[..., 2].min()
     objs = [("Part A", v.oriented(part_a, lift)),
-            ("Part B", v.oriented(b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl"), lift))]
+            ("Part B", v.oriented(__import__("build_holder").part_b(b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl")), lift))]
     if with_c:
         shell, bosses = v.build_part_c()
         objs.append(("Part C", v.oriented(np.vstack([v.fix_winding(shell)] + [v.fix_winding(x) for x in bosses]), lift)))

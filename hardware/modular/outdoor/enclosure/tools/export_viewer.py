@@ -78,8 +78,8 @@ def main():
             key, label = labels[name]
             add(key, key, label, "mods", t, lift, metal=0.4 if key == "m8" else 0.0)
     Bt = b.load_stl(b.BASE / "AirGradient Outdoor DIY Bottom Part B.stl")
-    add("part_b", "part_b", "Part B, AirGradient's with 2 M4 holes for the wall holder", "b",
-        holder.drill_b(Bt, [(-holder.HOLE_Y, holder.HOLE_Z), (holder.HOLE_Y, holder.HOLE_Z)]), lift)
+    add("part_b", "part_b", "Part B, AirGradient's with 2 M4 holes for the wall holder and its notch filled", "b",
+        holder.part_b(Bt), lift)
     hp, _ = holder.build_holder(Bt)
     add("holder", "holder", "Wall holder: U channel, 100 mm arm, wall flange with 2 M5", "b", np.vstack(hp), lift)
     add("holder_slim", "holder_slim", "Slim wall holder: the arm cut to 24 mm between the U channel and the gusset", "b",
