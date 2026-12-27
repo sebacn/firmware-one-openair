@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wall holder for the enclosure, and Part B with two M4 holes for it.
+"""Wall holders for the enclosure, and Part B with three M4 holes for them.
 
 Run from the repository root:
 
@@ -59,6 +59,13 @@ FLANGE_HALF_W = 22.0
 M5_R = 2.75            # 5.5 mm clearance hole
 M5_Y = 14.0            # two M5 holes 28 mm apart
 M5_DOWN = 27.0         # hole centres 27 mm below the top of the arm
+HOLE_YS = (-HOLE_Y, HOLE_Y)   # the holder's M4 holes (Part B) and M5 holes (wall); narrow_holder() changes them
+M5_YS = (-M5_Y, M5_Y)
+# Narrow holder (stl/holder-wall-narrow.stl): the same holder NARROW_W wide throughout (U channel, arm,
+# gusset, wall flange; the rib is unchanged), with one M4 and one M5 hole on the centre line. Part B gets a
+# third M4 hole at y = 0 for it, so one Part B fits every holder.
+NARROW_W = 25.0
+PART_B_HOLE_YS = (-HOLE_Y, 0.0, HOLE_Y)
 GUSSET = 12.0          # full-width gusset under the arm, clear of the M5 screw heads
 GUSSET_HALF_T = HALF_W  # full width, so it prints on its side without support
 RIB_D = 9.25           # sharp-V depth; with the R3 tip the rib is 8 mm deep below the arm
@@ -321,7 +328,7 @@ def build_holder(Bt):
         return lambda P: interp(np.asarray(P)) + off
 
     zb = B_BOTTOM + CLR                     # top of the U base
-    holes = [(s * HOLE_Y, HOLE_Z, M4_R) for s in (-1, 1)]
+    holes = [(y, HOLE_Z, M4_R) for y in HOLE_YS]
     ov = 0.4                                # legs run into the base, for the slicer to merge
     def straight(interp, off, top, sign):
         """Offset face that stops following Part B below LEG_STRAIGHT_Z, with its top edge (z = top) rounded
@@ -364,7 +371,7 @@ def build_holder(Bt):
     else:
         base_arm = cube(x_in, x_wall, -HALF_W, HALF_W, zb, zb + BASE_T)
         x_rib = x_in
-    flange_holes = [(s * M5_Y, zb + M5_DOWN, M5_R) for s in (-1, 1)]
+    flange_holes = [(y, zb + M5_DOWN, M5_R) for y in M5_YS]
     flange = plate(lambda P: np.full(len(P), x_wall - FLANGE_T), lambda P: np.full(len(P), x_wall),
                    -FLANGE_HALF_W, FLANGE_HALF_W, zb, zb + FLANGE_H, flange_holes, outline=flange_outline())
     g = np.array([[x_wall - FLANGE_T + ov, zb + BASE_T - ov], [x_wall - FLANGE_T - GUSSET, zb + BASE_T - ov],
@@ -446,6 +453,18 @@ def split_slim(slim_parts, zb):
     return halves
 
 
+def narrow_holder(Bt):
+    """The holder NARROW_W wide, with its M4 and M5 holes on the centre line: (parts, info)."""
+    g = globals()
+    keep = {k: g[k] for k in ("HALF_W", "FLANGE_HALF_W", "GUSSET_HALF_T", "HOLE_YS", "M5_YS")}
+    g.update(HALF_W=NARROW_W / 2, FLANGE_HALF_W=NARROW_W / 2, GUSSET_HALF_T=NARROW_W / 2,
+             HOLE_YS=(0.0,), M5_YS=(0.0,))
+    try:
+        return build_holder(Bt)
+    finally:
+        g.update(keep)
+
+
 def check_closed(name, t):
     V, F = b.weld(t, dec=5)
     o, nm = b.edge_stats(F)
@@ -484,8 +503,8 @@ def fill_notch(Bt):
 
 
 def part_b_pieces(Bt):
-    """Part B with the M4 holes for the wall holder, and the notch fill (separate, overlapping)."""
-    Bh = drill_b(Bt, [(-HOLE_Y, HOLE_Z), (HOLE_Y, HOLE_Z)])
+    """Part B with the M4 holes for the wall holders, and the notch fill (separate, overlapping)."""
+    Bh = drill_b(Bt, [(y, HOLE_Z) for y in PART_B_HOLE_YS])
     return Bh, fill_notch(Bh)
 
 
@@ -509,7 +528,7 @@ def main():
     part_a = np.vstack([plate_a] + feats)
     lift = -b.rot_x180(part_a)[..., 2].min()
     b.save_stl(OUT / "part-b-holder-holes.stl", v.oriented(Bh, lift),
-               "Part B with 2x M4 holes for the wall holder, notch filled, from AirGradient Outdoor DIY Part B, CC BY-SA 4.0")
+               "Part B with 3x M4 holes for the wall holders, notch filled, from AirGradient Outdoor DIY Part B, CC BY-SA 4.0")
     # print on its side: the y = -22 face on the bed
     hp = holder.copy()
     hp = np.stack([hp[..., 0], hp[..., 2], hp[..., 1]], -1)   # (x, y, z) -> (x, z, y): mirror, so flip faces
@@ -527,6 +546,14 @@ def main():
     sp[..., 2] -= hp_min[2]
     b.save_stl(OUT / "holder-wall-slim.stl", sp,
                "Slim wall holder (arm cut on both sides), print on its side with supports under the arm")
+    narrow, _ = narrow_holder(Bt)
+    for n, p in zip(["narrow: outer leg", "inner leg", "base and arm", "wall flange", "gusset", "rib"], narrow):
+        ok &= check_closed(n, p)
+    nt = np.vstack(narrow)
+    nt = np.stack([nt[..., 0], nt[..., 2], nt[..., 1]], -1)[:, [0, 2, 1]]   # on its side, like holder-wall.stl
+    nt = nt - nt.reshape(-1, 3).min(0)
+    b.save_stl(OUT / "holder-wall-narrow.stl", nt,
+               "Narrow wall holder, 25 mm wide, one M4 and one M5 on the centre line; print on its side")
     half_a, half_b = split_slim(slim_parts, info["zb"])
     for name, pieces, s in (("holder-wall-slim-half-a.stl", half_a, -1), ("holder-wall-slim-half-b.stl", half_b, 1)):
         for k, p in enumerate(pieces):
