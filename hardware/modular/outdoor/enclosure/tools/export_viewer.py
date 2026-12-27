@@ -27,7 +27,7 @@ import meshlib as b  # noqa: E402
 
 OUT = b.ENC / "viewer"
 
-COLORS = {"holder_slim": "#e08a26", "holder_narrow": "#d07a3a", "holder_split_a": "#e0a050", "holder_split_b": "#5a8fd0", "part_a": "#9aa3ad", "part_a_ribs": "#8e9aa6", "part_b": "#c9c6bd", "part_c": "#c9b48a", "sps30": "#2e9e99",
+COLORS = {"holder_slim": "#e08a26", "holder_narrow": "#d07a3a", "part_a": "#9aa3ad", "part_a_ribs": "#8e9aa6", "part_b": "#c9c6bd", "part_c": "#c9b48a", "sps30": "#2e9e99",
           "sht45": "#3373d9", "sgp41": "#8c59cc", "scd41": "#33a64d", "mcu": "#d9593f", "m8": "#3f4247",
           "holder": "#e08a26"}
 
@@ -86,10 +86,6 @@ def main():
         np.vstack(holder.slim_holder(hp)), lift)
     add("holder_narrow", "holder_narrow", "Narrow wall holder: 25 mm wide, one M4 and one M5 on the centre line", "b",
         np.vstack(holder.narrow_holder(Bt)[0]), lift)
-    half_a, half_b = holder.split_slim(holder.slim_holder(hp), holder.build_holder(Bt)[1]["zb"])
-    add("holder_split_a", "holder_split_a", "Split slim wall holder, half A (glued to half B with 4 filament pins)", "b",
-        np.vstack(half_a), lift)
-    add("holder_split_b", "holder_split_b", "Split slim wall holder, half B", "b", np.vstack(half_b), lift)
 
     allv = np.concatenate([np.frombuffer(base64.b64decode(p["pos"]), np.int16).reshape(-1, 3) / 100 for p in parts])
     lo, hi = allv.min(0), allv.max(0)

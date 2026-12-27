@@ -424,35 +424,6 @@ def slim_holder(parts):
     return out
 
 
-# Split slim holder (stl/holder-wall-slim-half-a.stl and -half-b.stl; holder-wall-slim.stl stays): the slim
-# holder cut lengthwise at y = 0. Every piece crosses that plane, so each half prints on its cut face without
-# supports. The halves are lined up with 1.75 mm filament pins in SPLIT_PIN_R holes, SPLIT_PIN_D deep each
-# side, at (x, depth below the arm's top), and glued.
-SPLIT_PINS = [(46.0, 2.5), (84.0, 6.0), (128.0, 2.5), (138.0, 35.0)]
-SPLIT_PIN_R = 1.0
-SPLIT_PIN_D = 6.0
-
-
-def split_slim(slim_parts, zb):
-    """Cut each slim holder piece at y = 0; returns (half A pieces, y <= 0; half B pieces, y >= 0)."""
-    import manifold3d as m3
-    pins = [m3.Manifold.cylinder(2 * SPLIT_PIN_D, SPLIT_PIN_R, SPLIT_PIN_R, 32).rotate([90, 0, 0])
-            .translate([x, SPLIT_PIN_D, zb + d]) for x, d in SPLIT_PINS]
-    halves = ([], [])
-    for p in slim_parts:
-        M = to_manifold(p)
-        for pin in pins:
-            M = M - pin
-        for k, y0 in enumerate((-30.0, 0.0)):
-            H = M ^ m3.Manifold.cube([400.0, 30.0, 300.0]).translate([-100.0, y0, -100.0])
-            if H.volume() < 1e-6:
-                continue
-            r = H.to_mesh()
-            V = np.asarray(r.vert_properties)[:, :3].astype(float)
-            halves[k].append(V[np.asarray(r.tri_verts)])
-    return halves
-
-
 def narrow_holder(Bt):
     """The holder NARROW_W wide, with its M4 and M5 holes on the centre line: (parts, info)."""
     g = globals()
@@ -554,16 +525,6 @@ def main():
     nt = nt - nt.reshape(-1, 3).min(0)
     b.save_stl(OUT / "holder-wall-narrow.stl", nt,
                "Narrow wall holder, 25 mm wide, one M4 and one M5 on the centre line; print on its side")
-    half_a, half_b = split_slim(slim_parts, info["zb"])
-    for name, pieces, s in (("holder-wall-slim-half-a.stl", half_a, -1), ("holder-wall-slim-half-b.stl", half_b, 1)):
-        for k, p in enumerate(pieces):
-            ok &= check_closed(f"{name} piece {k}", p)
-        t = np.vstack(pieces)
-        t = np.stack([t[..., 0], t[..., 2], s * t[..., 1]], -1)    # the cut face (y = 0) on the bed
-        if s > 0:
-            t = t[:, [0, 2, 1]]                                      # (x, z, y) is a mirror: flip faces
-        t = t - t.reshape(-1, 3).min(0)
-        b.save_stl(OUT / name, t, "Slim wall holder, one half: print on its cut face, no supports")
     shell, bosses = v.build_part_c()
     part_c = np.vstack([v.fix_winding(shell)] + [v.fix_winding(x) for x in bosses])
     b.save_stl(OUT / "assembly-wall.stl", v.oriented(np.vstack([part_a, Bh, part_c, holder]), lift),
