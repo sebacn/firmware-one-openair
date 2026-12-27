@@ -63,7 +63,7 @@ def main():
 
     # Part B, +x face, installed orientation
     ax = fig.add_subplot(2, 3, 3)
-    draw(ax, [("Part B", O(Bh)), ("Part C", O(part_c))], 0, 0, "Part B (changed): 2 new M4 holes, +x side")
+    draw(ax, [("Part B", O(Bh)), ("Part C", O(part_c))], 0, 0, "Part B (changed): 3 new M4 holes, +x side")
     ax.set_ylim(up(30), up(-8)); ax.set_xlim(-48, 48)
     for s in (-1, 1):
         ax.add_patch(Circle((s * H.HOLE_Y, up(H.HOLE_Z)), H.M4_R, fc="none", ec="red", lw=1.4))
@@ -145,7 +145,7 @@ def main():
     ax.text(0, h(zb + H.BASE_T) + 1.5, "U channel and arm (behind)", fontsize=8, ha="center")
     ax.set_xlim(-34, 34); ax.set_ylim(h(zb + H.FLANGE_H) - 12, h(H.OUTER_TOP) + 12)
 
-    fig.suptitle("Wall holder: Part B gets 2× M4 holes, new holder with U channel, 100 mm arm, wall flange with 2× M5",
+    fig.suptitle("Wall holder: Part B gets 3× M4 holes, new holder with U channel, 100 mm arm, wall flange with 2× M5",
                  fontsize=14)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     out = b.DOCS / "holder.png"
